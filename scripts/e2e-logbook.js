@@ -47,7 +47,9 @@ async function run(settings, body) {
     conn = await connect(target.webSocketDebuggerUrl);
     const { ev } = conn;
     const until = async (expr, ms = 10000) => { const end = Date.now() + ms; while (Date.now() < end) { if (await ev(expr)) return true; await wait(150); } return false; };
-    await until("!!window.SB && document.body.classList.contains('rooms-ready')", 20000);
+    // rooms.js marks rooms-ready before logbook.js (a later script) has run, and
+    // a slow runner can be looked at in between: wait for the whole page.
+    await until("!!window.SB && document.body.classList.contains('rooms-ready') && document.readyState === 'complete' && !!SB.views.logbook", 20000);
     await body({ ev, until, data });
   } finally {
     conn?.close();
@@ -72,7 +74,7 @@ const CARDS = "[...document.querySelectorAll('#lbCards .lb-card')].map(c => c.da
       // What the page looked like, when it didn't: this has only failed on CI.
       if (!everyPage) console.log(await ev(`JSON.stringify({ view: SB.state.view, waiting: SB.isGameWaiting?.(), lbCards: document.querySelectorAll('#lbCards .lb-card').length,
         tabs: [...document.querySelectorAll('.shellby-tabs')].map(n => (n.closest('[id]')?.id || '?') + ':' + [...n.querySelectorAll('[data-goto]')].map(b => b.dataset.goto).join(',')),
-        logbookLoaded: typeof SB.renderLogbook, errors: window.__shellbyErrors || null })`));
+        logbookLoaded: typeof SB.views.logbook, errors: window.__shellbyErrors || null })`));
       check(await ev("document.querySelector('#wardrobeView .shellby-tabs button').dataset.goto === 'logbook'"), 'it is the first tab');
 
       // 2. Cards for every system, none of them broken.
