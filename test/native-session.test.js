@@ -33,6 +33,10 @@ function waitFor(emitter, event, pred = () => true, ms = 8000) {
   });
 }
 const result = s => waitFor(s, 'item', i => i.kind === 'result');
+// The job list once `pred` holds, now or when it next changes. Looked at first:
+// under load the job's end arrives in the same read of stdout as the turn's
+// result, so it's already said before a listener added after `await result(s)`.
+const jobsReach = (s, pred) => (pred(s.jobView()) ? Promise.resolve() : waitFor(s, 'jobs', pred));
 
 test("Claude's own to-do list is kept as it works through it, and said each time it moves", async () => {
   const { s } = makeSession();
@@ -81,14 +85,14 @@ test('a command that finishes by itself says done, or failed by its exit code; a
   const { s } = makeSession();
   s.send('bg 300');
   await result(s);
-  await waitFor(s, 'jobs', v => v.some(j => j.status === 'done'));
+  await jobsReach(s, v => v.some(j => j.status === 'done'));
   s.send('bg 200 fail');
   await result(s);
-  await waitFor(s, 'jobs', v => v.some(j => j.status === 'failed'));
+  await jobsReach(s, v => v.some(j => j.status === 'failed'));
   s.send('watch 200');
   await result(s);
-  assert.equal(s.jobView().find(j => j.status === 'running').kind, 'monitor');
-  await waitFor(s, 'jobs', v => v.every(j => j.status !== 'running'));
+  assert.deepEqual(s.jobView().map(j => j.kind).sort(), ['command', 'command', 'monitor'], 'the watch, running or already over, is a monitor');
+  await jobsReach(s, v => v.every(j => j.status !== 'running'));
   s.close();
 });
 
