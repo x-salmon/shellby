@@ -246,6 +246,7 @@ const shared = {
 
   // ---- as he runs
   claudeStatus: null,
+  statusAtBoot: null,              // the boot-time check, until the panel's bootstrap takes it (ipc/panel.js)
   // Does the installed Claude Code take this flag? Its --help says (claude/cli.js helpFlags); the fake CLI takes anything.
   claudeSupports: flag => !!FAKE_CLI || !!shared.claudeStatus?.flags?.includes(flag),
   lastInit: null,                 // the newest init report from a conversation: its MCP list is refreshed from mcp_status
@@ -518,7 +519,9 @@ app.whenReady().then(() => {
   setupUpdates();
   createClaudeUpdates();
   // Routines start either way: a failed CLI check must not silently leave them off.
-  checkStatus({ configured: shared.claudePath() })
+  // The panel's bootstrap waits on this same check (ipc/panel.js), so it's kept.
+  shared.statusAtBoot = checkStatus({ configured: shared.claudePath() });
+  shared.statusAtBoot
     .then(s => { shared.claudeStatus = FAKE_CLI ? require('./capture').FAKE_STATUS : s; noteClaudeVersion(); })
     .catch(err => log.warn('Claude CLI status check failed at boot', err?.message || String(err)))
     .finally(startScheduler);

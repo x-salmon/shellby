@@ -57,8 +57,21 @@ function registerPanelIpc(ipcMain, d) {
     return d.fitPanel({ width: want.width, height: want.height });
   });
 
+  // The status the panel boots with. main.js starts the same check at boot and
+  // the panel asks for it a second later, so it waits on that one (often done by
+  // then) rather than running the CLI three more times beside it: that duplicate
+  // was most of the panel's wait for main on a real start. Taken once: a
+  // reloaded panel checks afresh, and so does one whose boot-time check failed.
+  function bootStatus() {
+    if (d.CAPTURE || d.FAKE_CLI) return require('../capture').FAKE_STATUS;
+    const atBoot = d.statusAtBoot;
+    d.statusAtBoot = null;
+    const fresh = () => checkStatus({ configured: d.claudePath() });
+    return atBoot ? atBoot.catch(fresh) : fresh();
+  }
+
   ipcMain.handle('app:bootstrap', async () => {
-    d.claudeStatus = d.CAPTURE || d.FAKE_CLI ? require('../capture').FAKE_STATUS : await checkStatus({ configured: d.claudePath() });
+    d.claudeStatus = await bootStatus();
     // Restore the tabs that were open last time (idle until you send something).
     // The list isn't saved tab by tab meanwhile (wiring/sessions.js): a run
     // killed halfway through (the old version, by an installer) would cut it short.
