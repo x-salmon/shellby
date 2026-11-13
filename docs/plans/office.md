@@ -213,7 +213,7 @@ queries on the panel), and the panel-size mockups of the same letter show one.
 | Knowledge base | **C Tree and reader + H Map**, Obsidian-like | Folder tree, reader with an outline and an about rail (written by, source, tags, read this week, linked from). The map is the same docs as a graph, a view you can switch to. See below |
 | The team's week | **C Week grid** | A calendar at hour resolution, runs sized to their length with their result, holds drawn as a dashed wait from planned time to actual run; the selected run opens in a right rail |
 | Devices and team | **A Two desks** | One column per device at full height; drag an employee to move them; an asleep device offers **Run Ruby here until it wakes** or **Wait for the laptop** (both pick-up and move stay) |
-| On the desktop | **B Reef strip**, needs another round | A translucent reef strip above the taskbar, a rock desk with a nameplate per employee, and Shellby doing his rounds on the sand. Not settled: see the open questions |
+| On the desktop | **Low tide** (`full/desktop-reef.html?v=c`, round two of B) | A slim reef strip (about 86px) above the taskbar, with a solid ledge of sand. Each crab stands on a mat whose colour gives its state (amber needs you, coral working, sea-glass done, none when quiet, dashed when the employee runs on another device), and its pose helps (waving, dug in). Each name is in the sand under its crab. Only the crab that needs you has a bubble. A small tally at the right end ("1 needs you, 3 working, 1 done") doubles as the key. Nothing sits under the taskbar, and every label has a solid backing. On a narrow screen (about 1280 wide) names must not collide: shorten or drop the "what they're on" text first |
 | Business-first welcome | **A Shellby asks** | Three steps with a stepper: describe the business, Shellby proposes hires with a reason for each (tick or "Maybe later"), then connect tools and set the budget |
 
 **The knowledge base, Obsidian-like.** That choice shapes how the KB is built:
@@ -341,7 +341,6 @@ Each phase ships on its own, with a `changes/<name>.md` note and the full checks
 
 ## 11. Open questions
 
-- The desktop reef strip (B) needs another design round before it's built.
 
 - Budgets: dollars or minutes? A plan user thinks in minutes and limits; an API
   user thinks in dollars. `spend.js` knows both, so the Office may need to show
