@@ -1,0 +1,549 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Office, full screen: the reef strip, round two</title>
+<link rel="stylesheet" href="../../../../src/renderer/shared/tokens.css">
+<link rel="stylesheet" href="../../../../src/renderer/shared/fonts.css">
+<link rel="stylesheet" href="../kit/kit.css">
+<link rel="stylesheet" href="../kit/full.css">
+<style>
+  /* ------------------------------------------------ the reef strip, round two
+     Five takes on desktop.html's variant B. The desktop (wallpaper, icons, the
+     two app windows, the 48px taskbar) is the same in every take, so only the
+     strip changes. Crabs are at true size: an employee is 3 px-units (63px
+     wide, 36px tall), Shellby 4 (84 x 48).
+
+     Round-one feedback: hard to read, text against the taskbar, labels through
+     their borders, cluttered. Rules every take keeps:
+       - the strip ends at the taskbar's top edge; no text within 10px of it;
+       - every label sizes to its text (nowrap, padding), nothing has a fixed
+         width it can outgrow;
+       - the smallest text is 12.5px, always on a solid backing (a rock, the
+         sand, or an ink pill), never on the translucent part of the band;
+       - a bubble only when there is something to say.
+     Each take sets --strip (band height) and --sand (the solid ledge at its
+     foot) on its section, so the note and the crabs follow. */
+  :is(button, a, [tabindex]):focus-visible { outline: 2px solid var(--glass); outline-offset: 2px; }
+  button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+  .btn { min-height: 36px; padding: 0 16px; font-size: var(--fs-14); }
+  .btn--sm { min-height: 30px; padding: 0 12px; font-size: var(--fs-13); }
+  .chip { font-size: var(--fs-12-5); padding: 3px 10px; }
+
+  .screen { --strip: 112px; --sand: 16px; }
+  .desk { font-size: var(--fs-14); }
+  .wall { position: absolute; inset: 0; background:
+    radial-gradient(60% 50% at 22% 12%, rgba(127, 214, 194, .16), transparent 70%),
+    radial-gradient(50% 45% at 86% 70%, rgba(255, 122, 92, .10), transparent 70%); }
+
+  /* desktop icons: Windows' medium size, 48px art with a 13px label */
+  .icons { position: absolute; left: 24px; top: 24px; z-index: 1; display: grid; gap: 22px; }
+  .icon { display: grid; justify-items: center; gap: 6px; width: 96px; font-size: var(--fs-13); line-height: 1.2; color: var(--sand); text-shadow: 0 1px 2px rgba(0, 0, 0, .85); text-align: center; }
+  .icon i { width: 48px; height: 48px; border-radius: 8px; background: rgba(243, 230, 204, .16); border: 1px solid rgba(243, 230, 204, .22); }
+  .icon i.xl { background: rgba(127, 214, 194, .22); border-color: rgba(127, 214, 194, .35); }
+  .icon i.fold { background: rgba(255, 193, 94, .2); border-color: rgba(255, 193, 94, .35); border-radius: 4px 10px 8px 8px; }
+
+  /* app windows, drawn in the same ink so the crabs stay the colour on screen */
+  .app { position: absolute; z-index: 2; display: flex; flex-direction: column; border-radius: 8px; overflow: hidden; background: rgba(12, 23, 25, .95); border: 1px solid rgba(243, 230, 204, .14); box-shadow: 0 30px 70px -28px rgba(0, 0, 0, .95); color: var(--sand-dim); }
+  .app.back { background: rgba(12, 23, 25, .7); }
+  .app .bar { flex: none; height: 40px; display: flex; align-items: center; gap: 12px; padding: 0 14px; border-bottom: 1px solid rgba(243, 230, 204, .08); font-size: var(--fs-13); color: var(--sand); }
+  .app .bar b { width: 16px; height: 16px; border-radius: 4px; background: rgba(127, 214, 194, .45); }
+  .app .bar b.a { background: rgba(255, 193, 94, .5); }
+  .app .bar .wc { margin-left: auto; display: flex; gap: 28px; color: var(--sand-faint); font-size: var(--fs-14); }
+  .app .ribbon { flex: none; height: 44px; display: flex; align-items: center; gap: 24px; padding: 0 18px; font-size: var(--fs-13); border-bottom: 1px solid rgba(243, 230, 204, .08); background: rgba(243, 230, 204, .03); }
+  .app .ribbon b { color: var(--sand); font-weight: 700; padding-bottom: 3px; box-shadow: 0 2px 0 var(--glass); }
+  .app .fx { flex: none; height: 34px; display: flex; align-items: center; gap: 12px; padding: 0 18px; font: 12px/1 var(--font-mono); color: var(--sand-faint); border-bottom: 1px solid rgba(243, 230, 204, .08); }
+  .app .fx span { padding: 5px 10px; border: 1px solid rgba(243, 230, 204, .1); border-radius: 3px; }
+  .app .fx span.wide { flex: 1; }
+  .app .grid { flex: 1; overflow: hidden; position: relative; }
+  .app table { border-collapse: collapse; font-size: var(--fs-13); width: 100%; }
+  .app th, .app td { padding: 0 10px; height: 28px; border: 1px solid rgba(243, 230, 204, .07); white-space: nowrap; text-align: left; }
+  .app th { color: var(--sand-faint); font-weight: 400; background: rgba(243, 230, 204, .04); text-align: center; }
+  .app td:first-child { color: var(--sand-faint); background: rgba(243, 230, 204, .04); text-align: center; width: 44px; }
+  .app td.n { text-align: right; font-variant-numeric: tabular-nums; }
+  .app td.hd { color: var(--sand); font-weight: 700; background: rgba(243, 230, 204, .03); }
+  .app tr.sel td { background: rgba(127, 214, 194, .07); }
+  .app tr.sel td:nth-child(2) { box-shadow: inset 2px 0 0 var(--glass); }
+  .app td.paid { color: var(--glass); }
+  .app td.draft { color: var(--amber); }
+  .app .sheettabs { position: absolute; left: 0; right: 0; bottom: 0; height: 30px; display: flex; align-items: center; gap: 2px; padding: 0 12px; font-size: var(--fs-12-5); color: var(--sand-faint); background: rgba(243, 230, 204, .03); border-top: 1px solid rgba(243, 230, 204, .08); }
+  .app .sheettabs span { padding: 5px 12px; }
+  .app .sheettabs span.on { color: var(--sand); background: rgba(243, 230, 204, .08); border-radius: 0 0 4px 4px; }
+  .app .btabs { flex: none; height: 42px; display: flex; align-items: flex-end; gap: 4px; padding: 0 10px; background: rgba(7, 16, 18, .6); }
+  .app .btabs span { padding: 9px 16px; font-size: var(--fs-13); color: var(--sand-dim); border-radius: 8px 8px 0 0; max-width: 260px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .app .btabs span.on { background: rgba(12, 23, 25, .9); color: var(--sand); }
+  .app .url { flex: none; height: 40px; display: flex; align-items: center; gap: 12px; padding: 0 14px; border-bottom: 1px solid rgba(243, 230, 204, .08); font-size: var(--fs-13); }
+  .app .url span { flex: 1; padding: 6px 14px; border-radius: 999px; background: rgba(243, 230, 204, .06); }
+  .app .page { flex: 1; padding: 24px 28px; display: grid; gap: 18px; align-content: start; }
+  .app .page h3 { margin: 0; font: 700 var(--fs-18)/1.2 var(--font-body); color: var(--sand); }
+  .app .page .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  .app .page .kpi { padding: 12px 14px; border-radius: 8px; background: rgba(243, 230, 204, .05); font-size: var(--fs-12-5); }
+  .app .page .kpi b { display: block; font-size: var(--fs-22); color: var(--sand); font-weight: 700; }
+  .app .page .kpi .down { color: var(--coral); }
+  .app .page svg { width: 100%; height: auto; display: block; }
+
+  /* taskbar: Windows 10 at 150%, 48px, start and search on the left */
+  .desk .taskbar { z-index: 5; padding: 0 6px; gap: 2px; }
+  .tb-start { width: 48px; height: 48px; display: grid; place-items: center; }
+  .tb-start i { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; width: 18px; height: 18px; }
+  .tb-start i b { background: var(--sand-dim); }
+  .tb-search { width: 400px; height: 36px; margin: 0 6px; display: flex; align-items: center; gap: 10px; padding: 0 14px; background: rgba(243, 230, 204, .08); border: 1px solid rgba(243, 230, 204, .08); color: var(--sand-faint); font-size: var(--fs-13); }
+  .tb-search::before { content: ""; width: 11px; height: 11px; border: 2px solid var(--sand-faint); border-radius: 50%; }
+  .tb-app { position: relative; width: 48px; height: 48px; display: grid; place-items: center; }
+  .tb-app i { width: 24px; height: 24px; border-radius: 5px; background: rgba(243, 230, 204, .3); }
+  .tb-app i.g { background: rgba(127, 214, 194, .6); }
+  .tb-app i.c { background: rgba(255, 122, 92, .6); }
+  .tb-app i.a { background: rgba(255, 193, 94, .5); }
+  .tb-app.on::after { content: ""; position: absolute; left: 10px; right: 10px; bottom: 0; height: 3px; background: var(--glass); }
+  .tb-tray { margin-left: auto; display: flex; align-items: center; gap: 18px; padding-right: 10px; color: var(--sand); }
+  .tb-tray .sys { display: flex; gap: 12px; }
+  .tb-tray .sys i { width: 14px; height: 14px; border-radius: 3px; background: var(--sand-dim); opacity: .6; }
+  .tb-tray .clock { text-align: center; line-height: 1.3; font-size: var(--fs-13); }
+
+  /* ------------------------------------------------ the strip, shared
+     .reef is the band; .sand its solid ledge. Crabs live in .floor above it and
+     stand on the ledge; --x is the centre of a crab or a rock, not its edge. */
+  .reef { position: absolute; left: 0; right: 0; bottom: 48px; height: var(--strip); z-index: 3; background: linear-gradient(180deg, rgba(17, 35, 42, 0) 0%, rgba(17, 35, 42, .82) 42%, rgba(17, 35, 42, .97) 100%); }
+  .reef .sand { position: absolute; left: 0; right: 0; bottom: 0; height: var(--sand); background: var(--reef-3); box-shadow: inset 0 1px 0 rgba(243, 230, 204, .07); }
+  .reef .weed { position: absolute; bottom: var(--sand); width: 6px; height: 26px; border-radius: 3px 3px 0 0; background: var(--glass); opacity: .22; }
+  .reef .weed.s { height: 15px; }
+  .floor { position: absolute; left: 0; right: 0; bottom: 48px; height: 0; z-index: 4; }
+  .floor .c { position: absolute; bottom: var(--sand); left: var(--x); transform: translateX(-50%); display: grid; justify-items: center; }
+  .floor .c i.crab { display: block; }
+  .c--wave i.crab svg { transform: rotate(-7deg); transform-origin: 50% 100%; }
+  .c--away i.crab { opacity: .4; filter: grayscale(.55); }
+  .c--away .ghost { position: absolute; inset: -8px -10px -4px; border: 1.5px dashed rgba(243, 230, 204, .35); border-radius: 8px; }
+  /* dug in: the crab sinks 9px and the sand hides its legs */
+  .c--dug i.crab { transform: translateY(9px); clip-path: inset(0 0 9px 0); }
+  .clip { position: absolute; right: -11px; bottom: 18px; width: 18px; height: 24px; background: var(--sand); border: 2px solid var(--ink); border-radius: 3px; }
+  .clip::before { content: ""; position: absolute; left: 3px; right: 3px; top: -5px; height: 5px; background: var(--ink); border-radius: 1px; }
+  .clip::after { content: ""; position: absolute; left: 3px; right: 3px; top: 5px; height: 11px; background: repeating-linear-gradient(0deg, var(--ink) 0 1px, transparent 1px 4px); opacity: .6; }
+
+  /* bubbles: 14px bold ink on a solid colour, only when there is something to say */
+  .bub { position: absolute; bottom: calc(100% + 10px); left: 50%; transform: translateX(-50%); white-space: nowrap; padding: 6px 12px; border-radius: 8px; background: var(--sand); color: var(--ink); font: 700 var(--fs-14)/1.3 var(--font-body); box-shadow: 0 2px 0 rgba(0, 0, 0, .35); }
+  .bub::after { content: ""; position: absolute; top: 100%; left: 50%; margin-left: -6px; border: 6px solid transparent; border-top-color: var(--sand); }
+  .bub--ask { background: var(--amber); }
+  .bub--ask::after { border-top-color: var(--amber); }
+  .bub--ok { background: var(--glass); }
+  .bub--ok::after { border-top-color: var(--glass); }
+  .bub b { margin-right: 9px; padding-right: 9px; border-right: 1.5px solid rgba(12, 23, 25, .3); }
+
+  /* a name under a crab, inside the solid sand; 12.5px is the floor */
+  .nm { position: absolute; top: calc(100% + 9px); left: 50%; transform: translateX(-50%); white-space: nowrap; font: 700 var(--fs-12-5)/1.2 var(--font-body); color: var(--sand); }
+  .nm small { font-size: inherit; font-weight: 400; color: var(--sand-dim); margin-left: 3px; }
+  .c--away .nm { color: var(--sand-dim); }
+  /* a state dot: amber needs you, coral working, sea-glass done */
+  .dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--sand-faint-deco); }
+  .dot.ask { background: var(--amber); }
+  .dot.work { background: var(--coral); }
+  .dot.ok { background: var(--glass); }
+
+  /* the note sits above the strip, left of the first crab */
+  .why { left: 24px; bottom: calc(48px + var(--strip) + 20px); }
+
+  /* ------------------------------------------------ A: tidied strip */
+  .v-a { --strip: 124px; --sand: 16px; }
+  .v-a .rock { position: absolute; left: var(--x); bottom: var(--sand); transform: translateX(-50%); display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 124px; height: 30px; padding: 0 16px; border-radius: 15px 15px 5px 5px; background: var(--reef-3); box-shadow: inset 0 -5px 0 var(--reef-2); white-space: nowrap; font: 600 var(--fs-15)/1 var(--font-pixel); color: var(--sand); }
+  .v-a .rock small { font: 400 var(--fs-12-5)/1 var(--font-body); color: var(--sand-dim); }
+  .v-a .rock.away { background: rgba(17, 35, 42, .6); border: 1.5px dashed rgba(243, 230, 204, .35); box-shadow: none; color: var(--sand-dim); }
+  .v-a .on-desk { bottom: calc(var(--sand) + 30px); }
+  .v-a .co { position: absolute; left: 24px; bottom: calc(48px + var(--sand) + 10px); z-index: 4; display: grid; gap: 4px; padding: 8px 12px 9px; border-radius: var(--r); background: rgba(7, 16, 18, .9); }
+  .v-a .co b { font: 600 var(--fs-17)/1 var(--font-pixel); color: var(--sand); }
+  .v-a .co span { font-size: var(--fs-13); color: var(--sand-dim); }
+
+  /* ------------------------------------------------ B: quiet by default */
+  .v-b { --strip: 96px; --sand: 14px; }
+  .v-b .reef { background: linear-gradient(180deg, rgba(17, 35, 42, 0) 0%, rgba(17, 35, 42, .7) 50%, rgba(17, 35, 42, .95) 100%); }
+  .v-b .co { position: absolute; left: 24px; bottom: calc(48px + var(--sand) + 10px); z-index: 4; padding: 6px 12px 7px; border-radius: 999px; background: rgba(7, 16, 18, .9); font: 600 var(--fs-15)/1 var(--font-pixel); color: var(--sand); white-space: nowrap; }
+  .v-b .co span { font: 400 var(--fs-13)/1 var(--font-body); color: var(--sand-dim); margin-left: 6px; }
+  .v-b .c--hot i.crab { transform: translateY(-4px); }
+  .v-b .c--hot::after { content: ""; position: absolute; left: 50%; bottom: -4px; width: 84px; height: 10px; transform: translateX(-50%); border-radius: 50%; background: rgba(127, 214, 194, .3); z-index: -1; }
+  .v-b .hcard { position: absolute; left: calc(46% - 186px); bottom: calc(48px + var(--strip) + 6px); width: 372px; z-index: 8; border-radius: var(--r-lg); background: var(--reef); border: 1px solid var(--line); box-shadow: 0 24px 56px -20px rgba(0, 0, 0, .95); padding: 14px 16px 12px; display: grid; gap: 10px; font-size: var(--fs-14); }
+  .v-b .hcard::after { content: ""; position: absolute; top: 100%; left: 50%; margin-left: -9px; border: 9px solid transparent; border-top-color: var(--reef); }
+  .v-b .hcard .row { display: flex; align-items: center; gap: 12px; }
+  .v-b .hcard .row > div { flex: 1; min-width: 0; }
+  .v-b .hcard .name { display: flex; align-items: center; gap: 10px; font: 600 var(--fs-18)/1.1 var(--font-pixel); color: var(--sand); }
+  .v-b .hcard .name .chip { font-family: var(--font-body); white-space: nowrap; }
+  .v-b .hcard .role { color: var(--sand-dim); font-size: var(--fs-13); margin-top: 3px; }
+  .v-b .hcard .q { color: var(--sand); }
+  .v-b .hcard .meta { color: var(--sand-faint); font-size: var(--fs-12-5); }
+  .v-b .hcard .links { display: flex; gap: 16px; font-size: var(--fs-13); }
+  .v-b .hcard .links button { color: var(--glass); font-weight: 700; white-space: nowrap; }
+  .v-b .cursor { position: absolute; left: calc(46% + 6px); bottom: 60px; z-index: 9; line-height: 0; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .9)); }
+
+  /* ------------------------------------------------ C: low tide */
+  .v-c { --strip: 86px; --sand: 34px; }
+  .v-c .reef { background: linear-gradient(180deg, rgba(17, 35, 42, 0) 0%, rgba(17, 35, 42, .55) 55%, rgba(17, 35, 42, .9) 100%); }
+  .v-c .mat { position: absolute; top: 100%; left: 50%; transform: translateX(-50%); width: 72px; height: 4px; border-radius: 2px; }
+  .v-c .mat.ask { background: var(--amber); }
+  .v-c .mat.work { background: var(--coral); }
+  .v-c .mat.ok { background: var(--glass); }
+  .v-c .mat.away { height: 0; border-top: 3px dashed rgba(243, 230, 204, .5); }
+  .v-c .nm { top: calc(100% + 11px); }
+  .v-c .co { position: absolute; left: 24px; bottom: 11px; font: 600 var(--fs-15)/1 var(--font-pixel); color: var(--sand); white-space: nowrap; }
+  .v-c .sum { position: absolute; right: 24px; bottom: 11px; display: flex; gap: 18px; font: 700 var(--fs-12-5)/1 var(--font-body); color: var(--sand); white-space: nowrap; }
+  .v-c .sum span { display: inline-flex; align-items: center; gap: 7px; }
+
+  /* ------------------------------------------------ D: triage */
+  .v-d { --strip: 116px; --sand: 34px; }
+  .v-d .zone { position: absolute; top: 14px; left: var(--x); display: inline-flex; align-items: center; gap: 8px; padding: 5px 10px; border-radius: 6px; background: rgba(7, 16, 18, .88); font: 700 var(--fs-13)/1 var(--font-body); color: var(--sand-dim); white-space: nowrap; }
+  .v-d .zone b { font-weight: 700; color: var(--sand); }
+  .v-d .zone.need { color: var(--amber); }
+  .v-d .zone.need b { color: var(--amber); }
+
+  /* ------------------------------------------------ E: the board */
+  .v-e { --strip: 96px; --sand: 18px; }
+  .v-e .board { position: absolute; left: 24px; bottom: calc(48px + var(--sand)); z-index: 4; width: 560px; padding: 12px 14px 12px; border-radius: var(--r) var(--r) 0 0; background: rgba(7, 16, 18, .94); border: 1px solid var(--line); border-bottom: 0; }
+  .v-e .board .h { display: flex; align-items: baseline; gap: 10px; margin-bottom: 8px; }
+  .v-e .board .h b { font: 600 var(--fs-16)/1 var(--font-pixel); color: var(--sand); }
+  .v-e .board .h span { font-size: var(--fs-12-5); color: var(--sand-faint); }
+  .v-e .board .ln { display: flex; align-items: center; gap: 9px; min-height: 26px; font-size: var(--fs-13); color: var(--sand-dim); white-space: nowrap; }
+  .v-e .board .ln i.crab { flex: none; width: 32px; }
+  .v-e .board .ln b { color: var(--sand); font-weight: 700; }
+  .v-e .board .ln.need { color: var(--sand); }
+  .v-e .board .ln .gap { width: 10px; }
+  .v-e .board .ln .act { margin-left: auto; display: flex; gap: 6px; }
+  .v-e .board .ln .act button { min-height: 24px; padding: 0 10px; border-radius: 6px; font: 700 var(--fs-12-5)/1 var(--font-body); background: var(--amber); color: var(--ink); }
+  .v-e .board .ln .act button.q { background: var(--reef-2); color: var(--sand); }
+  .v-e .st { position: absolute; top: calc(100% + 5px); left: 50%; transform: translateX(-50%); width: 7px; height: 7px; border-radius: 50%; }
+  .v-e .st.ask { background: var(--amber); }
+  .v-e .st.work { background: var(--coral); }
+  .v-e .st.ok { background: var(--glass); }
+  .v-e .st.idle { border: 1.5px solid var(--sand-faint-deco); }
+  .v-e .bub--ask { padding: 4px 10px 5px; }
+  .v-e .why { bottom: 236px; }
+
+  /* On a 1920-wide window the crabs start further left, so the note moves up
+     the wallpaper, under the desktop icons and left of every window. */
+  @media (max-width: 2200px) {
+    .why, .v-e .why { max-width: 380px; bottom: auto; top: 540px; }
+  }
+</style>
+</head>
+<body class="full">
+
+<!-- ============================================================ A -->
+<section class="screen v-a" data-letter="A" data-name="Tidied strip" aria-labelledby="v-a-h">
+  <div class="desk">
+    <div class="wall"></div>
+    <div class="icons"><div class="icon"><i></i>Recycle Bin</div><div class="icon"><i class="fold"></i>Saltmarsh Studio</div><div class="icon"><i class="xl"></i>Saltmarsh invoices</div><div class="icon"><i class="fold"></i>Brand kit</div></div>
+    <div class="app back" style="right:180px;top:200px;width:1000px;height:640px">
+      <div class="bar"><b class="a"></b>Saltmarsh invoices.xlsx, Excel<span class="wc"><span>—</span><span>▢</span><span>✕</span></span></div>
+      <div class="ribbon"><b>Home</b><span>Insert</span><span>Formulas</span><span>Data</span><span>Review</span><span>View</span></div>
+      <div class="fx"><span>E9</span><span class="wide">2400</span></div>
+      <div class="grid">
+        <table>
+          <tr><th></th><th>A</th><th>B</th><th>C</th><th>D</th><th>E</th><th>F</th></tr>
+          <tr><td>1</td><td class="hd">Invoice</td><td class="hd">Client</td><td class="hd">Issued</td><td class="hd">Due</td><td class="hd n">Amount</td><td class="hd">Status</td></tr>
+          <tr><td>2</td><td>1038</td><td>Harbor Dental</td><td>02/11/2026</td><td>16/11/2026</td><td class="n">1,850.00</td><td class="paid">Paid</td></tr>
+          <tr><td>3</td><td>1039</td><td>Driftwood Co.</td><td>04/11/2026</td><td>18/11/2026</td><td class="n">3,200.00</td><td>Sent</td></tr>
+          <tr><td>4</td><td>1040</td><td>Marlow &amp; Finch</td><td>06/11/2026</td><td>20/11/2026</td><td class="n">640.00</td><td>Sent</td></tr>
+          <tr><td>5</td><td>1041</td><td>Tidewater Gym</td><td>10/11/2026</td><td>24/11/2026</td><td class="n">1,400.00</td><td>Sent</td></tr>
+          <tr class="sel"><td>6</td><td>1042</td><td>Brightline Co.</td><td>13/11/2026</td><td>27/11/2026</td><td class="n">2,400.00</td><td class="draft">Draft, Cole</td></tr>
+          <tr><td>7</td><td>1043</td><td>Pelican Press</td><td></td><td></td><td class="n"></td><td></td></tr>
+          <tr><td>8</td><td></td><td></td><td></td><td></td><td class="n"></td><td></td></tr>
+          <tr><td>9</td><td class="hd">Total outstanding</td><td></td><td></td><td></td><td class="hd n">7,640.00</td><td></td></tr>
+          <tr><td>10</td><td></td><td></td><td></td><td></td><td class="n"></td><td></td></tr>
+          <tr><td>11</td><td></td><td></td><td></td><td></td><td class="n"></td><td></td></tr>
+          <tr><td>12</td><td></td><td></td><td></td><td></td><td class="n"></td><td></td></tr>
+          <tr><td>13</td><td></td><td></td><td></td><td></td><td class="n"></td><td></td></tr>
+          <tr><td>14</td><td></td><td></td><td></td><td></td><td class="n"></td><td></td></tr>
+        </table>
+        <div class="sheettabs"><span class="on">November</span><span>October</span><span>Clients</span></div>
+      </div>
+    </div>
+    <div class="app" style="left:520px;top:80px;width:1200px;height:760px">
+      <div class="btabs"><span class="on">Performance on Search results</span><span>saltmarsh.studio/blog</span><span>Gmail, Inbox (4)</span></div>
+      <div class="url"><span>search.google.com/search-console/performance/search-analytics?resource_id=saltmarsh.studio</span></div>
+      <div class="page">
+        <h3>Performance, last 7 days against the 7 before</h3>
+        <div class="kpis"><div class="kpi">Total clicks<b>1,284</b><span class="down">down 31%</span></div><div class="kpi">Total impressions<b>48.2K</b><span class="down">down 12%</span></div><div class="kpi">Average CTR<b>2.7%</b><span>down 0.6 pts</span></div><div class="kpi">Average position<b>8.4</b><span>was 6.1</span></div></div>
+        <svg viewBox="0 0 1000 260" aria-hidden="true"><g stroke="rgba(243,230,204,.08)"><line x1="0" y1="60" x2="1000" y2="60"/><line x1="0" y1="120" x2="1000" y2="120"/><line x1="0" y1="180" x2="1000" y2="180"/><line x1="0" y1="240" x2="1000" y2="240"/></g><polyline fill="none" stroke="#7fd6c2" stroke-width="3" points="0,70 142,62 284,78 426,66 568,150 710,168 852,176 1000,170"/><polyline fill="none" stroke="rgba(243,230,204,.35)" stroke-width="2" stroke-dasharray="6 6" points="0,74 142,70 284,66 426,72 568,68 710,64 852,70 1000,66"/><g fill="#9d9482" font-size="13" font-family="Atkinson Hyperlegible, sans-serif"><text x="0" y="258">Fri</text><text x="136" y="258">Sat</text><text x="278" y="258">Sun</text><text x="420" y="258">Mon</text><text x="560" y="258">Tue</text><text x="702" y="258">Wed</text><text x="844" y="258">Thu</text><text x="968" y="258">Fri</text></g></svg>
+      </div>
+    </div>
+    <div class="reef">
+      <span class="sand"></span>
+      <span class="weed" style="left:26%"></span><span class="weed s" style="left:calc(26% + 9px)"></span>
+      <span class="weed" style="left:59%"></span>
+      <div class="rock" style="--x:22%"><span class="dot ok"></span>Pearl</div>
+      <div class="rock" style="--x:30%"><span class="dot work"></span>Fig</div>
+      <div class="rock" style="--x:38%"><span class="dot ask"></span>Cole</div>
+      <div class="rock" style="--x:46%"><span class="dot work"></span>Sprocket</div>
+      <div class="rock" style="--x:54%">Dune <small>next Fri 9:00</small></div>
+      <div class="rock away" style="--x:70%"><span class="dot work"></span>Ruby <small>Studio laptop</small></div>
+    </div>
+    <div class="co"><b>Saltmarsh Studio</b><span>3 working, 1 needs you</span></div>
+    <div class="floor">
+      <div class="c on-desk" style="--x:22%"><span class="bub bub--ok">Done</span><i class="crab" data-kind="porcelain" data-px="3"></i></div>
+      <div class="c on-desk" style="--x:30%"><i class="crab" data-kind="fiddler" data-px="3" data-busy></i></div>
+      <div class="c on-desk c--wave" style="--x:38%"><span class="bub bub--ask">Send invoice #1042?</span><i class="crab" data-kind="coconut" data-px="3" data-busy data-flip></i></div>
+      <div class="c on-desk" style="--x:46%"><i class="crab" data-kind="slate" data-px="3" data-busy data-flip></i></div>
+      <div class="c on-desk" style="--x:54%"><i class="crab" data-kind="spider" data-px="3" data-flip></i></div>
+      <div class="c c--shellby" style="--x:62%"><i class="crab" data-kind="classic" data-px="4" data-busy></i><span class="clip"></span></div>
+      <div class="c on-desk c--away" style="--x:70%"><i class="crab" data-kind="rose" data-px="3" data-busy></i></div>
+    </div>
+    <div class="taskbar"><span class="tb-start" aria-hidden="true"><i><b></b><b></b><b></b><b></b></i></span><span class="tb-search">Type here to search</span><span class="tb-app on"><i class="g"></i></span><span class="tb-app"><i></i></span><span class="tb-app on"><i class="a"></i></span><span class="tb-app on"><i class="c"></i></span><span class="tb-tray"><span class="sys"><i></i><i></i><i></i></span><span class="clock">10:42<br>13/11/2026</span></span></div>
+  </div>
+  <aside class="why">
+    <h2 id="v-a-h"><span class="letter">A</span>Tidied strip</h2>
+    <p>Round one's bones: a band of reef, a rock desk with a nameplate per employee, Shellby on the sand between them. The plates now size to their names, sit 24px clear of the taskbar and carry a dot for the state, so the only bubbles left are the two with something to say. The weed moved out from under the text; the coral and the budget bar are gone.</p>
+  </aside>
+</section>
+
+<!-- ============================================================ B -->
+<section class="screen v-b" data-letter="B" data-name="Quiet by default" aria-labelledby="v-b-h">
+  <div class="desk">
+    <div class="wall"></div>
+    <div class="icons"><div class="icon"><i></i>Recycle Bin</div><div class="icon"><i class="fold"></i>Saltmarsh Studio</div><div class="icon"><i class="xl"></i>Saltmarsh invoices</div><div class="icon"><i class="fold"></i>Brand kit</div></div>
+    <div class="app back" style="right:180px;top:200px;width:1000px;height:640px">
+      <div class="bar"><b class="a"></b>Saltmarsh invoices.xlsx, Excel<span class="wc"><span>—</span><span>▢</span><span>✕</span></span></div>
+      <div class="ribbon"><b>Home</b><span>Insert</span><span>Formulas</span><span>Data</span><span>Review</span><span>View</span></div>
+      <div class="fx"><span>E9</span><span class="wide">2400</span></div>
+      <div class="grid">
+        <table>
+          <tr><th></th><th>A</th><th>B</th><th>C</th><th>D</th><th>E</th><th>F</th></tr>
+          <tr><td>1</td><td class="hd">Invoice</td><td class="hd">Client</td><td class="hd">Issued</td><td class="hd">Due</td><td class="hd n">Amount</td><td class="hd">Status</td></tr>
+          <tr><td>2</td><td>1038</td><td>Harbor Dental</td><td>02/11/2026</td><td>16/11/2026</td><td class="n">1,850.00</td><td class="paid">Paid</td></tr>
+          <tr><td>3</td><td>1039</td><td>Driftwood Co.</td><td>04/11/2026</td><td>18/11/2026</td><td class="n">3,200.00</td><td>Sent</td></tr>
+          <tr><td>4</td><td>1040</td><td>Marlow &amp; Finch</td><td>06/11/2026</td><td>20/11/2026</td><td class="n">640.00</td><td>Sent</td></tr>
+          <tr><td>5</td><td>1041</td><td>Tidewater Gym</td><td>10/11/2026</td><td>24/11/2026</td><td class="n">1,400.00</td><td>Sent</td></tr>
+          <tr class="sel"><td>6</td><td>1042</td><td>Brightline Co.</td><td>13/11/2026</td><td>27/11/2026</td><td class="n">2,400.00</td><td class="draft">Draft, Cole</td></tr>
+          <tr><td>7</td><td>1043</td><td>Pelican Press</td><td></td><td></td><td class="n"></td><td></td></tr>
+          <tr><td>8</td><td></td><td></td><td></td><td></td><td class="n"></td><td></td></tr>
+          <tr><td>9</td><td class="hd">Total outstanding</td><td></td><td></td><td></td><td class="hd n">7,640.00</td><td></td></tr>
+          <tr><td>10</td><td></td><td></td><td></td><td></td><td class="n"></td><td></td></tr>
+          <tr><td>11</td><td></td><td></td><td></td><td></td><td class="n"></td><td></td></tr>
+          <tr><td>12</td><td></td><td></td><td></td><td></td><td class="n"></td><td></td></tr>
+          <tr><td>13</td><td></td><td></td><td></td><td></td><td class="n"></td><td></td></tr>
+          <tr><td>14</td><td></td><td></td><td></td><td></td><td class="n"></td><td></td></tr>
+        </table>
+        <div class="sheettabs"><span class="on">November</span><span>October</span><span>Clients</span></div>
+      </div>
+    </div>
+    <div class="app" style="left:520px;top:80px;width:1200px;height:760px">
+      <div class="btabs"><span class="on">Performance on Search results</span><span>saltmarsh.studio/blog</span><span>Gmail, Inbox (4)</span></div>
+      <div class="url"><span>search.google.com/search-console/performance/search-analytics?resource_id=saltmarsh.studio</span></div>
+      <div class="page">
+        <h3>Performance, last 7 days against the 7 before</h3>
+        <div class="kpis"><div class="kpi">Total clicks<b>1,284</b><span class="down">down 31%</span></div><div class="kpi">Total impressions<b>48.2K</b><span class="down">down 12%</span></div><div class="kpi">Average CTR<b>2.7%</b><span>down 0.6 pts</span></div><div class="kpi">Average position<b>8.4</b><span>was 6.1</span></div></div>
+        <svg viewBox="0 0 1000 260" aria-hidden="true"><g stroke="rgba(243,230,204,.08)"><line x1="0" y1="60" x2="1000" y2="60"/><line x1="0" y1="120" x2="1000" y2="120"/><line x1="0" y1="180" x2="1000" y2="180"/><line x1="0" y1="240" x2="1000" y2="240"/></g><polyline fill="none" stroke="#7fd6c2" stroke-width="3" points="0,70 142,62 284,78 426,66 568,150 710,168 852,176 1000,170"/><polyline fill="none" stroke="rgba(243,230,204,.35)" stroke-width="2" stroke-dasharray="6 6" points="0,74 142,70 284,66 426,72 568,68 710,64 852,70 1000,66"/><g fill="#9d9482" font-size="13" font-family="Atkinson Hyperlegible, sans-serif"><text x="0" y="258">Fri</text><text x="136" y="258">Sat</text><text x="278" y="258">Sun</text><text x="420" y="258">Mon</text><text x="560" y="258">Tue</text><text x="702" y="258">Wed</text><text x="844" y="258">Thu</text><text x="968" y="258">Fri</text></g></svg>
+      </div>
+    </div>
+    <div class="reef"><span class="sand"></span></div>
+    <div class="co">Saltmarsh Studio<span>1 needs you</span></div>
+    <div class="hcard" role="dialog" aria-label="Sprocket">
+      <div class="row"><i class="crab" data-kind="slate" data-px="3" data-flip></i><div><div class="name">Sprocket <span class="chip chip--work">Working</span></div><div class="role">Developer, GitHub and the terminal</div></div></div>
+      <div class="q">Reviewing PR #88, the pricing page rebuild. 2 of 6 files left.</div>
+      <div class="meta">Since 10:12. Shellby assigned it at 10:10.</div>
+      <div class="links"><button>Open PR #88</button><button>Talk to Sprocket</button><button>Sprocket's page</button></div>
+    </div>
+    <span class="cursor" aria-hidden="true"><svg width="20" height="28" viewBox="0 0 16 22"><path d="M1.5 1.5v16l4-4 3.2 7 2.4-1.1-3.2-6.9h6.1z" fill="#f3e6cc" stroke="#0c1719" stroke-width="1.4" stroke-linejoin="round"/></svg></span>
+    <div class="floor">
+      <div class="c" style="--x:22%"><span class="bub bub--ok"><b>Pearl</b>Done</span><i class="crab" data-kind="porcelain" data-px="3"></i></div>
+      <div class="c c--shellby" style="--x:28%"><i class="crab" data-kind="classic" data-px="4" data-busy></i><span class="clip"></span></div>
+      <div class="c" style="--x:33%"><i class="crab" data-kind="fiddler" data-px="3" data-busy></i></div>
+      <div class="c c--wave" style="--x:39%"><span class="bub bub--ask"><b>Cole</b>Send invoice #1042?</span><i class="crab" data-kind="coconut" data-px="3" data-busy data-flip></i></div>
+      <div class="c c--hot" style="--x:46%"><i class="crab" data-kind="slate" data-px="3" data-busy data-flip></i></div>
+      <div class="c c--dug" style="--x:54%"><i class="crab" data-kind="spider" data-px="3" data-flip></i></div>
+      <div class="c c--away" style="--x:62%"><span class="ghost"></span><i class="crab" data-kind="rose" data-px="3" data-busy></i></div>
+    </div>
+    <div class="taskbar"><span class="tb-start" aria-hidden="true"><i><b></b><b></b><b></b><b></b></i></span><span class="tb-search">Type here to search</span><span class="tb-app on"><i class="g"></i></span><span class="tb-app"><i></i></span><span class="tb-app on"><i class="a"></i></span><span class="tb-app on"><i class="c"></i></span><span class="tb-tray"><span class="sys"><i></i><i></i><i></i></span><span class="clock">10:42<br>13/11/2026</span></span></div>
+  </div>
+  <aside class="why">
+    <h2 id="v-b-h"><span class="letter">B</span>Quiet by default</h2>
+    <p>Bare crabs on bare sand, no desks, no nameplates. A bubble appears only when a crab needs you or has just finished, and it carries the name. Everyone else is just a crab until you rest the mouse on them: here Sprocket, with his card above the strip. Dune has dug in for the week; Ruby is a ghost in a dashed outline.</p>
+  </aside>
+</section>
+
+<!-- ============================================================ C -->
+<section class="screen v-c" data-letter="C" data-name="Low tide" aria-labelledby="v-c-h">
+  <div class="desk">
+    <div class="wall"></div>
+    <div class="icons"><div class="icon"><i></i>Recycle Bin</div><div class="icon"><i class="fold"></i>Saltmarsh Studio</div><div class="icon"><i class="xl"></i>Saltmarsh invoices</div><div class="icon"><i class="fold"></i>Brand kit</div></div>
+    <div class="app back" style="right:180px;top:200px;width:1000px;height:640px">
+      <div class="bar"><b class="a"></b>Saltmarsh invoices.xlsx, Excel<span class="wc"><span>—</span><span>▢</span><span>✕</span></span></div>
+      <div class="ribbon"><b>Home</b><span>Insert</span><span>Formulas</span><span>Data</span><span>Review</span><span>View</span></div>
+      <div class="fx"><span>E9</span><span class="wide">2400</span></div>
+      <div class="grid">
+        <table>
+          <tr><th></th><th>A</th><th>B</th><th>C</th><th>D</th><th>E</th><th>F</th></tr>
+          <tr><td>1</td><td class="hd">Invoice</td><td class="hd">Client</td><td class="hd">Issued</td><td class="hd">Due</td><td class="hd n">Amount</td><td class="hd">Status</td></tr>
+          <tr><td>2</td><td>1038</td><td>Harbor Dental</td><td>02/11/2026</td><td>16/11/2026</td><td class="n">1,850.00</td><td class="paid">Paid</td></tr>
+          <tr><td>3</td><td>1039</td><td>Driftwood Co.</td><td>04/11/2026</td><td>18/11/2026</td><td class="n">3,200.00</td><td>Sent</td></tr>
+          <tr><td>4</td><td>1040</td><td>Marlow &amp; Finch</td><td>06/11/2026</td><td>20/11/2026</td><td class="n">640.00</td><td>Sent</td></tr>
+          <tr><td>5</td><td>1041</td><td>Tidewater Gym</td><td>10/11/2026</td><td>24/11/2026</td><td class="n">1,400.00</td><td>Sent</td></tr>
+          <tr class="sel"><td>6</td><td>1042</td><td>Brightline Co.</td><td>13/11/2026</td><td>27/11/2026</td><td class="n">2,400.00</td><td class="draft">Draft, Cole</td></tr>
+          <tr><td>7</td><td>1043</td><td>Pelican Press</td><td></td><td></td><td class="n"></td><td></td></tr>
+          <tr><td>8</td><td></td><td></td><td></td><td></td><td class="n"></td><td></td></tr>
+          <tr><td>9</td><td class="hd">Total outstanding</td><td></td><td></td><td></td><td class="hd n">7,640.00</td><td></td></tr>
+          <tr><td>10</td><td></td><td></td><td></td><td></td><td class="n"></td><td></td></tr>
+          <tr><td>11</td><td></td><td></td><td></td><td></td><td class="n"></td><td></td></tr>
+          <tr><td>12</td><td></td><td></td><td></td><td></td><td class="n"></td><td></td></tr>
+          <tr><td>13</td><td></td><td></td><td></td><td></td><td class="n"></td><td></td></tr>
+          <tr><td>14</td><td></td><td></td><td></td><td></td><td class="n"></td><td></td></tr>
+        </table>
+        <div class="sheettabs"><span class="on">November</span><span>October</span><span>Clients</span></div>
+      </div>
+    </div>
+    <div class="app" style="left:520px;top:80px;width:1200px;height:760px">
+      <div class="btabs"><span class="on">Performance on Search results</span><span>saltmarsh.studio/blog</span><span>Gmail, Inbox (4)</span></div>
+      <div class="url"><span>search.google.com/search-console/performance/search-analytics?resource_id=saltmarsh.studio</span></div>
+      <div class="page">
+        <h3>Performance, last 7 days against the 7 before</h3>
+        <div class="kpis"><div class="kpi">Total clicks<b>1,284</b><span class="down">down 31%</span></div><div class="kpi">Total impressions<b>48.2K</b><span class="down">down 12%</span></div><div class="kpi">Average CTR<b>2.7%</b><span>down 0.6 pts</span></div><div class="kpi">Average position<b>8.4</b><span>was 6.1</span></div></div>
+        <svg viewBox="0 0 1000 260" aria-hidden="true"><g stroke="rgba(243,230,204,.08)"><line x1="0" y1="60" x2="1000" y2="60"/><line x1="0" y1="120" x2="1000" y2="120"/><line x1="0" y1="180" x2="1000" y2="180"/><line x1="0" y1="240" x2="1000" y2="240"/></g><polyline fill="none" stroke="#7fd6c2" stroke-width="3" points="0,70 142,62 284,78 426,66 568,150 710,168 852,176 1000,170"/><polyline fill="none" stroke="rgba(243,230,204,.35)" stroke-width="2" stroke-dasharray="6 6" points="0,74 142,70 284,66 426,72 568,68 710,64 852,70 1000,66"/><g fill="#9d9482" font-size="13" font-family="Atkinson Hyperlegible, sans-serif"><text x="0" y="258">Fri</text><text x="136" y="258">Sat</text><text x="278" y="258">Sun</text><text x="420" y="258">Mon</text><text x="560" y="258">Tue</text><text x="702" y="258">Wed</text><text x="844" y="258">Thu</text><text x="968" y="258">Fri</text></g></svg>
+      </div>
+    </div>
+    <div class="reef">
+      <span class="sand"></span>
+      <span class="co">Saltmarsh Studio</span>
+      <span class="sum"><span><i class="dot ask"></i>1 needs you</span><span><i class="dot work"></i>3 working</span><span><i class="dot ok"></i>1 done</span></span>
+    </div>
+    <div class="floor">
+      <div class="c" style="--x:22%"><i class="crab" data-kind="porcelain" data-px="3"></i><span class="mat ok"></span><span class="nm">Pearl</span></div>
+      <div class="c" style="--x:30%"><i class="crab" data-kind="fiddler" data-px="3" data-busy></i><span class="mat work"></span><span class="nm">Fig</span></div>
+      <div class="c c--wave" style="--x:38%"><span class="bub bub--ask">Send invoice #1042?</span><i class="crab" data-kind="coconut" data-px="3" data-busy data-flip></i><span class="mat ask"></span><span class="nm">Cole</span></div>
+      <div class="c" style="--x:46%"><i class="crab" data-kind="slate" data-px="3" data-busy data-flip></i><span class="mat work"></span><span class="nm">Sprocket</span></div>
+      <div class="c c--dug" style="--x:54%"><i class="crab" data-kind="spider" data-px="3" data-flip></i><span class="mat"></span><span class="nm">Dune <small>Fri 9:00</small></span></div>
+      <div class="c c--shellby" style="--x:62%"><i class="crab" data-kind="classic" data-px="4" data-busy></i><span class="clip"></span></div>
+      <div class="c c--away" style="--x:70%"><i class="crab" data-kind="rose" data-px="3" data-busy></i><span class="mat away"></span><span class="nm">Ruby <small>Studio laptop</small></span></div>
+    </div>
+    <div class="taskbar"><span class="tb-start" aria-hidden="true"><i><b></b><b></b><b></b><b></b></i></span><span class="tb-search">Type here to search</span><span class="tb-app on"><i class="g"></i></span><span class="tb-app"><i></i></span><span class="tb-app on"><i class="a"></i></span><span class="tb-app on"><i class="c"></i></span><span class="tb-tray"><span class="sys"><i></i><i></i><i></i></span><span class="clock">10:42<br>13/11/2026</span></span></div>
+  </div>
+  <aside class="why">
+    <h2 id="v-c-h"><span class="letter">C</span>Low tide</h2>
+    <p>A slimmer ledge, 86px, with the names in the sand under the crabs and the state as the mat each crab stands on: amber needs you, coral working, sea-glass done, no mat for quiet. Dune has dug in; Ruby's mat is dashed. Only a question earns a bubble. The tally at the right end doubles as the key to the colours.</p>
+  </aside>
+</section>
+
+<!-- ============================================================ D -->
+<section class="screen v-d" data-letter="D" data-name="Triage" aria-labelledby="v-d-h">
+  <div class="desk">
+    <div class="wall"></div>
+    <div class="icons"><div class="icon"><i></i>Recycle Bin</div><div class="icon"><i class="fold"></i>Saltmarsh Studio</div><div class="icon"><i class="xl"></i>Saltmarsh invoices</div><div class="icon"><i class="fold"></i>Brand kit</div></div>
+    <div class="app back" style="right:180px;top:200px;width:1000px;height:640px">
+      <div class="bar"><b class="a"></b>Saltmarsh invoices.xlsx, Excel<span class="wc"><span>—</span><span>▢</span><span>✕</span></span></div>
+      <div class="ribbon"><b>Home</b><span>Insert</span><span>Formulas</span><span>Data</span><span>Review</span><span>View</span></div>
+      <div class="fx"><span>E9</span><span class="wide">2400</span></div>
+      <div class="grid">
+        <table>
+          <tr><th></th><th>A</th><th>B</th><th>C</th><th>D</th><th>E</th><th>F</th></tr>
+          <tr><td>1</td><td class="hd">Invoice</td><td class="hd">Client</td><td class="hd">Issued</td><td class="hd">Due</td><td class="hd n">Amount</td><td class="hd">Status</td></tr>
+          <tr><td>2</td><td>1038</td><td>Harbor Dental</td><td>02/11/2026</td><td>16/11/2026</td><td class="n">1,850.00</td><td class="paid">Paid</td></tr>
+          <tr><td>3</td><td>1039</td><td>Driftwood Co.</td><td>04/11/2026</td><td>18/11/2026</td><td class="n">3,200.00</td><td>Sent</td></tr>
+          <tr><td>4</td><td>1040</td><td>Marlow &amp; Finch</td><td>06/11/2026</td><td>20/11/2026</td><td class="n">640.00</td><td>Sent</td></tr>
+          <tr><td>5</td><td>1041</td><td>Tidewater Gym</td><td>10/11/2026</td><td>24/11/2026</td><td class="n">1,400.00</td><td>Sent</td></tr>
+          <tr class="sel"><td>6</td><td>1042</td><td>Brightline Co.</td><td>13/11/2026</td><td>27/11/2026</td><td class="n">2,400.00</td><td class="draft">Draft, Cole</td></tr>
+          <tr><td>7</td><td>1043</td><td>Pelican Press</td><td></td><td></td><td class="n"></td><td></td></tr>
+          <tr><td>8</td><td></td><td></td><td></td><td></td><td class="n"></td><td></td></tr>
+          <tr><td>9</td><td class="hd">Total outstanding</td><td></td><td></td><td></td><td class="hd n">7,640.00</td><td></td></tr>
+          <tr><td>10</td><td></td><td></td><td></td><td></td><td class="n"></td><td></td></tr>
+          <tr><td>11</td><td></td><td></td><td></td><td></td><td class="n"></td><td></td></tr>
+          <tr><td>12</td><td></td><td></td><td></td><td></td><td class="n"></td><td></td></tr>
+          <tr><td>13</td><td></td><td></td><td></td><td></td><td class="n"></td><td></td></tr>
+          <tr><td>14</td><td></td><td></td><td></td><td></td><td class="n"></td><td></td></tr>
+        </table>
+        <div class="sheettabs"><span class="on">November</span><span>October</span><span>Clients</span></div>
+      </div>
+    </div>
+    <div class="app" style="left:520px;top:80px;width:1200px;height:760px">
+      <div class="btabs"><span class="on">Performance on Search results</span><span>saltmarsh.studio/blog</span><span>Gmail, Inbox (4)</span></div>
+      <div class="url"><span>search.google.com/search-console/performance/search-analytics?resource_id=saltmarsh.studio</span></div>
+      <div class="page">
+        <h3>Performance, last 7 days against the 7 before</h3>
+        <div class="kpis"><div class="kpi">Total clicks<b>1,284</b><span class="down">down 31%</span></div><div class="kpi">Total impressions<b>48.2K</b><span class="down">down 12%</span></div><div class="kpi">Average CTR<b>2.7%</b><span>down 0.6 pts</span></div><div class="kpi">Average position<b>8.4</b><span>was 6.1</span></div></div>
+        <svg viewBox="0 0 1000 260" aria-hidden="true"><g stroke="rgba(243,230,204,.08)"><line x1="0" y1="60" x2="1000" y2="60"/><line x1="0" y1="120" x2="1000" y2="120"/><line x1="0" y1="180" x2="1000" y2="180"/><line x1="0" y1="240" x2="1000" y2="240"/></g><polyline fill="none" stroke="#7fd6c2" stroke-width="3" points="0,70 142,62 284,78 426,66 568,150 710,168 852,176 1000,170"/><polyline fill="none" stroke="rgba(243,230,204,.35)" stroke-width="2" stroke-dasharray="6 6" points="0,74 142,70 284,66 426,72 568,68 710,64 852,70 1000,66"/><g fill="#9d9482" font-size="13" font-family="Atkinson Hyperlegible, sans-serif"><text x="0" y="258">Fri</text><text x="136" y="258">Sat</text><text x="278" y="258">Sun</text><text x="420" y="258">Mon</text><text x="560" y="258">Tue</text><text x="702" y="258">Wed</text><text x="844" y="258">Thu</text><text x="968" y="258">Fri</text></g></svg>
+      </div>
+    </div>
+    <div class="reef">
+      <span class="sand"></span>
+      <span class="zone need" style="--x:calc(18% - 42px)">Needs you <b>1</b></span>
+      <span class="zone" style="--x:calc(38% - 32px)">Working <b>3</b></span>
+      <span class="zone" style="--x:calc(66% - 32px)">Quiet <b>2</b></span>
+    </div>
+    <div class="floor">
+      <div class="c c--shellby" style="--x:18%"><i class="crab" data-kind="classic" data-px="4" data-busy></i><span class="clip"></span></div>
+      <div class="c c--wave" style="--x:25%"><span class="bub bub--ask">Send invoice #1042?</span><i class="crab" data-kind="coconut" data-px="3" data-busy data-flip></i><span class="nm">Cole</span></div>
+      <div class="c" style="--x:38%"><i class="crab" data-kind="fiddler" data-px="3" data-busy></i><span class="nm">Fig <small>inbox</small></span></div>
+      <div class="c" style="--x:45%"><i class="crab" data-kind="slate" data-px="3" data-busy data-flip></i><span class="nm">Sprocket <small>PR #88</small></span></div>
+      <div class="c c--away" style="--x:53%"><i class="crab" data-kind="rose" data-px="3" data-busy></i><span class="nm">Ruby <small>Studio laptop</small></span></div>
+      <div class="c" style="--x:66%"><i class="crab" data-kind="porcelain" data-px="3" data-flip></i><span class="nm">Pearl <small>done</small></span></div>
+      <div class="c c--dug" style="--x:73%"><i class="crab" data-kind="spider" data-px="3" data-flip></i><span class="nm">Dune <small>Fri 9:00</small></span></div>
+    </div>
+    <div class="taskbar"><span class="tb-start" aria-hidden="true"><i><b></b><b></b><b></b><b></b></i></span><span class="tb-search">Type here to search</span><span class="tb-app on"><i class="g"></i></span><span class="tb-app"><i></i></span><span class="tb-app on"><i class="a"></i></span><span class="tb-app on"><i class="c"></i></span><span class="tb-tray"><span class="sys"><i></i><i></i><i></i></span><span class="clock">10:42<br>13/11/2026</span></span></div>
+  </div>
+  <aside class="why">
+    <h2 id="v-d-h"><span class="letter">D</span>Triage</h2>
+    <p>Shellby sorts the strip. The crab that needs you stands at the front with him, the ones at work stand in a row, and the quiet ones doze at the far end. A header over each group gives the count without counting. Names, and what each crab is on, sit in the sand under their feet; the one bubble is the one question.</p>
+  </aside>
+</section>
+
+<!-- ============================================================ E -->
+<section class="screen v-e" data-letter="E" data-name="The board" aria-labelledby="v-e-h">
+  <div class="desk">
+    <div class="wall"></div>
+    <div class="icons"><div class="icon"><i></i>Recycle Bin</div><div class="icon"><i class="fold"></i>Saltmarsh Studio</div><div class="icon"><i class="xl"></i>Saltmarsh invoices</div><div class="icon"><i class="fold"></i>Brand kit</div></div>
+    <div class="app back" style="right:180px;top:200px;width:1000px;height:640px">
+      <div class="bar"><b class="a"></b>Saltmarsh invoices.xlsx, Excel<span class="wc"><span>—</span><span>▢</span><span>✕</span></span></div>
+      <div class="ribbon"><b>Home</b><span>Insert</span><span>Formulas</span><span>Data</span><span>Review</span><span>View</span></div>
+      <div class="fx"><span>E9</span><span class="wide">2400</span></div>
+      <div class="grid">
+        <table>
+          <tr><th></th><th>A</th><th>B</th><th>C</th><th>D</th><th>E</th><th>F</th></tr>
+          <tr><td>1</td><td class="hd">Invoice</td><td class="hd">Client</td><td class="hd">Issued</td><td class="hd">Due</td><td class="hd n">Amount</td><td class="hd">Status</td></tr>
+          <tr><td>2</td><td>1038</td><td>Harbor Dental</td><td>02/11/2026</td><td>16/11/2026</td><td class="n">1,850.00</td><td class="paid">Paid</td></tr>
+          <tr><td>3</td><td>1039</td><td>Driftwood Co.</td><td>04/11/2026</td><td>18/11/2026</td><td class="n">3,200.00</td><td>Sent</td></tr>
+          <tr><td>4</td><td>1040</td><td>Marlow &amp; Finch</td><td>06/11/2026</td><td>20/11/2026</td><td class="n">640.00</td><td>Sent</td></tr>
+          <tr><td>5</td><td>1041</td><td>Tidewater Gym</td><td>10/11/2026</td><td>24/11/2026</td><td class="n">1,400.00</td><td>Sent</td></tr>
+          <tr class="sel"><td>6</td><td>1042</td><td>Brightline Co.</td><td>13/11/2026</td><td>27/11/2026</td><td class="n">2,400.00</td><td class="draft">Draft, Cole</td></tr>
+          <tr><td>7</td><td>1043</td><td>Pelican Press</td><td></td><td></td><td class="n"></td><td></td></tr>
+          <tr><td>8</td><td></td><td></td><td></td><td></td><td class="n"></td><td></td></tr>
+          <tr><td>9</td><td class="hd">Total outstanding</td><td></td><td></td><td></td><td class="hd n">7,640.00</td><td></td></tr>
+          <tr><td>10</td><td></td><td></td><td></td><td></td><td class="n"></td><td></td></tr>
+          <tr><td>11</td><td></td><td></td><td></td><td></td><td class="n"></td><td></td></tr>
+          <tr><td>12</td><td></td><td></td><td></td><td></td><td class="n"></td><td></td></tr>
+          <tr><td>13</td><td></td><td></td><td></td><td></td><td class="n"></td><td></td></tr>
+          <tr><td>14</td><td></td><td></td><td></td><td></td><td class="n"></td><td></td></tr>
+        </table>
+        <div class="sheettabs"><span class="on">November</span><span>October</span><span>Clients</span></div>
+      </div>
+    </div>
+    <div class="app" style="left:520px;top:80px;width:1200px;height:760px">
+      <div class="btabs"><span class="on">Performance on Search results</span><span>saltmarsh.studio/blog</span><span>Gmail, Inbox (4)</span></div>
+      <div class="url"><span>search.google.com/search-console/performance/search-analytics?resource_id=saltmarsh.studio</span></div>
+      <div class="page">
+        <h3>Performance, last 7 days against the 7 before</h3>
+        <div class="kpis"><div class="kpi">Total clicks<b>1,284</b><span class="down">down 31%</span></div><div class="kpi">Total impressions<b>48.2K</b><span class="down">down 12%</span></div><div class="kpi">Average CTR<b>2.7%</b><span>down 0.6 pts</span></div><div class="kpi">Average position<b>8.4</b><span>was 6.1</span></div></div>
+        <svg viewBox="0 0 1000 260" aria-hidden="true"><g stroke="rgba(243,230,204,.08)"><line x1="0" y1="60" x2="1000" y2="60"/><line x1="0" y1="120" x2="1000" y2="120"/><line x1="0" y1="180" x2="1000" y2="180"/><line x1="0" y1="240" x2="1000" y2="240"/></g><polyline fill="none" stroke="#7fd6c2" stroke-width="3" points="0,70 142,62 284,78 426,66 568,150 710,168 852,176 1000,170"/><polyline fill="none" stroke="rgba(243,230,204,.35)" stroke-width="2" stroke-dasharray="6 6" points="0,74 142,70 284,66 426,72 568,68 710,64 852,70 1000,66"/><g fill="#9d9482" font-size="13" font-family="Atkinson Hyperlegible, sans-serif"><text x="0" y="258">Fri</text><text x="136" y="258">Sat</text><text x="278" y="258">Sun</text><text x="420" y="258">Mon</text><text x="560" y="258">Tue</text><text x="702" y="258">Wed</text><text x="844" y="258">Thu</text><text x="968" y="258">Fri</text></g></svg>
+      </div>
+    </div>
+    <div class="reef"><span class="sand"></span></div>
+    <div class="board" aria-label="Shellby's board">
+      <div class="h"><b>Saltmarsh Studio</b><span>Shellby's board, 10:42</span></div>
+      <div class="ln need"><i class="crab" data-kind="coconut" data-px="1.5"></i><span><b>Cole</b> needs you: send invoice #1042 to Brightline?</span><span class="act"><button>Send</button><button class="q">Open draft</button></span></div>
+      <div class="ln"><i class="crab" data-kind="porcelain" data-px="1.5"></i><span><b>Pearl</b> is done: the blog traffic report</span></div>
+      <div class="ln"><i class="crab" data-kind="fiddler" data-px="1.5"></i><span><b>Fig</b> inbox</span><span class="gap"></span><i class="crab" data-kind="slate" data-px="1.5" data-flip></i><span><b>Sprocket</b> PR #88</span><span class="gap"></span><i class="crab" data-kind="rose" data-px="1.5"></i><span><b>Ruby</b> on the Studio laptop</span></div>
+      <div class="ln"><i class="crab" data-kind="spider" data-px="1.5" data-flip></i><span><b>Dune</b> quiet until Fri 9:00</span></div>
+    </div>
+    <div class="floor">
+      <div class="c" style="--x:34%"><i class="crab" data-kind="porcelain" data-px="3"></i><span class="st ok"></span></div>
+      <div class="c" style="--x:41%"><i class="crab" data-kind="fiddler" data-px="3" data-busy></i><span class="st work"></span></div>
+      <div class="c c--wave" style="--x:48%"><span class="bub bub--ask">!</span><i class="crab" data-kind="coconut" data-px="3" data-busy data-flip></i><span class="st ask"></span></div>
+      <div class="c c--shellby" style="--x:54%"><i class="crab" data-kind="classic" data-px="4" data-busy></i><span class="clip"></span></div>
+      <div class="c" style="--x:60%"><i class="crab" data-kind="slate" data-px="3" data-busy data-flip></i><span class="st work"></span></div>
+      <div class="c c--dug" style="--x:67%"><i class="crab" data-kind="spider" data-px="3" data-flip></i><span class="st idle"></span></div>
+      <div class="c c--away" style="--x:74%"><span class="ghost"></span><i class="crab" data-kind="rose" data-px="3" data-busy></i><span class="st work"></span></div>
+    </div>
+    <div class="taskbar"><span class="tb-start" aria-hidden="true"><i><b></b><b></b><b></b><b></b></i></span><span class="tb-search">Type here to search</span><span class="tb-app on"><i class="g"></i></span><span class="tb-app"><i></i></span><span class="tb-app on"><i class="a"></i></span><span class="tb-app on"><i class="c"></i></span><span class="tb-tray"><span class="sys"><i></i><i></i><i></i></span><span class="clock">10:42<br>13/11/2026</span></span></div>
+  </div>
+  <aside class="why">
+    <h2 id="v-e-h"><span class="letter">E</span>The board</h2>
+    <p>One place to read, one place to watch. Shellby's board at the left end of the strip holds every word, 13px on solid ink, with a thumbnail of each crab so a line matches the one on the sand. The crabs themselves carry nothing but a dot and the one "!". It stays readable at twelve employees, when it becomes a list, where twelve nameplates would not.</p>
+  </aside>
+</section>
+
+<script src="../kit/crab.js"></script>
+<script src="../kit/full.js"></script>
+</body>
+</html>
