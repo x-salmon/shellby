@@ -1,0 +1,179 @@
+/* Full-screen mockups: each variant fills the whole window, the way Shellby
+   looks maximised on a 4K screen (2560 x 1440 CSS px at 150% scaling). Use with
+   kit.css (for the crab, chips and buttons) and kit/full.js (the switcher).
+
+   Page structure:
+     <body class="full">
+       <section class="screen v-a" data-letter="A" data-name="Roster" aria-label="...">
+         <div class="w">                    the Shellby window
+           <header class="w-top">…</header>   title bar: crab, mode, conversation tabs
+           <div class="w-split">
+             <nav class="w-rail">…</nav>      left rail: Shellby, Chat, Office, …
+             <main class="w-main">…</main>    the screen itself
+           </div>
+         </div>
+         <aside class="why">…</aside>         the variant's idea, tucked bottom-left
+       </section>
+       …
+     </body>
+*/
+
+html:has(body.full) { scroll-snap-type: y mandatory; }
+body.full { background: var(--abyss); }
+
+.screen {
+  position: relative;
+  width: 100vw;
+  height: 100vh;
+  min-height: 720px;
+  scroll-snap-align: start;
+  display: flex;
+}
+
+/* ------------------------------------------------------------ the window */
+.w {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--ink);
+  font-size: var(--fs-14);
+}
+
+.w-top {
+  flex: none;
+  display: flex; align-items: center; gap: 14px;
+  height: 52px; padding: 0 16px 0 18px;
+  background: var(--abyss);
+  border-bottom: 1px solid var(--line);
+}
+.w-top .mode {
+  display: inline-flex; align-items: center; gap: 7px;
+  padding: 5px 12px; border-radius: 999px;
+  background: var(--reef-2); font-weight: 700; font-size: var(--fs-13);
+}
+.w-top .mode::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--glass); }
+.w-tabs { display: flex; gap: 2px; align-self: end; margin-left: 10px; min-width: 0; }
+.w-tabs span {
+  display: inline-flex; align-items: center; gap: 8px;
+  max-width: 240px; padding: 9px 16px 10px;
+  border-radius: var(--r) var(--r) 0 0;
+  font-weight: 700; font-size: var(--fs-13); color: var(--sand-dim);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.w-tabs span.on { background: var(--ink); color: var(--sand); box-shadow: inset 0 2px 0 var(--coral); }
+.w-top .spacer { flex: 1; }
+.w-top .win { display: flex; gap: 22px; color: var(--sand-faint); font-size: var(--fs-16); }
+
+.w-split { flex: 1; min-height: 0; display: flex; }
+
+.w-rail {
+  flex: none;
+  width: 84px;
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+  padding: 14px 8px;
+  background: var(--abyss);
+  border-right: 1px solid var(--line);
+}
+.w-rail span {
+  position: relative;
+  width: 100%;
+  display: grid; justify-items: center; gap: 5px;
+  padding: 9px 2px 8px;
+  border-radius: var(--r);
+  font-size: var(--fs-11-5); font-weight: 700; color: var(--sand-faint);
+}
+.w-rail span::before {
+  content: ""; width: 34px; height: 34px; border-radius: 8px;
+  background: var(--reef-2);
+}
+.w-rail span.on { color: var(--sand); }
+.w-rail span.on::before { background: var(--glass-dim); box-shadow: inset 0 0 0 1.5px var(--glass); }
+.w-rail span .badge {
+  position: absolute; top: 4px; right: 14px;
+  min-width: 18px; height: 18px; padding: 0 5px;
+  display: grid; place-items: center;
+  border-radius: 999px; background: var(--amber); color: var(--ink);
+  font-size: var(--fs-11); font-weight: 700;
+}
+.w-rail .gap { flex: 1; padding: 0; }
+.w-rail .gap::before { content: none; }
+
+/* ?v=b shows only that variant (for screenshots and links). */
+html.solo .screen:not(.solo-on) { display: none; }
+
+.w-main {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  scrollbar-width: thin; scrollbar-color: var(--line) transparent;
+}
+
+/* ------------------------------------------------------------ the variant note */
+.why {
+  position: absolute;
+  left: 100px; bottom: 18px;
+  z-index: 20;
+  max-width: 460px;
+  padding: 12px 16px 13px;
+  border-radius: var(--r-lg);
+  background: rgba(7, 16, 18, .94);
+  border: 1px solid var(--line);
+  box-shadow: 0 18px 40px -12px rgba(0, 0, 0, .7);
+  font-size: var(--fs-13); color: var(--sand-dim);
+  transition: opacity .2s var(--ease-out);
+}
+.why h2 { margin: 0 0 4px; font: 700 var(--fs-15)/1.25 var(--font-body); color: var(--sand); }
+.why h2 .letter {
+  display: inline-grid; place-items: center;
+  width: 24px; height: 24px; margin-right: 8px;
+  border-radius: var(--r-sm); background: var(--coral); color: var(--ink);
+  font: 600 var(--fs-13)/1 var(--font-pixel); vertical-align: 1px;
+}
+.why p { margin: 0; }
+html.hide-notes .why { opacity: 0; pointer-events: none; }
+
+/* ------------------------------------------------------------ the switcher */
+.picker {
+  position: fixed; top: 64px; right: 18px; z-index: 50;
+  display: flex; align-items: center; gap: 4px;
+  padding: 5px;
+  border-radius: 999px;
+  background: rgba(7, 16, 18, .92);
+  border: 1px solid var(--line);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, .45);
+  font-size: var(--fs-12-5);
+  opacity: .55;
+  transition: opacity .2s;
+}
+.picker:hover, .picker:focus-within { opacity: 1; }
+.picker[hidden] { display: none; }
+.picker a, .picker button {
+  display: inline-grid; place-items: center;
+  min-width: 30px; height: 30px; padding: 0 9px;
+  border: 0; border-radius: 999px;
+  background: none; color: var(--sand-dim);
+  font: 700 var(--fs-12-5)/1 var(--font-body);
+  text-decoration: none; cursor: pointer;
+}
+.picker a:hover, .picker button:hover { color: var(--sand); background: var(--reef-2); }
+.picker a[aria-current="true"] { background: var(--coral); color: var(--ink); }
+.picker .sep { width: 1px; height: 18px; background: var(--line); margin: 0 3px; }
+.picker :focus-visible { outline: 2px solid var(--glass); outline-offset: 1px; }
+
+/* ------------------------------------------------------------ desktop scenes */
+/* For the "on the desktop" page: the whole screen is a Windows desktop. */
+.desk {
+  flex: 1;
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(160deg, #2a4a6b 0%, #1d3248 55%, #13202e 100%);
+}
+.desk .taskbar {
+  position: absolute; left: 0; right: 0; bottom: 0;
+  height: 48px;
+  display: flex; align-items: center; gap: 10px; padding: 0 14px;
+  background: rgba(16, 24, 32, .92);
+  border-top: 1px solid rgba(255, 255, 255, .06);
+}

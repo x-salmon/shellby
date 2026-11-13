@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Office, full screen: TEMPLATE</title>
+<link rel="stylesheet" href="../../../../src/renderer/shared/tokens.css">
+<link rel="stylesheet" href="../../../../src/renderer/shared/fonts.css">
+<link rel="stylesheet" href="../kit/kit.css">
+<link rel="stylesheet" href="../kit/full.css">
+<style>
+  /* Page-specific styles, scoped under .v-a, .v-b … per variant. */
+  .v-a .w-main { display: grid; grid-template-columns: 1fr 420px; }
+  .v-a .stage { padding: 40px 56px; }
+  .v-a .side { border-left: 1px solid var(--line); background: var(--reef); padding: 32px 28px; }
+  .v-a .px-title { font-size: var(--fs-34); }
+</style>
+</head>
+<body class="full">
+
+<section class="screen v-a" data-letter="A" data-name="Variant name" aria-labelledby="v-a-h">
+  <div class="w">
+    <header class="w-top">
+      <i class="crab" data-px="2"></i>
+      <span class="mode">Ask</span>
+      <nav class="w-tabs" aria-label="Conversations"><span class="on">🦀 Shellby</span><span>Fig: inbox</span><span>Cole: invoices</span></nav>
+      <span class="spacer"></span>
+      <span class="win" aria-hidden="true">— ▢ ✕</span>
+    </header>
+    <div class="w-split">
+      <nav class="w-rail" aria-label="Screens">
+        <span>Shellby</span><span>Chat</span><span class="on">Office<b class="badge">1</b></span><span>Inbox</span><span>Knowledge</span><span>Automate</span><span>History</span><span class="gap"></span><span>Settings</span>
+      </nav>
+      <main class="w-main">
+        <div class="stage">
+          <h1 class="px-title">Office</h1>
+          <p><i class="crab" data-kind="classic" data-px="6" data-busy></i> <i class="crab" data-kind="coconut" data-px="5"></i></p>
+        </div>
+        <aside class="side">Side rail</aside>
+      </main>
+    </div>
+  </div>
+  <aside class="why">
+    <h2 id="v-a-h"><span class="letter">A</span>Variant name</h2>
+    <p>The idea behind it and what it trades off.</p>
+  </aside>
+</section>
+
+<script src="../kit/crab.js"></script>
+<script src="../kit/full.js"></script>
+</body>
+</html>

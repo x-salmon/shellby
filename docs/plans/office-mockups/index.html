@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Office mockups</title>
+<link rel="stylesheet" href="../../../src/renderer/shared/tokens.css">
+<link rel="stylesheet" href="../../../src/renderer/shared/fonts.css">
+<link rel="stylesheet" href="kit/kit.css">
+<style>
+  .intro { display: flex; align-items: flex-end; gap: 28px; }
+  .intro .team { display: flex; gap: 6px; align-items: flex-end; padding-bottom: 6px; }
+  .list {
+    max-width: 1500px; margin: 0 auto; padding: 24px 32px 80px;
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 14px;
+  }
+  .list a {
+    display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; align-items: center;
+    padding: 16px 18px; border-radius: var(--r-lg);
+    background: var(--reef); border: 1px solid var(--line);
+    color: var(--sand); text-decoration: none;
+  }
+  .list a:hover { border-color: var(--glass); }
+  .list a:focus-visible { outline: 2px solid var(--glass); outline-offset: 2px; }
+  .list a i.crab { grid-row: span 2; }
+  .list a strong { font-size: var(--fs-15); }
+  .list a span { color: var(--sand-dim); font-size: var(--fs-12-5); }
+  .list a.big { grid-column: span 2; background: var(--reef-2); }
+  @media (max-width: 720px) { .list a.big { grid-column: auto; } }
+</style>
+</head>
+<body>
+<header class="gallery-head">
+  <div class="intro">
+    <div>
+      <h1>The Office</h1>
+      <p>Shellby as the manager, employees as crabs. Each page shows one screen in several ways. Note the letter you like for each, mix parts if you want, and we'll build from those.</p>
+      <p><a href="full/index.html">See every screen full size</a>, as it would look with Shellby filling a 4K monitor.</p>
+      <p>The plan is in <a href="../office.md">office.md</a>. Every page uses the same made-up company, Saltmarsh Studio, and Shellby's real colours and fonts.</p>
+    </div>
+    <div class="team" aria-hidden="true">
+      <i class="crab" data-kind="classic" data-px="5"></i>
+      <i class="crab" data-kind="porcelain" data-px="3"></i>
+      <i class="crab" data-kind="fiddler" data-px="3"></i>
+      <i class="crab" data-kind="coconut" data-px="3"></i>
+      <i class="crab" data-kind="slate" data-px="3"></i>
+      <i class="crab" data-kind="spider" data-px="3"></i>
+      <i class="crab" data-kind="rose" data-px="3"></i>
+    </div>
+  </div>
+</header>
+<nav class="list" aria-label="Screens">
+  <a class="big" href="office.html"><i class="crab" data-kind="classic" data-px="3"></i><strong>The Office</strong><span>The team at a glance. Business-first installs open here.</span></a>
+  <a href="shellby-chat.html"><i class="crab" data-kind="classic" data-px="3"></i><strong>Talking to Shellby</strong><span>Delegation in the chat, with everyone's state in view.</span></a>
+  <a href="inbox.html"><i class="crab" data-kind="coconut" data-px="3"></i><strong>Inbox</strong><span>Everything that needs you, from every employee.</span></a>
+  <a href="employee.html"><i class="crab" data-kind="coconut" data-px="3"></i><strong>An employee's page</strong><span>Role, tools, memory, schedules and budget.</span></a>
+  <a href="hire.html"><i class="crab" data-kind="porcelain" data-px="3"></i><strong>Hiring</strong><span>Describe a job, pick a template, or say yes to Shellby's idea.</span></a>
+  <a href="knowledge.html"><i class="crab" data-kind="porcelain" data-px="3"></i><strong>Knowledge base</strong><span>What the company knows, shared by every employee.</span></a>
+  <a href="schedules.html"><i class="crab" data-kind="fiddler" data-px="3"></i><strong>The team's week</strong><span>Every scheduled run in one place.</span></a>
+  <a href="devices.html"><i class="crab" data-kind="rose" data-px="3"></i><strong>Devices and team</strong><span>Where employees run, and sharing them.</span></a>
+  <a href="desktop.html"><i class="crab" data-kind="spider" data-px="3"></i><strong>On the desktop</strong><span>The crabs at work beside Shellby.</span></a>
+  <a href="first-run.html"><i class="crab" data-kind="slate" data-px="3"></i><strong>Business-first welcome</strong><span>First run for someone who doesn't write code.</span></a>
+</nav>
+<script src="kit/crab.js"></script>
+</body>
+</html>

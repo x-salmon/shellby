@@ -1,0 +1,650 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Office mockups: The knowledge base</title>
+<link rel="stylesheet" href="../../../src/renderer/shared/tokens.css">
+<link rel="stylesheet" href="../../../src/renderer/shared/fonts.css">
+<link rel="stylesheet" href="kit/kit.css">
+<style>
+  /* ---------------------------------------------------------- shared on this page */
+  .subtabs { display: flex; background: var(--reef); border-radius: var(--r); padding: 3px; margin-bottom: 14px; }
+  .subtabs span { flex: 1; text-align: center; padding: 7px 0; border-radius: 8px; font-weight: 700; font-size: var(--fs-12-5); color: var(--sand-dim); }
+  .subtabs span.on { background: var(--reef-2); color: var(--sand); }
+  .subtabs span b { display: inline-grid; place-items: center; min-width: 16px; height: 16px; margin-left: 5px; padding: 0 4px; border-radius: 999px; background: var(--amber); color: var(--ink); font-size: var(--fs-11); vertical-align: 1px; }
+
+  .head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 6px; }
+  .lede { margin: 0 0 12px; color: var(--sand-dim); font-size: var(--fs-12-5); }
+
+  .field, .search {
+    width: 100%; height: 36px; padding: 0 12px;
+    border: 1px solid var(--line); border-radius: var(--r);
+    background: var(--reef); color: var(--sand);
+    font: 400 var(--fs-13)/1 var(--font-body);
+  }
+  .field::placeholder, .search::placeholder { color: var(--sand-faint); }
+  .search { padding-left: 34px; background-image: radial-gradient(circle at 13px 15px, transparent 4.5px, var(--sand-faint) 5px, var(--sand-faint) 6.5px, transparent 7px); }
+  :is(input, textarea, select, a, [tabindex]):focus-visible { outline: 2px solid var(--glass); outline-offset: 2px; }
+  .focus { outline: 2px solid var(--glass); outline-offset: 2px; }
+
+  .who { display: inline-flex; align-items: center; gap: 1px; }
+  .who i.crab { margin-left: -4px; }
+  .who i.crab:first-child { margin-left: 0; }
+
+  .btn--sm { min-height: 26px; padding: 0 10px; font-size: var(--fs-12); }
+  .btn--ghost { background: transparent; border: 1px solid var(--line); }
+  .tag { display: inline-block; padding: 1px 7px; border-radius: 999px; background: var(--reef-2); color: var(--sand-dim); font-size: var(--fs-11); }
+  .note { padding: 10px 12px; border-radius: var(--r); background: var(--reef); color: var(--sand-dim); font-size: var(--fs-12); }
+  .note b { color: var(--sand); }
+  .dev { display: inline-flex; align-items: center; gap: 4px; color: var(--sand-faint); font-size: var(--fs-11); }
+  .dev::before { content: ""; width: 10px; height: 7px; border: 1.5px solid currentColor; border-radius: 2px; }
+
+  /* ---------------------------------------------------------- A: shelf list */
+  .v-a .legend { display: flex; align-items: center; gap: 6px; margin: 8px 0 2px; color: var(--sand-faint); font-size: var(--fs-11); }
+  .v-a .area { margin-top: 8px; }
+  .v-a .area h4 { display: flex; align-items: center; gap: 6px; margin: 0 0 2px; padding: 0 8px; font: 700 var(--fs-12)/1.6 var(--font-body); color: var(--sand-dim); }
+  .v-a .area h4::before { content: "▾"; font-size: 11px; color: var(--sand-faint); }
+  .v-a .area.closed h4::before { content: "▸"; }
+  .v-a .area h4 b { margin-left: auto; font-weight: 400; color: var(--sand-faint); }
+  .v-a .area h4 .who { margin-left: 8px; }
+  .v-a .doc { display: grid; grid-template-columns: 1fr auto; column-gap: 10px; padding: 5px 8px; border-radius: var(--r-sm); text-decoration: none; color: inherit; }
+  .v-a .doc:hover, .v-a .doc.focus { background: var(--reef); }
+  .v-a .doc .t { grid-column: 1; font-weight: 700; font-size: var(--fs-13); display: flex; align-items: center; gap: 8px; }
+  .v-a .doc .m { grid-column: 1; color: var(--sand-faint); font-size: var(--fs-11-5); }
+  .v-a .doc .who { grid-column: 2; grid-row: 1 / span 2; align-self: center; }
+  .v-a .own { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line-soft); }
+  .v-a .own h4 { margin: 0 0 2px; font: 700 var(--fs-13)/1.3 var(--font-body); }
+  .v-a .own p { margin: 0 0 8px; color: var(--sand-dim); font-size: var(--fs-12); }
+  .v-a .shelves { display: flex; flex-wrap: nowrap; gap: 6px; }
+  .v-a .shelf { display: inline-flex; align-items: center; gap: 5px; padding: 4px 9px 4px 7px; border-radius: 999px; border: 1px dashed var(--line); font-size: var(--fs-12); color: var(--sand); text-decoration: none; white-space: nowrap; }
+  .v-a .shelf b { font-weight: 400; color: var(--sand-faint); }
+  .v-a .priv { margin-top: 8px; padding: 8px 10px; font-size: var(--fs-11-5); }
+
+  /* ---------------------------------------------------------- B: card shelf */
+  .v-b .strip { display: flex; gap: 8px; overflow: hidden; margin: 0 -16px 14px; padding: 0 16px; }
+  .v-b .recent { flex: none; width: 168px; padding: 10px; border-radius: var(--r); background: var(--reef); border: 1px solid var(--line-soft); }
+  .v-b .recent .t { font-weight: 700; font-size: var(--fs-12-5); margin-bottom: 6px; }
+  .v-b .recent .u { display: flex; align-items: center; gap: 6px; color: var(--sand-faint); font-size: var(--fs-11); }
+  .v-b h4 { margin: 0 0 8px; font: 700 var(--fs-12)/1 var(--font-body); color: var(--sand-dim); }
+  .v-b .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 16px; }
+  .v-b .area { position: relative; padding: 12px; border-radius: var(--r); background: var(--reef); border: 1px solid var(--line); min-height: 118px; }
+  .v-b .area::before { content: ""; position: absolute; left: 12px; top: 0; width: 28px; height: 3px; border-radius: 0 0 3px 3px; background: var(--glass); }
+  .v-b .area.money::before { background: var(--amber); }
+  .v-b .area.brand::before { background: var(--coral); }
+  .v-b .area.how::before { background: var(--sand-dim); }
+  .v-b .area .n { font: 600 var(--fs-16)/1.1 var(--font-pixel); margin: 4px 0 2px; }
+  .v-b .area .c { color: var(--sand-faint); font-size: var(--fs-11); margin-bottom: 8px; }
+  .v-b .area ul { margin: 0; padding: 0; list-style: none; font-size: var(--fs-12); color: var(--sand-dim); }
+  .v-b .area li { padding: 2px 0; }
+  .v-b .area li b { color: var(--sand); font-weight: 400; }
+  .v-b .area .who { position: absolute; right: 10px; top: 10px; }
+  .v-b .shelves { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .v-b .shelf { padding: 10px 8px; border-radius: var(--r); border: 1px dashed var(--line); text-align: center; font-size: var(--fs-11-5); color: var(--sand-dim); }
+  .v-b .shelf b { display: block; color: var(--sand); margin-top: 4px; }
+  .v-b .shelf .dev { justify-content: center; margin-top: 2px; }
+
+  /* ---------------------------------------------------------- C: tree + reader (wide) */
+  .v-c .p-body { display: grid; grid-template-columns: 232px 1fr 212px; padding: 0; }
+  .v-c .tree { padding: 14px 10px 14px 14px; border-right: 1px solid var(--line-soft); overflow: auto; }
+  .v-c .tree .search { height: 32px; margin-bottom: 12px; font-size: var(--fs-12-5); }
+  .v-c .tree h4 { margin: 10px 0 4px; padding: 0 6px; font: 700 var(--fs-11)/1 var(--font-body); color: var(--sand-faint); }
+  .v-c .tree .ar { padding: 5px 6px; font-weight: 700; font-size: var(--fs-12-5); color: var(--sand-dim); }
+  .v-c .tree .ar::before { content: "▾ "; font-size: 11px; color: var(--sand-faint); }
+  .v-c .tree .it { display: flex; align-items: center; gap: 6px; padding: 4px 6px 4px 20px; border-radius: var(--r-sm); font-size: var(--fs-12-5); color: var(--sand); text-decoration: none; position: relative; }
+  .v-c .tree .it:hover { background: var(--reef); }
+  .v-c .tree .it.on { background: var(--reef-2); }
+  .v-c .tree .it.on::before { content: ""; position: absolute; left: 8px; top: 7px; bottom: 7px; width: 3px; border-radius: 2px; background: var(--coral); }
+  .v-c .tree .it .w { margin-left: auto; width: 6px; height: 6px; border-radius: 50%; background: var(--amber); }
+  .v-c .tree .own .it { padding-left: 8px; }
+  .v-c .tree .own .it i.crab { flex: none; }
+  .v-c .tree .priv { margin: 8px 0 0; padding: 8px; border-radius: var(--r-sm); border: 1px dashed var(--line); color: var(--sand-faint); font-size: var(--fs-11); }
+  .v-c .tree .priv b { display: block; color: var(--sand-dim); font-size: var(--fs-11-5); }
+  .v-c .read { padding: 16px 20px 20px; overflow: auto; }
+  .v-c .crumb { color: var(--sand-faint); font-size: var(--fs-11-5); margin-bottom: 6px; }
+  .v-c .read h3 { margin: 0 0 2px; font: 700 var(--fs-22)/1.15 var(--font-body); }
+  .v-c .read .sub { margin: 0 0 12px; color: var(--sand-dim); font-size: var(--fs-13); }
+  .v-c .wait { display: flex; align-items: center; gap: 10px; padding: 8px 10px; margin-bottom: 14px; border-radius: var(--r); background: rgba(255, 193, 94, .10); border: 1px solid rgba(255, 193, 94, .3); font-size: var(--fs-12); }
+  .v-c .wait .btn { margin-left: auto; flex: none; white-space: nowrap; }
+  .v-c .doc h5 { margin: 14px 0 4px; font: 700 var(--fs-14)/1.2 var(--font-body); color: var(--sand); }
+  .v-c .doc p { margin: 0 0 6px; font-size: var(--fs-13); color: var(--sand-dim); line-height: 1.5; }
+  .v-c .doc p b { color: var(--sand); font-weight: 400; }
+  .v-c .doc a { color: var(--glass); text-decoration: none; border-bottom: 1px solid var(--glass-dim); }
+  .v-c .actions { display: flex; gap: 8px; margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--line-soft); }
+  .v-c .about { padding: 16px 14px; border-left: 1px solid var(--line-soft); font-size: var(--fs-12); color: var(--sand-dim); overflow: auto; }
+  .v-c .about h4 { margin: 0 0 4px; font: 700 var(--fs-11)/1 var(--font-body); color: var(--sand-faint); }
+  .v-c .about dl { margin: 0 0 14px; }
+  .v-c .about dd { margin: 0 0 6px; color: var(--sand); }
+  .v-c .about dd small { display: block; color: var(--sand-faint); font-size: var(--fs-11); }
+  .v-c .about .r { display: flex; align-items: center; gap: 7px; padding: 3px 0; color: var(--sand); }
+  .v-c .about .r small { color: var(--sand-faint); font-size: var(--fs-11); }
+  .v-c .about .links a { display: block; color: var(--glass); text-decoration: none; padding: 2px 0; }
+
+  /* ---------------------------------------------------------- D: wiki page */
+  .v-d .back { color: var(--sand-faint); font-size: var(--fs-12); text-decoration: none; }
+  .v-d .back b { color: var(--sand-dim); font-weight: 400; }
+  .v-d h3 { margin: 8px 0 2px; font: 700 var(--fs-22)/1.15 var(--font-body); }
+  .v-d .sub { margin: 0 0 10px; color: var(--sand-dim); }
+  .v-d .meta { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; padding: 10px 12px; margin-bottom: 14px; border-radius: var(--r); background: var(--reef); font-size: var(--fs-12); }
+  .v-d .meta dt { color: var(--sand-faint); }
+  .v-d .meta dd { margin: 0; color: var(--sand); }
+  .v-d .meta dd .who { vertical-align: middle; margin-right: 4px; }
+  .v-d .doc h5 { margin: 14px 0 4px; font: 700 var(--fs-14)/1.2 var(--font-body); }
+  .v-d .doc p, .v-d .doc li { margin: 0 0 6px; color: var(--sand-dim); font-size: var(--fs-13); line-height: 1.5; }
+  .v-d .doc ul { margin: 0 0 6px; padding-left: 18px; }
+  .v-d .doc a { color: var(--glass); text-decoration: none; border-bottom: 1px solid var(--glass-dim); }
+  .v-d .sec { margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--line-soft); }
+  .v-d .sec h4 { margin: 0 0 6px; font: 700 var(--fs-12)/1 var(--font-body); color: var(--sand-faint); }
+  .v-d .use { display: flex; align-items: center; gap: 8px; padding: 5px 0; font-size: var(--fs-12-5); }
+  .v-d .use small { color: var(--sand-faint); margin-left: auto; font-size: var(--fs-11); white-space: nowrap; }
+  .v-d .use .dev { margin-left: 4px; }
+  .v-d .hist { position: relative; padding-left: 16px; font-size: var(--fs-12); }
+  .v-d .hist::before { content: ""; position: absolute; left: 4px; top: 6px; bottom: 6px; width: 1px; background: var(--line); }
+  .v-d .hist div { position: relative; padding: 3px 0; color: var(--sand-dim); }
+  .v-d .hist div::before { content: ""; position: absolute; left: -15px; top: 9px; width: 7px; height: 7px; border-radius: 50%; background: var(--sand-faint-deco); }
+  .v-d .hist div:first-child::before { background: var(--glass); }
+  .v-d .hist b { color: var(--sand); font-weight: 400; }
+  .v-d .bar { position: sticky; bottom: -16px; display: flex; gap: 8px; margin: 16px -16px -16px; padding: 10px 16px; background: var(--ink); border-top: 1px solid var(--line-soft); }
+  .v-d .bar .btn:last-child { margin-left: auto; }
+
+  /* ---------------------------------------------------------- E: search first */
+  .v-e .big { height: 40px; font-size: var(--fs-14); margin-bottom: 8px; background-position: 0 0; background-image: radial-gradient(circle at 15px 17px, transparent 5px, var(--sand-faint) 5.5px, var(--sand-faint) 7px, transparent 7.5px); }
+  .v-e .filters { display: flex; flex-wrap: nowrap; gap: 5px; margin-bottom: 12px; }
+  .v-e .filters span { padding: 3px 9px; border-radius: 999px; border: 1px solid var(--line); font-size: var(--fs-11-5); color: var(--sand-dim); white-space: nowrap; }
+  .v-e .filters span.on { background: var(--reef-2); color: var(--sand); border-color: var(--reef-2); }
+  .v-e .count { display: flex; justify-content: space-between; margin-bottom: 6px; font-size: var(--fs-11-5); color: var(--sand-faint); }
+  .v-e .hit { display: block; padding: 8px 12px; margin-bottom: 5px; border-radius: var(--r); background: var(--reef); border: 1px solid transparent; color: inherit; text-decoration: none; }
+  .v-e .hit:hover { border-color: var(--line); }
+  .v-e .hit .t { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: var(--fs-13); }
+  .v-e .hit .t .tag { margin-left: auto; font-weight: 400; }
+  .v-e .hit p { margin: 4px 0 0; color: var(--sand-dim); font-size: var(--fs-12-5); line-height: 1.45; }
+  .v-e mark { background: rgba(255, 193, 94, .25); color: var(--sand); border-radius: 2px; padding: 0 1px; }
+  .v-e .hit .m { display: flex; align-items: center; gap: 6px; margin-top: 6px; color: var(--sand-faint); font-size: var(--fs-11); }
+  .v-e .hit.own { border-style: dashed; border-color: var(--line); background: transparent; }
+  .v-e .also { display: flex; align-items: center; gap: 8px; margin: 10px 0; font-size: var(--fs-12); color: var(--sand-dim); }
+  .v-e .nothing { margin-top: 10px; padding: 10px 12px; border-radius: var(--r); border: 1px dashed var(--line); font-size: var(--fs-12-5); color: var(--sand-dim); display: flex; align-items: center; gap: 10px; }
+  .v-e .nothing .btn { margin-left: auto; flex: none; }
+
+  /* ---------------------------------------------------------- F: editing */
+  .v-f .banner { display: flex; gap: 8px; align-items: center; padding: 8px 10px; margin-bottom: 12px; border-radius: var(--r); background: var(--coral-dim); color: var(--sand); font-size: var(--fs-12); }
+  .v-f .banner::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--coral); }
+  .v-f label { display: block; margin-bottom: 6px; font-size: var(--fs-11-5); color: var(--sand-faint); }
+  .v-f label .field { margin-top: 3px; height: 32px; font-size: var(--fs-12-5); }
+  .v-f .two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .v-f select.field { appearance: none; background-image: linear-gradient(45deg, transparent 50%, var(--sand-dim) 50%), linear-gradient(135deg, var(--sand-dim) 50%, transparent 50%); background-position: calc(100% - 15px) 13px, calc(100% - 10px) 13px; background-size: 5px 5px; background-repeat: no-repeat; }
+  .v-f .editor { position: relative; }
+  .v-f textarea.field { height: 218px; padding: 10px 12px; resize: none; font: 400 var(--fs-11)/1.6 var(--font-mono); color: var(--sand); white-space: pre-wrap; overflow: hidden; }
+  .v-f .ed-tools { position: absolute; right: 8px; top: 6px; display: flex; gap: 4px; }
+  .v-f .ed-tools span { padding: 2px 7px; border-radius: 4px; background: var(--reef-2); color: var(--sand-dim); font: 700 var(--fs-11)/1.4 var(--font-mono); }
+  .v-f .readers { margin-top: 10px; display: grid; grid-template-columns: auto 1fr; gap: 8px 10px; align-items: center; font-size: var(--fs-12); color: var(--sand-dim); }
+  .v-f .readers b { color: var(--sand); font-weight: 400; }
+  .v-f .readers .r { display: flex; align-items: center; gap: 8px; }
+  .v-f .bar { display: flex; align-items: center; gap: 8px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line-soft); }
+  .v-f .bar small { margin-left: auto; color: var(--sand-faint); font-size: var(--fs-11); text-align: right; }
+
+  /* ---------------------------------------------------------- G: Shellby's notebook */
+  .v-g .p-body { padding: 14px 44px 14px 16px; background:
+      linear-gradient(90deg, transparent 29px, rgba(255, 122, 92, .25) 29px, rgba(255, 122, 92, .25) 30px, transparent 30px),
+      repeating-linear-gradient(to bottom, transparent 0 27px, var(--line-soft) 27px 28px) 0 10px,
+      var(--reef); }
+  .v-g .tabs { position: absolute; right: 0; top: 96px; display: flex; flex-direction: column; gap: 6px; }
+  .v-g .tabs span { writing-mode: vertical-rl; padding: 10px 5px; border-radius: 0 6px 6px 0; background: var(--reef-3); color: var(--sand-dim); font: 600 var(--fs-12)/1 var(--font-pixel); border: 2px solid var(--line); border-left: 0; }
+  .v-g .tabs span.on { background: var(--coral); color: var(--ink); border-color: var(--coral-deep); }
+  .v-g .page { padding-left: 24px; }
+  .v-g .page h3 { margin: 0; font: 600 var(--fs-24)/28px var(--font-pixel); color: var(--sand); }
+  .v-g .say { display: flex; align-items: flex-start; gap: 8px; margin: 2px 0 10px; }
+  .v-g .say p { position: relative; margin: 0; padding: 6px 10px; border-radius: var(--r); background: var(--ink); border: 2px solid var(--line); font-size: var(--fs-12-5); color: var(--sand); }
+  .v-g .say p::before { content: ""; position: absolute; left: -8px; top: 9px; border: 6px solid transparent; border-right-color: var(--line); border-left: 0; }
+  .v-g .line { display: flex; align-items: center; gap: 8px; height: 28px; font-size: var(--fs-13); color: var(--sand); }
+  .v-g .line .t { font: 600 var(--fs-15)/1 var(--font-pixel); }
+  .v-g .line .t.new::after { content: "1 change"; margin-left: 6px; padding: 0 5px; border-radius: 3px; background: var(--amber); color: var(--ink); font-size: var(--fs-11); vertical-align: 2px; }
+  .v-g .line .m { margin-left: auto; color: var(--sand-faint); font-size: var(--fs-11); font-family: var(--font-body); white-space: nowrap; }
+  .v-g .line .who i.crab { margin-left: -6px; }
+  .v-g .line .who i.crab:first-child { margin-left: 0; }
+  .v-g .pocket { position: relative; margin: 26px -4px 0 24px; padding: 34px 10px 10px; border: 2px solid var(--line); border-top: 0; border-radius: 0 0 var(--r) var(--r); background: linear-gradient(to bottom, transparent 24px, var(--reef-3) 24px); }
+  .v-g .pocket::before { content: "Each crab's own pages"; position: absolute; left: 10px; top: 4px; font: 600 var(--fs-12)/1 var(--font-pixel); color: var(--sand-dim); }
+  .v-g .slips { display: flex; gap: 6px; }
+  .v-g .slip { flex: 1; padding: 8px 6px 6px; border-radius: 3px 3px 0 0; background: var(--sand); color: var(--ink); font-size: var(--fs-11); text-align: center; transform: rotate(-1deg); box-shadow: 0 -2px 0 rgba(0,0,0,.2); }
+  .v-g .slip:nth-child(2n) { transform: rotate(1.5deg); }
+  .v-g .slip b { display: block; font: 600 var(--fs-13)/1.1 var(--font-pixel); margin-top: 3px; }
+  .v-g .slip small { display: block; color: var(--ink); opacity: .75; font-size: var(--fs-11); }
+  .v-g .clip { position: relative; margin: 18px 0 0 24px; padding: 8px 10px 8px 26px; background: var(--amber); color: var(--ink); font-size: var(--fs-11-5); border-radius: 2px; transform: rotate(.6deg); }
+  .v-g .clip::before { content: ""; position: absolute; left: 8px; top: -6px; width: 10px; height: 22px; border: 2px solid var(--ink); opacity: .7; border-radius: 6px; }
+
+  /* ---------------------------------------------------------- H: map */
+  .v-h .toolbar { display: flex; gap: 6px; align-items: center; margin-bottom: 8px; }
+  .v-h .toolbar .search { height: 32px; }
+  .v-h .map { position: relative; height: 460px; border-radius: var(--r); background: var(--reef); border: 1px solid var(--line-soft); overflow: hidden; }
+  .v-h svg.net { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .v-h .net line { stroke: var(--line); stroke-width: 1.5; }
+  .v-h .net line.hot { stroke: var(--sand-dim); }
+  .v-h .net rect { fill: var(--ink); stroke: var(--sand-faint-deco); stroke-width: 1.5; }
+  .v-h .net .clients rect { stroke: var(--glass); }
+  .v-h .net .money rect { stroke: var(--amber); }
+  .v-h .net .brand rect { stroke: var(--coral); }
+  .v-h .net .sel rect { fill: var(--reef-3); stroke-width: 2.5; }
+  .v-h .net text { font: 700 11px var(--font-body); fill: var(--sand); }
+  .v-h .net .ring { fill: none; stroke: var(--line); stroke-dasharray: 4 4; }
+  .v-h .net .ring-t { font: 400 11px var(--font-body); fill: var(--sand-faint); }
+  .v-h .pin { position: absolute; display: grid; justify-items: center; gap: 2px; font-size: var(--fs-11); color: var(--sand-dim); text-align: center; line-height: 1.1; }
+  .v-h .pin .dev { font-size: var(--fs-11); }
+  .v-h .card { position: absolute; left: 10px; bottom: 10px; right: 10px; padding: 8px 10px; border-radius: var(--r-sm); background: var(--ink); border: 1px solid var(--line); font-size: var(--fs-12); display: flex; align-items: center; gap: 10px; }
+  .v-h .card b { display: block; font-size: var(--fs-13); }
+  .v-h .card small { color: var(--sand-faint); font-size: var(--fs-11); }
+  .v-h .card .btn { margin-left: auto; }
+  .v-h .key { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 8px; font-size: var(--fs-11); color: var(--sand-faint); }
+  .v-h .key span::before { content: ""; display: inline-block; width: 9px; height: 9px; margin-right: 5px; border-radius: 3px; border: 1.5px solid var(--sand-faint-deco); vertical-align: -1px; }
+  .v-h .key .c::before { border-color: var(--glass); }
+  .v-h .key .m::before { border-color: var(--amber); }
+  .v-h .key .b::before { border-color: var(--coral); }
+  .v-h .key .p::before { border-style: dashed; border-color: var(--line); }
+</style>
+</head>
+<body>
+<header class="gallery-head">
+  <h1>The knowledge base</h1>
+  <p>Saltmarsh Studio's shared notes: Markdown docs that every employee can search and read, and only Sam writes to. Each variant shows browsing, searching, reading a doc, editing, or where employees' own areas sit, and keeps shared knowledge visibly apart from an employee's private memory. <a href="index.html">All features</a></p>
+</header>
+<main class="variants">
+
+  <!-- ================================================================ A -->
+  <section class="variant v-a" aria-labelledby="v-a-h">
+    <header>
+      <h2 id="v-a-h"><span class="letter">A</span>Shelf list</h2>
+      <p>The quiet option: areas as collapsible groups, one row per doc, tiny crabs for who read it this week. Fits the existing panel's density and leaves the employee shelves and the private-memory note at the bottom.</p>
+    </header>
+    <div class="frame frame--tall">
+      <div class="p-top"><i class="crab" data-px="2"></i><span class="mode">Ask</span><span class="spacer"></span><span class="ic"></span><span class="ic"></span></div>
+      <div class="p-body">
+        <nav class="subtabs"><span>Team</span><span class="on">Knowledge</span><span>Inbox <b>6</b></span><span>Schedules</span></nav>
+        <div class="head"><h3 class="px-title">Knowledge</h3><button class="btn btn--coral">New doc</button></div>
+        <p class="lede">What everyone at Saltmarsh knows; you decide what goes in. The little crabs are who read a doc this week.</p>
+        <input class="search" type="search" placeholder="Search 14 docs">
+
+        <div class="area">
+          <h4>Clients <b>3</b></h4>
+          <a class="doc focus" href="#"><span class="t">Client list</span><span class="who"><i class="crab" data-kind="rose" data-px="1" title="Ruby"></i><i class="crab" data-kind="fiddler" data-px="1" title="Fig"></i></span><span class="m">Sam, 3 days ago</span></a>
+          <a class="doc" href="#"><span class="t">Brightline Co.</span><span class="who"><i class="crab" data-kind="coconut" data-px="1" title="Cole"></i><i class="crab" data-kind="rose" data-px="1" title="Ruby"></i></span><span class="m">Sam, last week</span></a>
+          <a class="doc" href="#"><span class="t">How we onboard a client</span><span class="who"><i class="crab" data-kind="fiddler" data-px="1" title="Fig"></i></span><span class="m">Sam, October</span></a>
+        </div>
+        <div class="area">
+          <h4>Money <b>3</b></h4>
+          <a class="doc" href="#"><span class="t">Pricing 2027 <span class="chip chip--wait">1 change waiting</span></span><span class="who"><i class="crab" data-kind="porcelain" data-px="1" title="Pearl"></i><i class="crab" data-kind="rose" data-px="1" title="Ruby"></i><i class="crab" data-kind="coconut" data-px="1" title="Cole"></i></span><span class="m">Sam, 2 days ago</span></a>
+          <a class="doc" href="#"><span class="t">Invoice terms</span><span class="who"><i class="crab" data-kind="coconut" data-px="1" title="Cole"></i></span><span class="m">Sam, last week</span></a>
+          <a class="doc" href="#"><span class="t">Retainer tiers</span><span class="who"><i class="crab" data-kind="rose" data-px="1" title="Ruby"></i></span><span class="m">Sam, September</span></a>
+        </div>
+        <div class="area closed">
+          <h4>Brand <span class="who"><i class="crab" data-kind="spider" data-px="1" title="Dune"></i><i class="crab" data-kind="rose" data-px="1" title="Ruby"></i></span><b>2</b></h4>
+        </div>
+        <div class="area closed">
+          <h4>How we work <span class="who"><i class="crab" data-kind="fiddler" data-px="1" title="Fig"></i><i class="crab" data-kind="classic" data-px="1" title="Shellby"></i><i class="crab" data-kind="slate" data-px="1" title="Sprocket"></i></span><b>3</b></h4>
+        </div>
+
+        <div class="own">
+          <h4>Employees' own shelves</h4>
+          <p>A shelf each, which only its owner writes to. Anyone can read it.</p>
+          <div class="shelves">
+            <a class="shelf" href="#"><i class="crab" data-kind="porcelain" data-px="1"></i>Pearl <b>4</b></a>
+            <a class="shelf" href="#"><i class="crab" data-kind="spider" data-px="1"></i>Dune <b>3</b></a>
+            <a class="shelf" href="#"><i class="crab" data-kind="rose" data-px="1"></i>Ruby <b>2</b> <span class="dev">Studio laptop</span></a>
+            <a class="shelf" href="#"><i class="crab" data-kind="coconut" data-px="1"></i>Cole <b>1</b></a>
+          </div>
+          <p class="note priv">Private memory isn't here. What an employee remembers for itself stays on its own page, where you can <b>see or clear it</b>.</p>
+        </div>
+      </div>
+      <nav class="p-dock"><span>Shellby</span><span>Chat</span><span class="on">Office</span><span>Automate</span><span>History</span><span>Notes</span></nav>
+    </div>
+  </section>
+
+  <!-- ================================================================ B -->
+  <section class="variant v-b" aria-labelledby="v-b-h">
+    <header>
+      <h2 id="v-b-h"><span class="letter">B</span>Card shelf</h2>
+      <p>Browsing by area with a "read recently" strip on top, so the first thing you see is what the team is actually using. Each area card names its newest docs; employee shelves are a dashed row of their own.</p>
+    </header>
+    <div class="frame frame--tall">
+      <div class="p-top"><i class="crab" data-px="2"></i><span class="mode">Ask</span><span class="spacer"></span><span class="ic"></span><span class="ic"></span></div>
+      <div class="p-body">
+        <nav class="subtabs"><span>Team</span><span class="on">Knowledge</span><span>Inbox <b>6</b></span><span>Schedules</span></nav>
+        <div class="head"><h3 class="px-title">Knowledge</h3><button class="btn btn--coral">New doc</button></div>
+        <h4>Read recently</h4>
+        <div class="strip">
+          <div class="recent"><div class="t">Pricing 2027</div><div class="u"><i class="crab" data-kind="porcelain" data-px="1"></i>Pearl, 2 h ago</div></div>
+          <div class="recent"><div class="t">Client list</div><div class="u"><i class="crab" data-kind="rose" data-px="1"></i>Ruby, this morning <span class="dev"></span></div></div>
+          <div class="recent"><div class="t">Invoice terms</div><div class="u"><i class="crab" data-kind="coconut" data-px="1"></i>Cole, 20 min ago</div></div>
+        </div>
+        <h4>Shared by everyone</h4>
+        <div class="grid">
+          <div class="area clients"><span class="who"><i class="crab" data-kind="rose" data-px="1"></i><i class="crab" data-kind="fiddler" data-px="1"></i></span><div class="n">Clients</div><div class="c">3 docs, newest 3 days ago</div><ul><li><b>Client list</b></li><li><b>Brightline Co.</b></li><li><b>How we onboard a client</b></li></ul></div>
+          <div class="area money"><span class="who"><i class="crab" data-kind="porcelain" data-px="1"></i><i class="crab" data-kind="coconut" data-px="1"></i></span><div class="n">Money</div><div class="c">3 docs, 1 change waiting</div><ul><li><b>Pricing 2027</b></li><li><b>Invoice terms</b></li><li><b>Retainer tiers</b></li></ul></div>
+          <div class="area brand"><span class="who"><i class="crab" data-kind="spider" data-px="1"></i></span><div class="n">Brand</div><div class="c">2 docs, newest in September</div><ul><li><b>Brand voice</b></li><li><b>Tone for cold emails</b></li></ul></div>
+          <div class="area how"><span class="who"><i class="crab" data-kind="classic" data-px="1"></i><i class="crab" data-kind="slate" data-px="1"></i></span><div class="n">How we work</div><div class="c">3 docs, newest last week</div><ul><li><b>Weekly rhythm</b></li><li><b>Who does what</b></li><li><b>Site stack notes</b></li></ul></div>
+        </div>
+        <h4>Each employee's own shelf</h4>
+        <div class="shelves">
+          <div class="shelf"><i class="crab" data-kind="porcelain" data-px="2"></i><b>Pearl</b>4 pages</div>
+          <div class="shelf"><i class="crab" data-kind="spider" data-px="2"></i><b>Dune</b>3 pages</div>
+          <div class="shelf"><i class="crab" data-kind="rose" data-px="2"></i><b>Ruby</b>2 pages<span class="dev">Studio laptop</span></div>
+          <div class="shelf"><i class="crab" data-kind="coconut" data-px="2"></i><b>Cole</b>1 page</div>
+        </div>
+        <p class="note" style="margin-top:12px">Only the owner writes to a shelf. Private memory is separate again: it's on each employee's page, not in here.</p>
+      </div>
+      <nav class="p-dock"><span>Shellby</span><span>Chat</span><span class="on">Office</span><span>Automate</span><span>History</span><span>Notes</span></nav>
+    </div>
+  </section>
+
+  <!-- ================================================================ C -->
+  <section class="variant v-c" aria-labelledby="v-c-h">
+    <header>
+      <h2 id="v-c-h"><span class="letter">C</span>Tree and reader, in the wide panel</h2>
+      <p>The expanded panel earns three columns: a folder tree with shared areas, employee shelves and a dashed "not here" row for private memory; the doc itself; and an "about" rail with who wrote it, where it came from and who read it.</p>
+    </header>
+    <div class="frame frame--wide frame--tall">
+      <div class="p-top"><i class="crab" data-px="2"></i><span class="mode">Ask</span><span class="spacer"></span><span class="ic"></span><span class="ic"></span></div>
+      <div class="p-body">
+        <aside class="tree">
+          <input class="search" type="search" placeholder="Search 14 docs">
+          <h4>Shared by everyone</h4>
+          <div class="ar">Clients</div>
+          <a class="it" href="#">Client list</a>
+          <a class="it" href="#">Brightline Co.</a>
+          <a class="it" href="#">How we onboard a client</a>
+          <div class="ar">Money</div>
+          <a class="it on" href="#">Pricing 2027 <span class="w" title="1 change waiting"></span></a>
+          <a class="it" href="#">Invoice terms</a>
+          <a class="it" href="#">Retainer tiers</a>
+          <div class="ar">Brand</div>
+          <a class="it" href="#">Brand voice</a>
+          <a class="it" href="#">Tone for cold emails</a>
+          <div class="ar">How we work</div>
+          <a class="it" href="#">Weekly rhythm</a>
+          <a class="it" href="#">Who does what</a>
+          <a class="it" href="#">Site stack notes</a>
+          <h4>Employees' own shelves</h4>
+          <div class="own">
+            <a class="it" href="#"><i class="crab" data-kind="porcelain" data-px="1"></i>Pearl's notes <span class="dim">4</span></a>
+            <a class="it" href="#"><i class="crab" data-kind="spider" data-px="1"></i>Dune's notes <span class="dim">3</span></a>
+            <a class="it" href="#"><i class="crab" data-kind="rose" data-px="1"></i>Ruby's notes <span class="dim">2</span></a>
+            <a class="it" href="#"><i class="crab" data-kind="coconut" data-px="1"></i>Cole's notes <span class="dim">1</span></a>
+          </div>
+          <div class="priv"><b>Private memory isn't in here</b>What an employee remembers for itself lives on its own page, where you can read or clear it.</div>
+        </aside>
+        <article class="read">
+          <div class="crumb">Knowledge / Money</div>
+          <h3>Pricing 2027</h3>
+          <p class="sub">How we quote, what's included, and where there's room to move.</p>
+          <div class="wait"><i class="crab" data-kind="porcelain" data-px="2"></i><span><b>Pearl suggests a change</b> to the starter site price, from her competitor research.</span><button class="btn btn--sm">See it in the Inbox</button></div>
+          <div class="doc">
+            <h5>Starter site</h5>
+            <p>From <b>$3,200</b>. Five pages, a contact form and basic SEO. Three weeks from the kickoff call.</p>
+            <h5>Growth site</h5>
+            <p>From <b>$6,800</b>. Up to 15 pages, a blog, analytics and a launch checklist. Six to eight weeks.</p>
+            <h5>Retainers</h5>
+            <p>See <a href="#">Retainer tiers</a>. Billed monthly, three months minimum, and the first month is paid up front (see <a href="#">Invoice terms</a>).</p>
+            <h5>Discounts</h5>
+            <p>Up to <b>15%</b> for a six-month retainer or a referral from a current client. Anything above 15% is Sam's call: ask, don't promise.</p>
+            <h5>How to quote</h5>
+            <p>Start from the tier, list what's included, name the timeline. Never quote hourly. Match the tone in <a href="#">Tone for cold emails</a> when it goes to a new lead.</p>
+          </div>
+          <div class="actions"><button class="btn btn--coral">Edit</button><button class="btn">History</button><button class="btn btn--ghost">Move to another area</button></div>
+        </article>
+        <aside class="about">
+          <h4>Written by</h4>
+          <dl><dd>Sam<small>March 2026</small></dd></dl>
+          <h4>Last change</h4>
+          <dl><dd>Sam, 2 days ago<small>"Raised the growth site to $6,800."</small></dd></dl>
+          <h4>Source</h4>
+          <dl><dd>pricing-2027.xlsx<small>In Documents, checked October</small></dd></dl>
+          <h4>Tags</h4>
+          <dl><dd><span class="tag">pricing</span> <span class="tag">quotes</span></dd></dl>
+          <h4>Read this week</h4>
+          <div class="r"><i class="crab" data-kind="porcelain" data-px="1"></i>Pearl <small>2 h ago, for her research</small></div>
+          <div class="r"><i class="crab" data-kind="rose" data-px="1"></i>Ruby <small>yesterday, Studio laptop</small></div>
+          <div class="r"><i class="crab" data-kind="coconut" data-px="1"></i>Cole <small>Monday</small></div>
+          <h4 style="margin-top:14px">Linked from</h4>
+          <div class="links"><a href="#">Retainer tiers</a><a href="#">Tone for cold emails</a><a href="#">Brightline Co.</a></div>
+        </aside>
+      </div>
+      <nav class="p-dock"><span>Shellby</span><span>Chat</span><span class="on">Office</span><span>Automate</span><span>History</span><span>Notes</span></nav>
+    </div>
+  </section>
+
+  <!-- ================================================================ D -->
+  <section class="variant v-d" aria-labelledby="v-d-h">
+    <header>
+      <h2 id="v-d-h"><span class="letter">D</span>Wiki page</h2>
+      <p>Reading one doc in the normal panel. The facts about it (who wrote it, its source, when it changed) sit in a small block under the title, and the page ends with who used it and why, plus its history, before the edit bar.</p>
+    </header>
+    <div class="frame frame--tall">
+      <div class="p-top"><i class="crab" data-px="2"></i><span class="mode">Ask</span><span class="spacer"></span><span class="ic"></span><span class="ic"></span></div>
+      <div class="p-body">
+        <a class="back" href="#">Knowledge / <b>Brand</b></a>
+        <h3>Brand voice</h3>
+        <p class="sub">How Saltmarsh sounds, wherever we write.</p>
+        <dl class="meta">
+          <dt>Written by</dt><dd>Sam, August 2026</dd>
+          <dt>Updated</dt><dd>Sam, 3 weeks ago</dd>
+          <dt>Source</dt><dd>Brand deck v3 (PDF in Drive)</dd>
+          <dt>Tags</dt><dd><span class="tag">writing</span> <span class="tag">tone</span></dd>
+        </dl>
+        <div class="doc">
+          <h5>In short</h5>
+          <p>Warm, direct, a little dry. We sound like a studio that has done this before and still finds it interesting.</p>
+          <h5>Do</h5>
+          <ul>
+            <li>Lead with what the client gets, then how.</li>
+            <li>Short sentences. One idea per paragraph.</li>
+            <li>Name prices plainly (see <a href="#">Pricing 2027</a>).</li>
+          </ul>
+          <h5>Don't</h5>
+          <ul>
+            <li>No "delighted to", no "synergy", no exclamation marks in a row.</li>
+            <li>Never promise a date we haven't checked with Sam.</li>
+          </ul>
+          <h5>Examples</h5>
+          <p>"Your site is live. Three things worth doing this week are below; none of them are urgent."</p>
+        </div>
+        <div class="sec">
+          <h4>Used recently</h4>
+          <div class="use"><i class="crab" data-kind="spider" data-px="2"></i>Dune, writing the May newsletter <small>Fri</small></div>
+          <div class="use"><i class="crab" data-kind="rose" data-px="2"></i>Ruby, a follow-up to Marlow Dental <span class="dev">Studio laptop</span><small>yesterday</small></div>
+          <div class="use"><i class="crab" data-kind="classic" data-px="2"></i>Shellby, checking Dune's draft <small>Fri</small></div>
+        </div>
+        <div class="sec">
+          <h4>History</h4>
+          <div class="hist">
+            <div><b>Sam</b> trimmed the examples, 3 weeks ago</div>
+            <div><b>Dune suggested</b> the "Don't" list and you accepted it, September</div>
+            <div><b>Sam</b> wrote it, August</div>
+          </div>
+        </div>
+        <div class="sec">
+          <h4>Mentioned in</h4>
+          <div class="use">Tone for cold emails</div>
+          <div class="use">How we onboard a client</div>
+        </div>
+        <div class="bar"><button class="btn btn--coral">Edit</button><button class="btn">History</button><button class="btn btn--ghost">Ask Shellby about this</button></div>
+      </div>
+      <nav class="p-dock"><span>Shellby</span><span>Chat</span><span class="on">Office</span><span>Automate</span><span>History</span><span>Notes</span></nav>
+    </div>
+  </section>
+
+  <!-- ================================================================ E -->
+  <section class="variant v-e" aria-labelledby="v-e-h">
+    <header>
+      <h2 id="v-e-h"><span class="letter">E</span>Search first</h2>
+      <p>At 14 docs, search beats browsing. The box leads, results show the matching lines, and an employee's shelf is drawn dashed so you can see at a glance when a hit is Ruby's note rather than the studio's rule.</p>
+    </header>
+    <div class="frame frame--tall">
+      <div class="p-top"><i class="crab" data-px="2"></i><span class="mode">Ask</span><span class="spacer"></span><span class="ic"></span><span class="ic"></span></div>
+      <div class="p-body">
+        <nav class="subtabs"><span>Team</span><span class="on">Knowledge</span><span>Inbox <b>6</b></span><span>Schedules</span></nav>
+        <h3 class="px-title" style="margin-bottom:8px">Knowledge</h3>
+        <input class="search big focus" type="search" value="discount">
+        <div class="filters"><span class="on">All</span><span>Clients</span><span>Money</span><span>Brand</span><span>How we work</span><span>Shelves</span></div>
+        <div class="count"><span>4 docs mention "discount"</span><span>Best match first</span></div>
+        <a class="hit" href="#">
+          <div class="t">Pricing 2027 <span class="tag">Money</span></div>
+          <p>Up to 15% <mark>discount</mark> for a six-month retainer or a referral. Anything above 15% is Sam's call: ask, don't promise.</p>
+          <div class="m">Sam, 2 days ago <span class="who"><i class="crab" data-kind="porcelain" data-px="1"></i><i class="crab" data-kind="rose" data-px="1"></i></span> read this week</div>
+        </a>
+        <a class="hit" href="#">
+          <div class="t">Retainer tiers <span class="tag">Money</span></div>
+          <p>The Steady tier already includes the six-month <mark>discount</mark>; don't stack another on top.</p>
+          <div class="m">Sam, September</div>
+        </a>
+        <a class="hit" href="#">
+          <div class="t">Invoice terms <span class="tag">Money</span></div>
+          <p>Show a <mark>discount</mark> as its own line on the invoice, never as a lower unit price.</p>
+          <div class="m">Sam, last week</div>
+        </a>
+        <a class="hit own" href="#">
+          <div class="t"><i class="crab" data-kind="rose" data-px="1"></i>Marlow Dental <span class="tag">Ruby's notes</span></div>
+          <p>Asked for a 20% <mark>discount</mark> on the Steady retainer. Waiting on Sam.</p>
+          <div class="m">Ruby, this morning <span class="dev">Studio laptop</span></div>
+        </a>
+        <div class="also"><i class="crab" data-kind="rose" data-px="1"></i>Ruby searched this an hour ago and got the same results.</div>
+        <div class="nothing"><span>Not written down yet? Tell Shellby and he'll draft a doc for you to check.</span><button class="btn btn--sm">Ask Shellby to draft it</button></div>
+      </div>
+      <nav class="p-dock"><span>Shellby</span><span>Chat</span><span class="on">Office</span><span>Automate</span><span>History</span><span>Notes</span></nav>
+    </div>
+  </section>
+
+  <!-- ================================================================ F -->
+  <section class="variant v-f" aria-labelledby="v-f-h">
+    <header>
+      <h2 id="v-f-h"><span class="letter">F</span>Editing a doc</h2>
+      <p>Sam edits the shared copy directly: a few facts on top (area, tags, source), Markdown below, and under it who will read the new version and when. Employees never get this screen; they only suggest.</p>
+    </header>
+    <div class="frame frame--tall">
+      <div class="p-top"><i class="crab" data-px="2"></i><span class="mode">Ask</span><span class="spacer"></span><span class="ic"></span><span class="ic"></span></div>
+      <div class="p-body">
+        <div class="head"><h3 class="px-title">Editing Invoice terms</h3></div>
+        <div class="banner">You're editing the shared copy. It saves for everyone; employees can only suggest changes.</div>
+        <label>Title<input class="field" value="Invoice terms"></label>
+        <div class="two">
+          <label>Area<select class="field"><option>Money</option><option>Clients</option><option>Brand</option><option>How we work</option></select></label>
+          <label>Tags<input class="field" value="invoices, payment"></label>
+        </div>
+        <label>Source<input class="field" value="Xero settings, checked October 2026"></label>
+        <label>Body
+          <div class="editor">
+            <textarea class="field focus" spellcheck="false"># Invoice terms
+
+- Due 14 days after the invoice date.
+- Sent from billing@saltmarsh.studio via Xero.
+- Deposit: 40% up front over $5,000.
+- A discount is its own line, never a lower
+  unit price.
+- Late 7 days: one friendly nudge.
+- Late 21 days: tell Sam, don't chase again.
+
+See also [Pricing 2027](pricing-2027.md).</textarea>
+            <div class="ed-tools"><span>B</span><span>I</span><span>Link</span><span>List</span></div>
+          </div>
+        </label>
+        <label>What changed? Shows in the doc's history.<input class="field" value="Deposit is now 40% over $5,000"></label>
+        <div class="readers">
+          <span>Who reads this</span>
+          <div class="r"><i class="crab" data-kind="coconut" data-px="1"></i><span><b>Cole</b>, before every invoice</span></div>
+          <span></span>
+          <div class="r"><i class="crab" data-kind="rose" data-px="1"></i><span><b>Ruby</b>, when she quotes</span></div>
+        </div>
+        <div class="bar"><button class="btn btn--coral">Save</button><button class="btn">Preview</button><button class="btn btn--ghost">Discard</button><small>Cole's next run is at 16:00.<br>He'll use this version.</small></div>
+      </div>
+      <nav class="p-dock"><span>Shellby</span><span>Chat</span><span class="on">Office</span><span>Automate</span><span>History</span><span>Notes</span></nav>
+    </div>
+  </section>
+
+  <!-- ================================================================ G -->
+  <section class="variant v-g" aria-labelledby="v-g-h">
+    <header>
+      <h2 id="v-g-h"><span class="letter">G</span>Shellby's notebook</h2>
+      <p>The one that pushes the brand: a ruled notebook with pixel tabs for each area, Shellby's one-line note at the top, and a pocket at the back for each crab's own pages. Private memory stays "in the shell", so it isn't in the book at all.</p>
+    </header>
+    <div class="frame frame--tall">
+      <div class="p-top"><i class="crab" data-px="2"></i><span class="mode">Ask</span><span class="spacer"></span><span class="ic"></span><span class="ic"></span></div>
+      <div class="p-body">
+        <div class="tabs"><span>Clients</span><span class="on">Money</span><span>Brand</span><span>How we work</span></div>
+        <div class="page">
+          <h3>Money</h3>
+          <div class="say"><i class="crab" data-kind="classic" data-px="2" data-busy></i><p>I keep this book tidy; you keep it true. Three pages in Money, one with a change waiting.</p></div>
+          <div class="line"><span class="t new">Pricing 2027</span><span class="who"><i class="crab" data-kind="porcelain" data-px="1"></i><i class="crab" data-kind="rose" data-px="1"></i><i class="crab" data-kind="coconut" data-px="1"></i></span><span class="m">Sam, 2 days ago</span></div>
+          <div class="line"><span class="t">Invoice terms</span><span class="who"><i class="crab" data-kind="coconut" data-px="1"></i></span><span class="m">Sam, last week</span></div>
+          <div class="line"><span class="t">Retainer tiers</span><span class="who"><i class="crab" data-kind="rose" data-px="1"></i></span><span class="m">Sam, September</span></div>
+          <div class="line" style="margin-top:28px"><span class="t" style="color:var(--sand-dim)">Clients</span><span class="m">3 pages</span></div>
+          <div class="line"><span class="t" style="color:var(--sand-dim)">Brand</span><span class="m">2 pages</span></div>
+          <div class="line"><span class="t" style="color:var(--sand-dim)">How we work</span><span class="m">3 pages</span></div>
+          <div class="line" style="margin-top:28px"><button class="btn btn--coral btn--sm">Write a new page</button><button class="btn btn--sm">Search the book</button></div>
+        </div>
+        <div class="pocket">
+          <div class="slips">
+            <div class="slip"><i class="crab" data-kind="porcelain" data-px="1"></i><b>Pearl</b>4 pages</div>
+            <div class="slip"><i class="crab" data-kind="spider" data-px="1"></i><b>Dune</b>3 pages</div>
+            <div class="slip"><i class="crab" data-kind="rose" data-px="1"></i><b>Ruby</b>2 pages<small>Studio laptop</small></div>
+            <div class="slip"><i class="crab" data-kind="coconut" data-px="1"></i><b>Cole</b>1 page</div>
+          </div>
+        </div>
+        <div class="clip">What a crab remembers for itself stays in its shell, not in this book. Open its page to look.</div>
+      </div>
+      <nav class="p-dock"><span>Shellby</span><span>Chat</span><span class="on">Office</span><span>Automate</span><span>History</span><span>Notes</span></nav>
+    </div>
+  </section>
+
+  <!-- ================================================================ H -->
+  <section class="variant v-h" aria-labelledby="v-h-h">
+    <header>
+      <h2 id="v-h-h"><span class="letter">H</span>Map of linked docs</h2>
+      <p>Docs as nodes, links as lines, outlined in their area's colour. Employee shelves hang off the edge as small crab pins, and private memory is drawn as a dashed ring with nothing connected to it, which is the point.</p>
+    </header>
+    <div class="frame">
+      <div class="p-top"><i class="crab" data-px="2"></i><span class="mode">Ask</span><span class="spacer"></span><span class="ic"></span><span class="ic"></span></div>
+      <div class="p-body">
+        <div class="head"><h3 class="px-title">Knowledge</h3><button class="btn btn--sm">Show as list</button></div>
+        <div class="toolbar"><input class="search" type="search" placeholder="Find a doc on the map"></div>
+        <div class="map">
+          <svg class="net" viewBox="0 0 428 460" aria-hidden="true">
+            <line x1="214" y1="200" x2="130" y2="292"/>
+            <line x1="214" y1="200" x2="306" y2="292"/>
+            <line x1="214" y1="200" x2="112" y2="132" class="hot"/>
+            <line x1="214" y1="200" x2="78" y2="210" class="hot"/>
+            <line x1="214" y1="200" x2="350" y2="196"/>
+            <line x1="112" y1="132" x2="78" y2="210"/>
+            <line x1="112" y1="132" x2="187" y2="48"/>
+            <line x1="330" y1="110" x2="350" y2="196"/>
+            <line x1="130" y1="292" x2="78" y2="210"/>
+            <line x1="130" y1="362" x2="250" y2="362"/>
+            <line x1="130" y1="292" x2="130" y2="362"/>
+            <line x1="214" y1="200" x2="394" y2="36"/>
+            <line x1="350" y1="196" x2="392" y2="246"/>
+            <line x1="112" y1="132" x2="392" y2="246"/>
+            <line x1="130" y1="292" x2="38" y2="326"/>
+            <circle class="ring" cx="378" cy="352" r="34"/>
+            <text class="ring-t" x="378" y="344" text-anchor="middle">private</text>
+            <text class="ring-t" x="378" y="356" text-anchor="middle">memory</text>
+            <text class="ring-t" x="378" y="368" text-anchor="middle">(not linked)</text>
+            <g class="clients"><rect x="112" y="36" width="150" height="24" rx="6"/><text x="187" y="52" text-anchor="middle">How we onboard a client</text></g>
+            <g class="clients"><rect x="72" y="120" width="80" height="24" rx="6"/><text x="112" y="136" text-anchor="middle">Client list</text></g>
+            <g class="clients"><rect x="30" y="198" width="96" height="24" rx="6"/><text x="78" y="214" text-anchor="middle">Brightline Co.</text></g>
+            <g class="brand"><rect x="288" y="98" width="84" height="24" rx="6"/><text x="330" y="114" text-anchor="middle">Brand voice</text></g>
+            <g class="brand"><rect x="290" y="184" width="120" height="24" rx="6"/><text x="350" y="200" text-anchor="middle">Tone for cold emails</text></g>
+            <g class="money sel"><rect x="166" y="186" width="96" height="28" rx="7"/><text x="214" y="204" text-anchor="middle">Pricing 2027</text></g>
+            <g class="money"><rect x="84" y="280" width="92" height="24" rx="6"/><text x="130" y="296" text-anchor="middle">Invoice terms</text></g>
+            <g class="money"><rect x="260" y="280" width="92" height="24" rx="6"/><text x="306" y="296" text-anchor="middle">Retainer tiers</text></g>
+            <g><rect x="82" y="350" width="96" height="24" rx="6"/><text x="130" y="366" text-anchor="middle">Who does what</text></g>
+            <g><rect x="200" y="350" width="100" height="24" rx="6"/><text x="250" y="366" text-anchor="middle">Weekly rhythm</text></g>
+          </svg>
+          <div class="pin" style="right:10px;top:10px"><i class="crab" data-kind="porcelain" data-px="2"></i>Pearl's<br>notes</div>
+          <div class="pin" style="right:4px;top:222px"><i class="crab" data-kind="rose" data-px="2"></i>Ruby's notes<span class="dev">Studio laptop</span></div>
+          <div class="pin" style="left:10px;top:300px"><i class="crab" data-kind="coconut" data-px="2"></i>Cole's<br>notes</div>
+          <div class="card"><span><b>Pricing 2027</b><small>Linked from 5 docs. Read by Pearl, Ruby and Cole this week.</small></span><button class="btn btn--sm btn--coral">Open</button></div>
+        </div>
+        <div class="key"><span class="c">Clients</span><span class="m">Money</span><span class="b">Brand</span><span>How we work</span><span class="p">Private memory, off the map</span></div>
+      </div>
+      <nav class="p-dock"><span>Shellby</span><span>Chat</span><span class="on">Office</span><span>Automate</span><span>History</span><span>Notes</span></nav>
+    </div>
+  </section>
+
+</main>
+<script src="kit/crab.js"></script>
+</body>
+</html>

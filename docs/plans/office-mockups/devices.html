@@ -1,0 +1,521 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Office mockups: Across your devices and team</title>
+<link rel="stylesheet" href="../../../src/renderer/shared/tokens.css">
+<link rel="stylesheet" href="../../../src/renderer/shared/fonts.css">
+<link rel="stylesheet" href="kit/kit.css">
+<style>
+  /* ---------------------------------------------------------- shared on this page */
+  .seg { display: flex; padding: 3px; margin: 0 0 14px; border: 1px solid var(--line); border-radius: var(--r); background: var(--reef); }
+  .seg span { flex: 1; padding: 7px 0; border-radius: 8px; text-align: center; font-weight: 700; font-size: var(--fs-12-5); color: var(--sand-dim); }
+  .seg span.on { background: var(--reef-3); color: var(--sand); }
+  .ttl { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 12px; }
+  .ttl .px-title { flex: 1; }
+  .ico { width: 14px; height: 14px; flex: none; vertical-align: -2px; }
+  .ico--lg { width: 18px; height: 18px; }
+  .btn--sm { min-height: 26px; padding: 0 10px; font-size: var(--fs-12); }
+  .btn--ghost { background: transparent; box-shadow: inset 0 0 0 1px var(--line); }
+  .is-focus.btn { outline: 2px solid var(--glass); outline-offset: 2px; }
+  .say { display: flex; gap: 10px; align-items: flex-start; margin: 0 0 14px; padding: 10px 12px; border-radius: var(--r); background: var(--reef); font-size: var(--fs-12-5); line-height: 1.4; }
+  .say i.crab { flex: none; margin-top: 2px; }
+  .dchip { display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px; border-radius: 999px; border: 1px solid var(--line); font-size: var(--fs-11); font-weight: 700; color: var(--sand-dim); background: var(--ink); }
+  .dchip.here { color: var(--glass); border-color: rgba(127, 214, 194, .4); }
+  .dchip.asleep { color: var(--amber); border-color: rgba(255, 193, 94, .4); }
+  .dchip:focus-visible { outline: 2px solid var(--glass); outline-offset: 2px; }
+  a.lnk { color: var(--glass); text-decoration: none; border-bottom: 1px solid var(--glass-dim); }
+  a.lnk:focus-visible { outline: 2px solid var(--glass); outline-offset: 2px; }
+  .ck { display: inline-grid; place-items: center; flex: none; width: 16px; height: 16px; border: 1.5px solid var(--sand-faint-deco); border-radius: 4px; }
+  .ck.on { background: var(--glass); border-color: var(--glass); }
+  .ck.on::after { content: ""; width: 8px; height: 4px; margin-top: -2px; border: 2px solid var(--ink); border-top: 0; border-right: 0; transform: rotate(-45deg); }
+  .ck:focus-visible { outline: 2px solid var(--glass); outline-offset: 2px; }
+  .rd { display: inline-grid; place-items: center; flex: none; width: 16px; height: 16px; border: 1.5px solid var(--sand-faint-deco); border-radius: 50%; }
+  .rd.on { border-color: var(--glass); }
+  .rd.on::after { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--glass); }
+
+  /* ---------------------------------------------------------- A: two desks */
+  .v-a .desks { position: relative; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .v-a .desk { padding: 10px; border: 1px solid var(--line); border-radius: var(--r); background: var(--reef); min-height: 330px; }
+  .v-a .desk.asleep { border-style: dashed; background: transparent; }
+  .v-a .desk h4 { display: flex; align-items: center; gap: 6px; margin: 0 0 2px; font-size: var(--fs-13); }
+  .v-a .desk .st { margin: 0 0 10px; font-size: var(--fs-11); color: var(--sand-dim); }
+  .v-a .desk.asleep .st { color: var(--amber); }
+  .v-a .tile { display: flex; align-items: center; gap: 8px; padding: 6px 8px; margin: 0 0 6px; border-radius: var(--r-sm); background: var(--ink); font-size: var(--fs-12); }
+  .v-a .tile b { display: block; line-height: 1.1; }
+  .v-a .tile small { display: block; font-size: var(--fs-11); color: var(--sand-faint); }
+  .v-a .tile .dot { margin-left: auto; width: 7px; height: 7px; border-radius: 50%; background: var(--sand-faint-deco); }
+  .v-a .tile .dot.work { background: var(--coral); }
+  .v-a .tile .dot.wait { background: var(--amber); }
+  .v-a .tile.gone { border: 1px dashed var(--line); background: transparent; color: var(--sand-faint); min-height: 42px; justify-content: center; }
+  .v-a .tile:focus-visible { outline: 2px solid var(--glass); outline-offset: 1px; }
+  .v-a .drop { display: grid; place-items: center; min-height: 42px; margin: 0 0 6px; border: 2px dashed var(--glass); border-radius: var(--r-sm); background: var(--glass-dim); font-size: var(--fs-11-5); font-weight: 700; color: var(--glass); text-align: center; padding: 4px; }
+  .v-a .ghost { position: absolute; left: 150px; top: 196px; width: 180px; transform: rotate(-3deg); box-shadow: 0 14px 30px -8px rgba(0, 0, 0, .8), 0 0 0 1px var(--line); background: var(--reef-3); z-index: 2; cursor: grabbing; }
+  .v-a .ghost small { color: var(--sand-dim); }
+  .v-a .ghost::before { content: ""; position: absolute; left: -14px; top: 50%; width: 8px; height: 8px; border-radius: 50%; background: var(--sand); box-shadow: 0 0 0 3px rgba(243, 230, 204, .25); }
+  .v-a .rule { margin: 10px 0 0; font-size: var(--fs-11-5); color: var(--sand-dim); }
+  .v-a .sleep { display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; margin: 12px 0 0; padding: 10px 12px; border-radius: var(--r); background: rgba(255, 193, 94, .08); border: 1px solid rgba(255, 193, 94, .25); font-size: var(--fs-12); }
+  .v-a .sleep svg { color: var(--amber); margin-top: 2px; }
+  .v-a .sleep .acts { grid-column: 2; display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+
+  /* ---------------------------------------------------------- B: map */
+  .v-b .wrap { display: grid; grid-template-columns: 1fr 272px; gap: 14px; }
+  .v-b .map { position: relative; height: 540px; border-radius: var(--r); background: var(--reef); overflow: hidden; }
+  .v-b .map::before { content: ""; position: absolute; inset: 0; background: radial-gradient(circle at 1px 1px, var(--line-soft) 1px, transparent 1.5px) 0 0 / 18px 18px; }
+  .v-b .map svg.lines { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .v-b .node { position: absolute; border-radius: var(--r); background: var(--ink); border: 1px solid var(--line); padding: 10px; }
+  .v-b .node:focus-visible { outline: 2px solid var(--glass); outline-offset: 2px; }
+  .v-b .node h4 { display: flex; align-items: center; gap: 6px; margin: 0; font-size: var(--fs-13); }
+  .v-b .node .st { margin: 1px 0 8px; font-size: var(--fs-11); color: var(--sand-dim); }
+  .v-b .node.boss { left: 214px; top: 14px; width: 170px; text-align: center; border-color: var(--coral); box-shadow: 0 0 0 4px var(--coral-dim); }
+  .v-b .node.boss h4 { justify-content: center; }
+  .v-b .node.boss .st { margin: 0; }
+  .v-b .node.pc { left: 16px; top: 180px; width: 262px; border-color: rgba(127, 214, 194, .45); }
+  .v-b .node.lap { left: 318px; top: 180px; width: 230px; border-style: dashed; opacity: .85; }
+  .v-b .node.lap .st { color: var(--amber); }
+  .v-b .node.lap.sel { outline: 2px solid var(--glass); outline-offset: 2px; opacity: 1; }
+  .v-b .node.alex { left: 318px; top: 392px; width: 230px; border-style: dotted; }
+  .v-b .crew { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .v-b .crew span { display: grid; justify-items: center; gap: 2px; padding: 6px 2px; border-radius: var(--r-sm); background: var(--reef); font-size: var(--fs-11); }
+  .v-b .crew span b { font-weight: 700; }
+  .v-b .crew span.work { box-shadow: inset 0 0 0 1px rgba(255, 122, 92, .5); }
+  .v-b .crew span.wait { box-shadow: inset 0 0 0 1px rgba(255, 193, 94, .5); }
+  .v-b .crew span.paused i.crab { opacity: .5; }
+  .v-b .crew span.copy { opacity: .7; }
+  .v-b .lbl { position: absolute; padding: 2px 6px; border-radius: 4px; background: var(--reef); font: 500 var(--fs-11)/1.2 var(--font-mono); color: var(--sand-dim); }
+  .v-b .lbl.amb { color: var(--amber); }
+  .v-b .side { display: flex; flex-direction: column; gap: 10px; }
+  .v-b .side h4 { display: flex; align-items: center; gap: 6px; margin: 0; font-size: var(--fs-14); }
+  .v-b .side .st { margin: 0; color: var(--amber); font-size: var(--fs-12); }
+  .v-b .side .kv { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; font-size: var(--fs-12); }
+  .v-b .side .kv span:nth-child(odd) { color: var(--sand-dim); }
+  .v-b .side .box { padding: 10px 12px; border-radius: var(--r); background: var(--reef); }
+  .v-b .side .box p { margin: 0 0 8px; font-size: var(--fs-12); line-height: 1.4; }
+  .v-b .side .acts { display: grid; gap: 6px; }
+  .v-b .side .acts .btn { justify-content: flex-start; }
+
+  /* ---------------------------------------------------------- C: list with a device chip */
+  .v-c .sum { margin: -6px 0 12px; font-size: var(--fs-12); color: var(--sand-dim); }
+  .v-c .dev { display: grid; grid-template-columns: 30px 1fr auto; gap: 0 8px; align-items: center; padding: 8px 10px; margin: 0 0 6px; border: 1px solid var(--line); border-radius: var(--r); background: var(--reef); }
+  .v-c .dev .ico--lg { grid-row: 1 / span 2; grid-column: 1; color: var(--glass); }
+  .v-c .dev.asleep .ico--lg { color: var(--amber); }
+  .v-c .dev b { grid-column: 2; font-size: var(--fs-13); }
+  .v-c .dev small { grid-column: 2; font-size: var(--fs-11); color: var(--sand-dim); }
+  .v-c .dev.asleep small { color: var(--amber); }
+  .v-c .dev .btn { grid-row: 1 / span 2; grid-column: 3; }
+  .v-c .addd { margin: 2px 0 14px; font-size: var(--fs-11-5); color: var(--sand-dim); }
+  .v-c h4 { margin: 0 0 6px; font-size: var(--fs-11-5); font-weight: 700; color: var(--sand-dim); }
+  .v-c .row { position: relative; display: flex; align-items: center; gap: 8px; padding: 7px 4px; border-top: 1px solid var(--line-soft); font-size: var(--fs-12-5); }
+  .v-c .row:first-of-type { border-top: 0; }
+  .v-c .row b { display: block; line-height: 1.1; }
+  .v-c .row small { display: block; font-size: var(--fs-11); color: var(--sand-faint); }
+  .v-c .row .dchip { margin-left: auto; }
+  .v-c .row.open .dchip { outline: 2px solid var(--glass); outline-offset: 1px; }
+  .v-c .pop { position: absolute; right: 4px; top: 40px; z-index: 2; width: 268px; padding: 8px; border-radius: var(--r); background: var(--reef-2); border: 1px solid var(--line); box-shadow: 0 16px 30px -10px rgba(0, 0, 0, .8); }
+  .v-c .pop h5 { margin: 2px 4px 8px; font-size: var(--fs-11-5); color: var(--sand-dim); font-weight: 700; }
+  .v-c .pop .opt { display: grid; grid-template-columns: 16px 1fr; gap: 0 8px; align-items: start; padding: 6px 4px; border-radius: var(--r-sm); font-size: var(--fs-12); }
+  .v-c .pop .opt.on { background: var(--reef-3); }
+  .v-c .pop .opt small { display: block; color: var(--sand-dim); font-size: var(--fs-11); }
+  .v-c .pop .opt:focus-visible { outline: 2px solid var(--glass); }
+  .v-c .pop .acts { display: flex; justify-content: flex-end; gap: 6px; margin-top: 6px; }
+  .v-c .shared { margin: 14px 0 0; padding: 10px 12px; border-radius: var(--r); background: var(--reef); font-size: var(--fs-12); }
+  .v-c .shared h4 { margin: 0 0 4px; color: var(--sand); font-size: var(--fs-12-5); }
+  .v-c .shared .tags { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0 8px; }
+  .v-c .shared .tags span { padding: 2px 8px; border-radius: 999px; background: var(--ink); font-size: var(--fs-11); color: var(--sand-dim); }
+
+  /* ---------------------------------------------------------- D: roster */
+  .v-d .board { border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; }
+  .v-d .bh { display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: var(--reef-2); font-size: var(--fs-12); font-weight: 700; }
+  .v-d .bh .cnt { margin-left: auto; font: 500 var(--fs-11)/1 var(--font-mono); color: var(--sand-dim); }
+  .v-d .bh.asleep { color: var(--amber); }
+  .v-d .bh.team { color: var(--sand-dim); }
+  .v-d .r { display: grid; grid-template-columns: 36px 1fr 52px; gap: 0 8px; align-items: center; padding: 7px 12px; border-top: 1px solid var(--line-soft); font-size: var(--fs-12-5); }
+  .v-d .r b { display: inline; }
+  .v-d .r .what { display: block; font-size: var(--fs-11-5); color: var(--sand-dim); }
+  .v-d .r .what::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-right: 6px; border-radius: 50%; background: var(--sand-faint-deco); vertical-align: 1px; }
+  .v-d .r.work .what::before { background: var(--coral); }
+  .v-d .r.wait .what::before { background: var(--amber); }
+  .v-d .r.held .what::before { background: var(--amber); }
+  .v-d .r.paused { opacity: .7; }
+  .v-d .r time { text-align: right; font: 500 var(--fs-11)/1 var(--font-mono); color: var(--sand-faint); }
+  .v-d .r:focus-visible { outline: 2px solid var(--glass); outline-offset: -2px; }
+  .v-d .note { display: grid; gap: 6px; padding: 8px 12px 10px 56px; border-top: 1px solid var(--line-soft); font-size: var(--fs-12); color: var(--sand); background: rgba(255, 193, 94, .06); }
+  .v-d .note .acts { display: flex; gap: 6px; flex-wrap: wrap; }
+  .v-d .alex { padding: 8px 12px 10px; border-top: 1px solid var(--line-soft); font-size: var(--fs-12); color: var(--sand-dim); }
+  .v-d .alex b { color: var(--sand); }
+  .v-d .foot { margin: 12px 0 0; font-size: var(--fs-11-5); color: var(--sand-dim); }
+
+  /* ---------------------------------------------------------- E: share sheet */
+  .v-e .p-body { position: relative; padding: 0; overflow: hidden; }
+  .v-e .under { padding: 16px; filter: blur(1px); opacity: .45; }
+  .v-e .under .row { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-top: 1px solid var(--line-soft); font-size: var(--fs-12-5); }
+  .v-e .sheet { position: absolute; left: 0; right: 0; bottom: 0; height: 700px; display: flex; flex-direction: column; border-top: 1px solid var(--line); border-radius: var(--r-lg) var(--r-lg) 0 0; background: var(--ink); box-shadow: 0 -20px 40px -20px rgba(0, 0, 0, .9); }
+  .v-e .sheet::before { content: ""; width: 36px; height: 4px; margin: 8px auto 0; border-radius: 2px; background: var(--line); }
+  .v-e .sheet .sb { flex: 1; overflow: auto; padding: 6px 16px 0; }
+  .v-e .sheet h3 { margin: 0 0 2px; }
+  .v-e .sheet .lead { margin: 0 0 8px; font-size: var(--fs-12-5); color: var(--sand-dim); }
+  .v-e .sheet h4 { margin: 8px 0 4px; font-size: var(--fs-11-5); font-weight: 700; color: var(--sand-dim); }
+  .v-e .it { display: flex; align-items: center; gap: 10px; padding: 3px 0; font-size: var(--fs-12-5); }
+  .v-e .it small { margin-left: auto; text-align: right; font-size: var(--fs-11); color: var(--sand-faint); }
+  .v-e .it.dim { color: var(--sand-dim); }
+  .v-e .it.dim i.crab { opacity: .5; }
+  .v-e .doc { width: 16px; height: 16px; flex: none; border-radius: 3px; border: 1.5px solid var(--sand-dim); border-top-right-radius: 6px; }
+  .v-e .how { display: grid; grid-template-columns: 16px 1fr; gap: 0 10px; align-items: start; padding: 6px 10px; margin: 0 0 6px; border-radius: var(--r); border: 1px solid var(--line); font-size: var(--fs-12-5); }
+  .v-e .how.on { border-color: var(--glass); background: var(--glass-dim); }
+  .v-e .how small { display: block; margin-top: 2px; font-size: var(--fs-11-5); color: var(--sand-dim); }
+  .v-e .how code { font: 500 var(--fs-11)/1 var(--font-mono); color: var(--sand); }
+  .v-e .how:focus-visible { outline: 2px solid var(--glass); outline-offset: 2px; }
+  .v-e .gets { margin: 6px 0 8px; padding: 8px 10px; border-radius: var(--r-sm); background: var(--reef); font-size: var(--fs-11-5); color: var(--sand-dim); line-height: 1.4; }
+  .v-e .gets b { color: var(--sand); }
+  .v-e .sf { display: flex; justify-content: flex-end; gap: 8px; padding: 10px 16px 14px; border-top: 1px solid var(--line-soft); }
+
+  /* ---------------------------------------------------------- F: floor plan */
+  .v-f .floor { position: relative; height: 496px; border-radius: var(--r); background: var(--reef); overflow: hidden; }
+  .v-f .room { position: absolute; border-radius: 12px; border: 2px solid var(--line); background: var(--reef-2) repeating-linear-gradient(45deg, transparent 0 22px, var(--line-soft) 22px 23px); }
+  .v-f .room.pc { left: 16px; top: 44px; width: 520px; height: 420px; }
+  .v-f .room.lap { left: 568px; top: 44px; width: 300px; height: 226px; filter: saturate(.4) brightness(.72); border-style: dashed; }
+  .v-f .room.alex { left: 568px; top: 290px; width: 300px; height: 174px; border-style: dotted; background: var(--reef); }
+  .v-f .sign { position: absolute; left: 12px; top: -14px; display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 6px; background: var(--ink); border: 1px solid var(--line); font-weight: 700; font-size: var(--fs-12-5); }
+  .v-f .sign small { font-weight: 400; font-size: var(--fs-11); color: var(--sand-dim); }
+  .v-f .sign.amb small { color: var(--amber); }
+  .v-f .deskp { position: absolute; width: 96px; text-align: center; }
+  .v-f .deskp .top { height: 26px; margin: 0 6px; border-radius: 4px 4px 2px 2px; background: var(--reef-3); box-shadow: inset 0 3px 0 rgba(243, 230, 204, .12), 0 6px 0 var(--ink); }
+  .v-f .deskp i.crab { position: relative; z-index: 1; margin-bottom: -10px; }
+  .v-f .deskp .np { display: inline-block; margin-top: 12px; padding: 2px 7px; border-radius: 4px; background: var(--ink); font-size: var(--fs-11); font-weight: 700; }
+  .v-f .deskp .np small { display: block; font-weight: 400; font-size: var(--fs-11); color: var(--sand-dim); }
+  .v-f .deskp .lamp { position: absolute; right: 10px; top: 18px; width: 8px; height: 8px; border-radius: 50%; background: var(--sand-faint-deco); box-shadow: 0 0 0 2px var(--reef-2); }
+  .v-f .deskp .lamp.work { background: var(--coral); box-shadow: 0 0 0 2px var(--reef-2), 0 0 10px var(--coral); }
+  .v-f .deskp .lamp.wait { background: var(--amber); box-shadow: 0 0 0 2px var(--reef-2), 0 0 10px var(--amber); }
+  .v-f .deskp:focus-visible { outline: 2px solid var(--glass); outline-offset: 4px; border-radius: 8px; }
+  .v-f .front { left: 30px; top: 300px; width: 110px; }
+  .v-f .front .top { background: var(--coral-deep); box-shadow: inset 0 3px 0 rgba(243, 230, 204, .2), 0 6px 0 var(--ink); }
+  .v-f .front .np { background: var(--coral); color: var(--ink); }
+  .v-f .front .np small { color: var(--ink); }
+  .v-f .zz { position: absolute; font: 600 var(--fs-14)/1 var(--font-pixel); color: var(--amber); }
+  .v-f .tip { position: absolute; left: 282px; top: 128px; z-index: 3; width: 196px; padding: 8px 10px; border-radius: var(--r-sm); background: var(--ink); border: 1px solid var(--line); box-shadow: 0 12px 24px -8px rgba(0, 0, 0, .8); font-size: var(--fs-11-5); }
+  .v-f .tip b { display: block; font-size: var(--fs-12-5); }
+  .v-f .tip p { margin: 2px 0 8px; color: var(--sand-dim); }
+  .v-f .tip .acts { display: grid; gap: 4px; }
+  .v-f .tip .acts .btn { justify-content: flex-start; }
+  .v-f .door { position: absolute; right: -2px; top: 60px; width: 10px; height: 54px; border-radius: 3px 0 0 3px; background: var(--ink); border: 2px solid var(--line); border-right: 0; }
+  .v-f .memo { position: absolute; left: 156px; bottom: 26px; right: 16px; display: flex; align-items: center; gap: 10px; font-size: var(--fs-11-5); line-height: 1.4; color: var(--sand-dim); }
+  .v-f .memo b { color: var(--sand); }
+  .v-f .postit { position: absolute; width: 150px; padding: 8px 10px; background: var(--amber); color: var(--ink); border-radius: 2px; transform: rotate(-2deg); font-size: var(--fs-11); line-height: 1.3; box-shadow: 0 6px 12px -6px rgba(0, 0, 0, .8); }
+  .v-f .postit b { display: block; font-size: var(--fs-12); }
+  .v-f .bar { display: flex; align-items: center; gap: 10px; margin: 10px 0 0; font-size: var(--fs-12); color: var(--sand-dim); }
+  .v-f .bar .spacer { flex: 1; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-laptop" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><rect x="3" y="3" width="10" height="7" rx="1.2"/><path d="M1.5 12.5h13"/></symbol>
+  <symbol id="i-pc" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><rect x="1.5" y="2.5" width="13" height="9" rx="1.5"/><path d="M5.5 14h5M8 11.5V14"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M10 2.5a5.5 5.5 0 1 0 3.5 9.5A6 6 0 0 1 10 2.5z"/></symbol>
+  <symbol id="i-person" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="8" cy="5" r="3"/><path d="M2.5 14a5.5 5.5 0 0 1 11 0"/></symbol>
+</svg>
+
+<header class="gallery-head">
+  <h1>Across your devices and team</h1>
+  <p>Where employees run and how they're shared. Shellby is one manager over every machine you own; a teammate gets copies through the repo's team pack or an invite. The sync underneath is built separately, so these show only what you see. It is Wednesday 14:20; the Studio laptop went to sleep at 12:05 with Ruby on it. <a href="index.html">All features</a></p>
+</header>
+
+<main class="variants">
+
+  <!-- ============================================================ A -->
+  <section class="variant v-a" aria-labelledby="v-a-h">
+    <header>
+      <h2 id="v-a-h"><span class="letter">A</span>Two desks</h2>
+      <p>A column per device and you drag a crab across. Ruby is mid-air here, on her way from the sleeping laptop to this PC, and the sleeping device offers its own two ways out underneath.</p>
+    </header>
+    <div class="frame frame--tall">
+      <div class="p-top"><i class="crab" data-px="2"></i><span class="mode">Ask</span><span class="spacer"></span><span class="ic"></span><span class="ic"></span></div>
+      <div class="p-body">
+        <div class="ttl"><h3 class="px-title">Devices</h3><button class="btn btn--sm btn--ghost">Add a device</button></div>
+        <div class="say"><i class="crab" data-kind="classic" data-px="2"></i><span>I manage the team on both machines from here. Move someone and their role, memory and schedules go with them; logins stay per machine.</span></div>
+
+        <div class="desks">
+          <div class="desk">
+            <h4><svg class="ico ico--lg"><use href="#i-pc"/></svg>This PC</h4>
+            <p class="st">Awake, you're here. 5 employees</p>
+            <div class="tile" tabindex="0"><i class="crab" data-kind="slate" data-px="1.5"></i><div><b>Sprocket</b><small>Pull request #88</small></div><span class="dot work"></span></div>
+            <div class="tile" tabindex="0"><i class="crab" data-kind="spider" data-px="1.5"></i><div><b>Dune</b><small>Newsletter draft</small></div><span class="dot work"></span></div>
+            <div class="tile" tabindex="0"><i class="crab" data-kind="coconut" data-px="1.5"></i><div><b>Cole</b><small>Needs your yes</small></div><span class="dot wait"></span></div>
+            <div class="tile" tabindex="0"><i class="crab" data-kind="porcelain" data-px="1.5" data-flip></i><div><b>Pearl</b><small>Held until 16:00</small></div><span class="dot"></span></div>
+            <div class="tile" tabindex="0"><i class="crab" data-kind="fiddler" data-px="1.5"></i><div><b>Fig</b><small>Idle, next 8:00</small></div><span class="dot"></span></div>
+            <div class="drop">Move Ruby to This PC</div>
+          </div>
+          <div class="desk asleep">
+            <h4><svg class="ico ico--lg"><use href="#i-laptop"/></svg>Studio laptop</h4>
+            <p class="st">Asleep since 12:05. 1 employee</p>
+            <div class="tile gone">Ruby's desk</div>
+          </div>
+          <div class="tile ghost" aria-hidden="true"><i class="crab" data-kind="rose" data-px="1.5"></i><div><b>Ruby</b><small>Sales follow-ups</small></div><span class="dot"></span></div>
+        </div>
+        <p class="rule">Drop her and she brings her role, instructions, memory and the Tue and Thu 11:00 run. Her memory synced at 12:05; anything newer follows when the laptop wakes.</p>
+
+        <div class="sleep">
+          <svg class="ico"><use href="#i-moon"/></svg>
+          <span>The Studio laptop is asleep, so Ruby is paused. Tomorrow's 11:00 waits for it unless you say otherwise.</span>
+          <div class="acts"><button class="btn btn--sm btn--coral is-focus">Run Ruby here until it wakes</button><button class="btn btn--sm">Wait for the laptop</button></div>
+        </div>
+      </div>
+      <nav class="p-dock"><span>Shellby</span><span>Chat</span><span class="on">Office</span><span>Automate</span><span>History</span><span>Notes</span></nav>
+    </div>
+  </section>
+
+  <!-- ============================================================ B -->
+  <section class="variant v-b" aria-labelledby="v-b-h">
+    <header>
+      <h2 id="v-b-h"><span class="letter">B</span>Map</h2>
+      <p>Shellby at the top, every machine below him, each line a connection he can vouch for. For the expanded panel; selecting a device opens its details on the right.</p>
+    </header>
+    <div class="frame frame--wide">
+      <div class="p-top"><i class="crab" data-px="2"></i><span class="mode">Ask</span><span class="spacer"></span><span class="ic"></span><span class="ic"></span></div>
+      <div class="p-body">
+        <div class="ttl"><h3 class="px-title">Where everyone is</h3><span class="dim" style="font-size:var(--fs-11)">Wed 14:20</span><button class="btn btn--sm btn--ghost">Add a device</button><button class="btn btn--sm btn--coral">Share with Alex</button></div>
+        <div class="wrap">
+          <div class="map">
+            <svg class="lines" viewBox="0 0 560 540" preserveAspectRatio="none" aria-hidden="true">
+              <path d="M270 92 C 270 150, 147 120, 147 180" fill="none" stroke="#7fd6c2" stroke-width="2"/>
+              <path d="M330 92 C 330 150, 433 120, 433 180" fill="none" stroke="#ffc15e" stroke-width="2" stroke-dasharray="5 5"/>
+              <path d="M278 400 C 300 400, 300 450, 318 450" fill="none" stroke="#b3a892" stroke-width="1.5" stroke-dasharray="2 4"/>
+            </svg>
+            <div class="node boss" tabindex="0"><i class="crab" data-kind="classic" data-px="3" data-busy></i><h4>Shellby</h4><p class="st">Your manager, on This PC</p></div>
+            <span class="lbl" style="left:150px;top:136px">live</span>
+            <span class="lbl amb" style="left:372px;top:136px">last heard 12:05</span>
+            <span class="lbl" style="left:234px;top:430px">team pack</span>
+
+            <div class="node pc" tabindex="0">
+              <h4><svg class="ico ico--lg"><use href="#i-pc"/></svg>This PC</h4>
+              <p class="st">Awake, you're here</p>
+              <div class="crew">
+                <span class="work"><i class="crab" data-kind="slate" data-px="1.5"></i><b>Sprocket</b></span>
+                <span class="work"><i class="crab" data-kind="spider" data-px="1.5"></i><b>Dune</b></span>
+                <span class="wait"><i class="crab" data-kind="coconut" data-px="1.5"></i><b>Cole</b></span>
+                <span><i class="crab" data-kind="porcelain" data-px="1.5" data-flip></i><b>Pearl</b></span>
+                <span><i class="crab" data-kind="fiddler" data-px="1.5"></i><b>Fig</b></span>
+              </div>
+            </div>
+
+            <div class="node lap sel" tabindex="0">
+              <h4><svg class="ico ico--lg"><use href="#i-laptop"/></svg>Studio laptop</h4>
+              <p class="st">Asleep since 12:05</p>
+              <div class="crew">
+                <span class="paused"><i class="crab" data-kind="rose" data-px="1.5"></i><b>Ruby</b></span>
+              </div>
+            </div>
+
+            <div class="node alex" tabindex="0">
+              <h4><svg class="ico ico--lg"><use href="#i-person"/></svg>Alex's PC</h4>
+              <p class="st">Alex's own Shellby runs these copies</p>
+              <div class="crew">
+                <span class="copy"><i class="crab" data-kind="slate" data-px="1.5"></i><b>Sprocket</b></span>
+              </div>
+            </div>
+          </div>
+
+          <aside class="side">
+            <div>
+              <h4><svg class="ico ico--lg"><use href="#i-laptop"/></svg>Studio laptop</h4>
+              <p class="st">Asleep since 12:05, lid closed</p>
+            </div>
+            <div class="kv"><span>Employees</span><span>Ruby, sales follow-ups</span><span>Last synced</span><span>12:05 today</span><span>Next run</span><span>Thu 11:00, Ruby</span><span>Waiting</span><span>2 follow-ups need your yes</span></div>
+            <div class="box">
+              <p>Ruby is paused with the laptop. I can run her here on her synced memory, or move her for good.</p>
+              <div class="acts">
+                <button class="btn btn--sm btn--coral">Run Ruby here until it wakes</button>
+                <button class="btn btn--sm">Move Ruby to This PC</button>
+                <button class="btn btn--sm btn--ghost">Forget this device</button>
+              </div>
+            </div>
+            <div class="box">
+              <p><b>Alex's PC</b> has a copy of Sprocket and two knowledge docs from the saltmarsh-site team pack. I don't manage his copies; he sees changes you push.</p>
+              <div class="acts"><button class="btn btn--sm btn--ghost">What Alex has</button></div>
+            </div>
+          </aside>
+        </div>
+      </div>
+      <nav class="p-dock"><span>Shellby</span><span>Chat</span><span class="on">Office</span><span>Automate</span><span>History</span><span>Notes</span></nav>
+    </div>
+  </section>
+
+  <!-- ============================================================ C -->
+  <section class="variant v-c" aria-labelledby="v-c-h">
+    <header>
+      <h2 id="v-c-h"><span class="letter">C</span>List with a device chip</h2>
+      <p>The quiet one. Devices are two rows at the top, then the team list with a device chip on each employee; the chip is the picker. Fits the existing panel without a new screen.</p>
+    </header>
+    <div class="frame frame--tall">
+      <div class="p-top"><i class="crab" data-px="2"></i><span class="mode">Ask</span><span class="spacer"></span><span class="ic"></span><span class="ic"></span></div>
+      <div class="p-body">
+        <nav class="seg" aria-label="Office sections"><span class="on">Team</span><span>Knowledge</span><span>Inbox</span><span>Schedules</span></nav>
+        <div class="ttl"><h3 class="px-title">Team</h3><button class="btn btn--coral btn--sm">Hire</button></div>
+        <p class="sum">6 employees on 2 devices. 1 device asleep.</p>
+
+        <div class="dev"><svg class="ico ico--lg"><use href="#i-pc"/></svg><b>This PC</b><small>Awake, you're here. Sprocket, Dune, Cole, Pearl, Fig</small><button class="btn btn--sm btn--ghost">Details</button></div>
+        <div class="dev asleep"><svg class="ico ico--lg"><use href="#i-laptop"/></svg><b>Studio laptop</b><small>Asleep since 12:05. Ruby is paused</small><button class="btn btn--sm">Run Ruby here</button></div>
+        <p class="addd">Open Shellby on another PC and sign in, and it shows up here. <a class="lnk" href="#">Add a device</a></p>
+
+        <h4>Employees</h4>
+        <div class="row"><i class="crab" data-kind="slate" data-px="1.5"></i><div><b>Sprocket</b><small>Code reviewer, saltmarsh-site</small></div><span class="dchip here" tabindex="0"><svg class="ico"><use href="#i-pc"/></svg>This PC</span></div>
+        <div class="row open"><i class="crab" data-kind="spider" data-px="1.5"></i><div><b>Dune</b><small>Content writer</small></div><span class="dchip here" tabindex="0"><svg class="ico"><use href="#i-pc"/></svg>This PC</span>
+          <div class="pop" role="menu">
+            <h5>Where Dune works</h5>
+            <div class="opt on" role="menuitemradio" aria-checked="true" tabindex="0"><span class="rd on"></span><div>This PC<small>Here, awake</small></div></div>
+            <div class="opt" role="menuitemradio" aria-checked="false" tabindex="0"><span class="rd"></span><div>Studio laptop<small>Asleep. She'd start there when it wakes</small></div></div>
+            <div class="opt" role="menuitemradio" aria-checked="false" tabindex="0"><span class="rd"></span><div>Alex's PC<small>A copy; Alex would need to accept</small></div></div>
+            <div class="acts"><button class="btn btn--sm btn--ghost">Cancel</button><button class="btn btn--sm btn--coral">Move to Studio laptop</button></div>
+          </div>
+        </div>
+        <div class="row"><i class="crab" data-kind="coconut" data-px="1.5"></i><div><b>Cole</b><small>Bookkeeper, Xero and Excel</small></div><span class="dchip here" tabindex="0"><svg class="ico"><use href="#i-pc"/></svg>This PC</span></div>
+        <div class="row"><i class="crab" data-kind="porcelain" data-px="1.5" data-flip></i><div><b>Pearl</b><small>Researcher</small></div><span class="dchip here" tabindex="0"><svg class="ico"><use href="#i-pc"/></svg>This PC</span></div>
+        <div class="row"><i class="crab" data-kind="fiddler" data-px="1.5"></i><div><b>Fig</b><small>Inbox triage, Gmail</small></div><span class="dchip here" tabindex="0"><svg class="ico"><use href="#i-pc"/></svg>This PC</span></div>
+        <div class="row"><i class="crab" data-kind="rose" data-px="1.5"></i><div><b>Ruby</b><small>Sales follow-ups, HubSpot</small></div><span class="dchip asleep" tabindex="0"><svg class="ico"><use href="#i-laptop"/></svg>Studio laptop, asleep</span></div>
+
+        <div class="shared">
+          <h4>Shared with Alex</h4>
+          <div class="tags"><span>Sprocket</span><span>Brand voice</span><span>How we onboard a client</span></div>
+          <span>Through the saltmarsh-site team pack. He sees what you push, not private memory or logins.</span>
+          <div style="margin-top:8px"><button class="btn btn--sm">Share more with Alex</button></div>
+        </div>
+      </div>
+      <nav class="p-dock"><span>Shellby</span><span>Chat</span><span class="on">Office</span><span>Automate</span><span>History</span><span>Notes</span></nav>
+    </div>
+  </section>
+
+  <!-- ============================================================ D -->
+  <section class="variant v-d" aria-labelledby="v-d-h">
+    <header>
+      <h2 id="v-d-h"><span class="letter">D</span>Who's in today</h2>
+      <p>A sign-in board grouped by machine: who's in, what they're on and since when. Devices are the headings, so an asleep laptop reads as a room with the lights off.</p>
+    </header>
+    <div class="frame frame--tall">
+      <div class="p-top"><i class="crab" data-px="2"></i><span class="mode">Ask</span><span class="spacer"></span><span class="ic"></span><span class="ic"></span></div>
+      <div class="p-body">
+        <div class="ttl"><h3 class="px-title">Who's in today</h3><span class="dim" style="font-size:var(--fs-11)">Wed 14:20</span></div>
+        <div class="say"><i class="crab" data-kind="classic" data-px="2"></i><span>Five here with me, two of them busy. Ruby's asleep with the Studio laptop; I'll pick her work up here if you want.</span></div>
+
+        <div class="board">
+          <div class="bh"><svg class="ico ico--lg"><use href="#i-pc"/></svg>This PC<span class="cnt">5 in</span></div>
+          <div class="r work" tabindex="0"><i class="crab" data-kind="slate" data-px="1.5"></i><div><b>Sprocket</b><span class="what">Reviewing pull request #88, contact form fix</span></div><time>13:50</time></div>
+          <div class="r work" tabindex="0"><i class="crab" data-kind="spider" data-px="1.5"></i><div><b>Dune</b><span class="what">Drafting the November newsletter</span></div><time>14:02</time></div>
+          <div class="r wait" tabindex="0"><i class="crab" data-kind="coconut" data-px="1.5"></i><div><b>Cole</b><span class="what">Needs you: 2 invoice reminders to send</span></div><time>13:05</time></div>
+          <div class="r held" tabindex="0"><i class="crab" data-kind="porcelain" data-px="1.5" data-flip></i><div><b>Pearl</b><span class="what">Held until the plan limit resets at 16:00</span></div><time>14:00</time></div>
+          <div class="r" tabindex="0"><i class="crab" data-kind="fiddler" data-px="1.5"></i><div><b>Fig</b><span class="what">Idle, back tomorrow at 8:00</span></div><time>8:40</time></div>
+
+          <div class="bh asleep"><svg class="ico ico--lg"><use href="#i-moon"/></svg>Studio laptop, asleep since 12:05<span class="cnt">1 paused</span></div>
+          <div class="r paused" tabindex="0"><i class="crab" data-kind="rose" data-px="1.5"></i><div><b>Ruby</b><span class="what">Paused with the laptop. 2 follow-ups need your yes</span></div><time>12:05</time></div>
+          <div class="note">
+            <span>Her Thursday 11:00 waits for the laptop unless I run it here.</span>
+            <div class="acts"><button class="btn btn--sm btn--coral">Run Ruby here until it wakes</button><button class="btn btn--sm">Move Ruby to This PC</button></div>
+          </div>
+
+          <div class="bh team"><svg class="ico ico--lg"><use href="#i-person"/></svg>Alex, teammate<span class="cnt">shares 3</span></div>
+          <div class="alex"><b>Alex</b> pulled the saltmarsh-site team pack at 9:12, so he has Sprocket, Brand voice and How we onboard a client. His own Shellby runs them. <a class="lnk" href="#">Share more with Alex</a></div>
+        </div>
+
+        <p class="foot">Talking to an employee directly counts as a task, so it shows here too.</p>
+      </div>
+      <nav class="p-dock"><span>Shellby</span><span>Chat</span><span class="on">Office</span><span>Automate</span><span>History</span><span>Notes</span></nav>
+    </div>
+  </section>
+
+  <!-- ============================================================ E -->
+  <section class="variant v-e" aria-labelledby="v-e-h">
+    <header>
+      <h2 id="v-e-h"><span class="letter">E</span>Share sheet</h2>
+      <p>Sharing as one sheet: tick who and what, pick how it travels, see exactly what Alex gets and what stays yours. Employees tied to your logins are there but say why they'd need Alex's own.</p>
+    </header>
+    <div class="frame frame--tall">
+      <div class="p-top"><i class="crab" data-px="2"></i><span class="mode">Ask</span><span class="spacer"></span><span class="ic"></span><span class="ic"></span></div>
+      <div class="p-body">
+        <div class="under">
+          <h3 class="px-title">Team</h3>
+          <div class="row"><i class="crab" data-kind="slate" data-px="1.5"></i>Sprocket</div>
+          <div class="row"><i class="crab" data-kind="spider" data-px="1.5"></i>Dune</div>
+          <div class="row"><i class="crab" data-kind="coconut" data-px="1.5"></i>Cole</div>
+        </div>
+        <div class="sheet" role="dialog" aria-labelledby="v-e-sheet">
+          <div class="sb">
+            <h3 class="px-title" id="v-e-sheet">Share with Alex</h3>
+            <p class="lead">Alex gets his own copies to run with his Shellby. Your originals stay here.</p>
+
+            <h4>Employees</h4>
+            <div class="it"><span class="ck on" role="checkbox" aria-checked="true" tabindex="0"></span><i class="crab" data-kind="slate" data-px="1.5"></i>Sprocket<small>already in the team pack</small></div>
+            <div class="it"><span class="ck on" role="checkbox" aria-checked="true" tabindex="0"></span><i class="crab" data-kind="porcelain" data-px="1.5" data-flip></i>Pearl</div>
+            <div class="it"><span class="ck on" role="checkbox" aria-checked="true" tabindex="0"></span><i class="crab" data-kind="spider" data-px="1.5"></i>Dune</div>
+            <div class="it dim"><span class="ck" role="checkbox" aria-checked="false" tabindex="0"></span><i class="crab" data-kind="fiddler" data-px="1.5"></i>Fig<small>uses your Gmail; Alex would connect his</small></div>
+            <div class="it dim"><span class="ck" role="checkbox" aria-checked="false" tabindex="0"></span><i class="crab" data-kind="coconut" data-px="1.5"></i>Cole<small>uses your Xero</small></div>
+            <div class="it dim"><span class="ck" role="checkbox" aria-checked="false" tabindex="0"></span><i class="crab" data-kind="rose" data-px="1.5"></i>Ruby<small>uses your HubSpot</small></div>
+
+            <h4>Knowledge</h4>
+            <div class="it"><span class="ck on" role="checkbox" aria-checked="true" tabindex="0"></span><span class="doc"></span>Brand voice</div>
+            <div class="it"><span class="ck on" role="checkbox" aria-checked="true" tabindex="0"></span><span class="doc"></span>How we onboard a client</div>
+            <div class="it"><span class="ck on" role="checkbox" aria-checked="true" tabindex="0"></span><span class="doc"></span>Pricing 2027</div>
+            <div class="it dim"><span class="ck" role="checkbox" aria-checked="false" tabindex="0"></span><span class="doc"></span>Client list<small>has client contacts</small></div>
+            <div class="it dim"><span class="ck" role="checkbox" aria-checked="false" tabindex="0"></span><span class="doc"></span>Invoice terms</div>
+
+            <h4>How it gets to him</h4>
+            <div class="how on" role="radio" aria-checked="true" tabindex="0"><span class="rd on"></span><div>Put it in the saltmarsh-site repo<small>Saved as <code>.shellby/team.json</code>. Anyone who pulls gets it, and your later changes too.</small></div></div>
+            <div class="how" role="radio" aria-checked="false" tabindex="0"><span class="rd"></span><div>Send Alex an invite<small>A link that lasts a week. He accepts it in his Shellby and the docs stay in sync between you.</small></div></div>
+
+            <div class="gets"><b>Alex gets</b> roles, instructions, schedules as templates, and the three docs ticked. <b>He doesn't get</b> private memory, your logins, or your spend.</div>
+          </div>
+          <div class="sf"><button class="btn">Cancel</button><button class="btn btn--coral is-focus">Share with Alex</button></div>
+        </div>
+      </div>
+      <nav class="p-dock"><span>Shellby</span><span>Chat</span><span class="on">Office</span><span>Automate</span><span>History</span><span>Notes</span></nav>
+    </div>
+  </section>
+
+  <!-- ============================================================ F -->
+  <section class="variant v-f" aria-labelledby="v-f-h">
+    <header>
+      <h2 id="v-f-h"><span class="letter">F</span>Floor plan</h2>
+      <p>The office as a pixel floor: one room per device, a desk per crab, a lamp for what they're doing and Shellby at the front desk. The laptop's room has its lights off. The brand-forward option, for the expanded panel or the desktop scene.</p>
+    </header>
+    <div class="frame frame--wide">
+      <div class="p-top"><i class="crab" data-px="2"></i><span class="mode">Ask</span><span class="spacer"></span><span class="ic"></span><span class="ic"></span></div>
+      <div class="p-body">
+        <div class="ttl"><h3 class="px-title">The office</h3><span class="dim" style="font-size:var(--fs-11)">Wed 14:20</span><button class="btn btn--sm btn--ghost">Share with Alex</button><button class="btn btn--sm btn--coral">Hire</button></div>
+        <div class="floor">
+          <div class="room pc">
+            <span class="sign"><svg class="ico"><use href="#i-pc"/></svg>This PC<small>awake</small></span>
+            <div class="deskp" style="left:40px;top:70px" tabindex="0"><span class="lamp work"></span><i class="crab" data-kind="slate" data-px="3"></i><div class="top"></div><span class="np">Sprocket<small>pull request #88</small></span></div>
+            <div class="deskp" style="left:200px;top:70px" tabindex="0"><span class="lamp work"></span><i class="crab" data-kind="spider" data-px="3" data-flip></i><div class="top"></div><span class="np">Dune<small>newsletter draft</small></span></div>
+            <div class="deskp" style="left:360px;top:70px" tabindex="0"><span class="lamp wait"></span><i class="crab" data-kind="coconut" data-px="3"></i><div class="top"></div><span class="np">Cole<small>needs your yes</small></span></div>
+            <div class="deskp" style="left:200px;top:196px" tabindex="0"><span class="lamp"></span><i class="crab" data-kind="porcelain" data-px="3" data-flip></i><div class="top"></div><span class="np">Pearl<small>held until 16:00</small></span></div>
+            <div class="deskp" style="left:360px;top:196px" tabindex="0"><span class="lamp"></span><i class="crab" data-kind="fiddler" data-px="3"></i><div class="top"></div><span class="np">Fig<small>idle, next 8:00</small></span></div>
+            <div class="deskp front" tabindex="0"><i class="crab" data-kind="classic" data-px="3" data-busy></i><div class="top"></div><span class="np">Shellby<small>front desk</small></span></div>
+            <div class="tip" role="dialog" aria-label="Dune">
+              <b>Dune, content writer</b>
+              <p>Drafting the November newsletter since 14:02.</p>
+              <div class="acts"><button class="btn btn--sm">Talk to Dune</button><button class="btn btn--sm btn--ghost">Move to Studio laptop</button></div>
+            </div>
+            <div class="memo"><span><b>Shellby:</b> I'm at the front desk for every room. Ruby's lights are off; say the word and she works here.</span></div>
+          </div>
+
+          <div class="room lap">
+            <span class="sign amb"><svg class="ico"><use href="#i-laptop"/></svg>Studio laptop<small>asleep since 12:05</small></span>
+            <div class="deskp" style="left:30px;top:70px" tabindex="0"><span class="lamp"></span><i class="crab" data-kind="rose" data-px="3"></i><div class="top"></div><span class="np">Ruby<small>paused</small></span></div>
+            <span class="zz" style="left:126px;top:48px">z</span><span class="zz" style="left:136px;top:34px;font-size:var(--fs-18)">z</span>
+          </div>
+          <div class="postit" style="left:712px;top:130px"><b>Run Ruby here until it wakes</b>or move her to This PC for good.</div>
+
+          <div class="room alex">
+            <span class="sign"><svg class="ico"><use href="#i-person"/></svg>Alex's PC<small>teammate</small></span>
+            <span class="door"></span>
+            <div class="deskp" style="left:14px;top:28px;opacity:.75" tabindex="0"><span class="lamp"></span><i class="crab" data-kind="slate" data-px="3"></i><div class="top"></div><span class="np">Sprocket<small>Alex's copy</small></span></div>
+            <div class="memo" style="left:130px;right:12px;top:40px;bottom:auto">Through the saltmarsh-site team pack, with Brand voice and How we onboard a client. His own Shellby runs it.</div>
+          </div>
+        </div>
+        <div class="bar"><span>Lamps: coral is working, amber needs you, off is idle or paused.</span><span class="spacer"></span><button class="btn btn--sm btn--ghost">Add a device</button></div>
+      </div>
+      <nav class="p-dock"><span>Shellby</span><span>Chat</span><span class="on">Office</span><span>Automate</span><span>History</span><span>Notes</span></nav>
+    </div>
+  </section>
+
+</main>
+<script src="kit/crab.js"></script>
+</body>
+</html>

@@ -1,0 +1,849 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Office, full screen: Hiring an employee</title>
+<link rel="stylesheet" href="../../../../src/renderer/shared/tokens.css">
+<link rel="stylesheet" href="../../../../src/renderer/shared/fonts.css">
+<link rel="stylesheet" href="../kit/kit.css">
+<link rel="stylesheet" href="../kit/full.css">
+<style>
+  /* ------------------------------------------------ shared on this page */
+  .w-main { color: var(--sand); font-size: var(--fs-15); line-height: 1.45; }
+  .w-main a { color: var(--glass); text-decoration: none; border-radius: 3px; }
+  .w-main :is(a, button, input, textarea, select, [tabindex]):focus-visible { outline: 2px solid var(--glass); outline-offset: 2px; }
+  .screen .btn { min-height: 40px; padding: 0 20px; font-size: var(--fs-15); gap: 8px; }
+  .screen .btn--sm { min-height: 32px; padding: 0 14px; font-size: var(--fs-13-5); }
+  .btn--ghost { background: transparent; border: 1px solid var(--line); color: var(--sand-dim); }
+  .btn--ghost:hover { color: var(--sand); border-color: var(--sand-faint-deco); }
+  .screen .chip { font-size: var(--fs-12-5); padding: 3px 10px; gap: 6px; }
+  .screen .chip::before { width: 7px; height: 7px; }
+  .back { display: inline-flex; align-items: center; gap: 8px; color: var(--sand-dim) !important; font-size: var(--fs-13-5); font-weight: 700; }
+  .back::before { content: ""; width: 8px; height: 8px; border-left: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg); margin-left: 2px; }
+  .lbl { display: flex; align-items: baseline; justify-content: space-between; margin: 26px 0 10px; font-size: var(--fs-13-5); font-weight: 700; color: var(--sand-dim); }
+  .lbl a { font-size: var(--fs-13-5); font-weight: 700; }
+  .card { background: var(--reef); border: 1px solid var(--line); border-radius: var(--r-lg); padding: 18px 22px; }
+  .x { min-height: 30px; padding: 0 10px; border-radius: 6px; border: 0; background: transparent; color: var(--sand-faint); cursor: pointer; font: 700 var(--fs-12-5)/1 var(--font-body); }
+  .x:hover { background: var(--reef-2); color: var(--sand); }
+  input, textarea, select { font: inherit; font-size: var(--fs-15); color: var(--sand); background: var(--reef); border: 1px solid var(--line); border-radius: var(--r); padding: 10px 14px; width: 100%; }
+  input::placeholder, textarea::placeholder { color: var(--sand-faint); }
+  textarea { resize: none; line-height: 1.5; }
+  .seg { display: inline-flex; background: var(--reef); border: 1px solid var(--line); border-radius: var(--r); padding: 4px; gap: 3px; }
+  .seg button { border: 0; background: transparent; color: var(--sand-dim); font: 700 var(--fs-14)/1 var(--font-body); padding: 9px 16px; border-radius: var(--r-sm); cursor: pointer; }
+  .seg button[aria-pressed="true"] { background: var(--reef-3); color: var(--sand); }
+  .seg button:disabled { color: var(--sand-faint); cursor: not-allowed; }
+  .sw { width: 38px; height: 22px; border-radius: 11px; background: var(--reef-3); position: relative; border: 0; cursor: pointer; flex: none; }
+  .sw::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--sand-dim); }
+  .sw[aria-checked="true"] { background: var(--glass); }
+  .sw[aria-checked="true"]::after { left: 19px; background: var(--ink); }
+  .facts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; }
+  .facts > div { background: var(--reef); padding: 12px 16px; }
+  .facts b { display: block; font-size: var(--fs-13); font-weight: 700; color: var(--sand-dim); }
+  .facts span { font-size: var(--fs-17); font-weight: 700; }
+  .rows { list-style: none; margin: 0; padding: 0; }
+  .rows li { display: grid; grid-template-columns: 1fr auto; column-gap: 14px; padding: 10px 0; border-bottom: 1px solid var(--line-soft); align-items: center; }
+  .rows li:last-child { border-bottom: 0; }
+  .rows small { display: block; color: var(--sand-dim); font-size: var(--fs-13-5); }
+  .say { display: grid; grid-template-columns: 42px 1fr; gap: 14px; align-items: start; margin: 16px 0 22px; font-size: var(--fs-16); line-height: 1.5; max-width: 72ch; }
+  .say i.crab { transform: translateY(3px); }
+  .say p { margin: 0; }
+  /* The permission ledger: what an employee may do, grouped by how much it costs you. */
+  .pg h5 { margin: 18px 0 6px; font-size: var(--fs-13-5); color: var(--sand-dim); font-weight: 700; }
+  .pg h5 small { font-weight: 400; color: var(--sand-faint); font-size: var(--fs-13); }
+  .perm { list-style: none; margin: 0; padding: 0; }
+  .perm li { display: flex; gap: 10px; align-items: flex-start; padding: 4px 0; font-size: var(--fs-15); }
+  .perm li::before { content: ""; flex: none; width: 9px; height: 9px; border-radius: 50%; margin-top: 7px; background: var(--glass); }
+  .perm--ask li::before { background: var(--amber); }
+  .perm--no li::before { background: var(--sand-faint-deco); }
+  .perm--no li { color: var(--sand-dim); }
+  .name { display: flex; gap: 10px; }
+  .name input { flex: 1; font-size: var(--fs-22); font-weight: 700; padding: 10px 16px; }
+  .name .btn { white-space: nowrap; }
+  .steps { display: flex; gap: 6px; margin: 0 0 8px; max-width: 420px; }
+  .steps i { flex: 1; height: 5px; border-radius: 3px; background: var(--reef-3); }
+  .steps i.done { background: var(--glass); }
+  .steps i.now { background: var(--coral); }
+  .stepl { font-size: var(--fs-13-5); color: var(--sand-dim); font-weight: 700; }
+  .ck { display: flex; align-items: center; gap: 14px; padding: 12px 0; border-bottom: 1px solid var(--line-soft); font-size: var(--fs-15); }
+  .ck:last-child { border-bottom: 0; }
+  .ck input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--glass); margin: 0; flex: none; }
+  .ck .t { flex: 1; }
+  .ck small { display: block; color: var(--sand-faint); font-size: var(--fs-13); }
+  .ck.lock { color: var(--sand-dim); }
+  .lk { flex: none; width: 16px; height: 12px; border-radius: 2px; background: var(--sand-faint-deco); position: relative; margin: 6px 2px 0; }
+  .lk::before { content: ""; position: absolute; left: 2px; top: -7px; width: 8px; height: 8px; border: 2px solid var(--sand-faint-deco); border-bottom: 0; border-radius: 6px 6px 0 0; }
+  .footbar { display: flex; gap: 12px; align-items: center; margin-top: 40px; padding-top: 24px; border-top: 1px solid var(--line-soft); }
+  .footbar .fine { flex: 1; color: var(--sand-faint); font-size: var(--fs-13-5); }
+  .tile { border-radius: var(--r-lg); background: var(--reef); border: 1px solid var(--line); display: grid; place-items: center; }
+  /* The Office roster, reused as a side list. */
+  .roster ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+  .roster li { display: grid; grid-template-columns: 50px 1fr auto; gap: 12px; align-items: center; padding: 10px 12px; border-radius: var(--r); }
+  .roster li b { display: block; font-size: var(--fs-15); }
+  .roster li small { display: block; color: var(--sand-dim); font-size: var(--fs-13); }
+  .roster .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--glass); }
+  .roster .dot.idle { background: var(--sand-faint-deco); }
+
+  /* ------------------------------------------------ A: Describe the job */
+  .v-a .w-main { display: grid; grid-template-columns: 720px minmax(0, 1fr); }
+  .v-a .left { border-right: 1px solid var(--line); padding: 36px 48px 48px; overflow: auto; }
+  .v-a .left .px-title { font-size: var(--fs-34); margin-top: 14px; }
+  .v-a .left textarea { font-size: var(--fs-16); }
+  .v-a .redo { display: flex; gap: 14px; align-items: center; margin-top: 14px; }
+  .v-a .redo .fine { color: var(--sand-faint); font-size: var(--fs-13-5); }
+  .v-a .or { display: flex; align-items: center; gap: 12px; margin: 40px 0 8px; font-size: var(--fs-13-5); color: var(--sand-faint); }
+  .v-a .or::before, .v-a .or::after { content: ""; flex: 1; height: 1px; background: var(--line-soft); }
+  .v-a .ways { list-style: none; margin: 0; padding: 0; }
+  .v-a .ways li { display: grid; grid-template-columns: 44px 1fr auto; gap: 14px; align-items: center; padding: 14px 0; border-bottom: 1px solid var(--line-soft); }
+  .v-a .ways li:last-child { border-bottom: 0; }
+  .v-a .ways .ico { width: 44px; height: 44px; border-radius: var(--r-sm); background: var(--reef-2); display: grid; place-items: center; }
+  .v-a .ways b { display: block; font-size: var(--fs-15); }
+  .v-a .ways span { font-size: var(--fs-13-5); color: var(--sand-dim); }
+  .v-a .ways li::after { content: ""; width: 8px; height: 8px; border-right: 2px solid var(--sand-faint-deco); border-top: 2px solid var(--sand-faint-deco); transform: rotate(45deg); }
+  .v-a .stage { padding: 36px 80px 56px; overflow: auto; }
+  .v-a .stage .px-title { font-size: 48px; margin-top: 10px; }
+  .v-a .cols { display: grid; grid-template-columns: minmax(0, 1fr) 640px; gap: 0 80px; max-width: 1520px; }
+  .v-a .cols .lbl:first-child { margin-top: 0; }
+  .v-a .draft { display: grid; grid-template-columns: 220px 1fr; gap: 28px; align-items: center; margin-bottom: 8px; }
+  .v-a .draft .tile { width: 220px; height: 140px; }
+  .v-a .draft .role { font-size: var(--fs-15); color: var(--sand-dim); margin-top: 10px; }
+  .v-a .prose { margin: 0; font-size: var(--fs-16); line-height: 1.5; padding: 14px 18px; background: var(--reef); border: 1px dashed var(--line); border-radius: var(--r); max-width: 70ch; }
+  .v-a .hours { font-size: var(--fs-15); }
+  .v-a .pg:first-of-type h5 { margin-top: 0; }
+  .v-a .footbar { max-width: 1520px; }
+
+  /* ------------------------------------------------ B: Templates */
+  .v-b .w-main { display: grid; grid-template-columns: minmax(0, 1fr) 680px; }
+  .v-b .stage { padding: 36px 80px 56px; overflow: auto; }
+  .v-b .stage .px-title { font-size: 48px; margin-top: 14px; }
+  .v-b .sub { margin: 10px 0 30px; color: var(--sand-dim); font-size: var(--fs-16); }
+  .v-b .tpl { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; max-width: 1480px; }
+  .v-b .tpl button { text-align: left; background: var(--reef); border: 1px solid var(--line); border-radius: var(--r-lg); padding: 24px 26px 22px; cursor: pointer; color: var(--sand); font: inherit; display: grid; gap: 6px; align-content: start; position: relative; min-height: 230px; }
+  .v-b .tpl button i.crab { margin-bottom: 12px; }
+  .v-b .tpl button b { font-size: var(--fs-20); }
+  .v-b .tpl button span { font-size: var(--fs-15); color: var(--sand-dim); line-height: 1.45; }
+  .v-b .tpl button small { font-size: var(--fs-13-5); color: var(--sand-faint); margin-top: auto; padding-top: 10px; }
+  .v-b .tpl button[aria-pressed="true"] { border-color: var(--glass); box-shadow: 0 0 0 2px var(--glass-dim); background: var(--reef-2); }
+  .v-b .tpl button[aria-pressed="true"]::after { content: ""; position: absolute; top: 24px; right: 28px; width: 8px; height: 16px; border-right: 3px solid var(--glass); border-bottom: 3px solid var(--glass); transform: rotate(45deg); }
+  .v-b .others { display: grid; grid-template-columns: 1fr 1fr; gap: 0 48px; max-width: 1480px; margin-top: 40px; }
+  .v-b .describe { display: flex; gap: 10px; }
+  .v-b .describe input { flex: 1; }
+  .v-b .hint { margin: 8px 0 0; font-size: var(--fs-13-5); color: var(--sand-faint); }
+  .v-b .bring { display: flex; align-items: center; gap: 14px; padding: 0 16px; border: 1px dashed var(--line); border-radius: var(--r); font-size: var(--fs-15); min-height: 48px; }
+  .v-b .bring span { flex: 1; color: var(--sand-dim); }
+  .v-b .side { border-left: 1px solid var(--line); background: var(--reef); padding: 68px 44px 48px; display: flex; flex-direction: column; overflow: auto; }
+  .v-b .hero { display: grid; grid-template-columns: auto 1fr; gap: 20px; align-items: center; }
+  .v-b .hero .tile { width: 170px; height: 112px; background: var(--ink); }
+  .v-b .hero .px-title { font-size: var(--fs-34); }
+  .v-b .hero .k { color: var(--sand-dim); font-size: var(--fs-14); margin-top: 6px; }
+  .v-b .side .facts { margin-top: 22px; }
+  .v-b .side .facts > div { background: var(--ink); }
+  .v-b .side .foot { margin-top: auto; padding-top: 24px; display: grid; gap: 12px; }
+  .v-b .side .foot .fine { color: var(--sand-faint); font-size: var(--fs-13-5); }
+
+  /* ------------------------------------------------ C: Shellby proposes */
+  .v-c .w-main { display: grid; grid-template-columns: minmax(0, 1fr) 560px; }
+  .v-c .chat { display: flex; flex-direction: column; min-height: 0; }
+  .v-c .thread { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; justify-content: flex-end; gap: 20px; padding: 40px 0 20px; }
+  .v-c .row, .v-c .composer { width: min(1160px, 100% - 500px); margin-left: clamp(480px, calc(50% - 580px), 100%); }
+  .v-c .you { max-width: 640px; margin-left: auto; background: var(--reef-3); border-radius: var(--r-lg) 6px var(--r-lg) var(--r-lg); padding: 14px 20px; font-size: var(--fs-16); }
+  .v-c .msg { display: grid; grid-template-columns: 48px 1fr; gap: 16px; align-items: start; }
+  .v-c .av { width: 48px; height: 48px; border-radius: 50%; background: var(--reef-2); display: grid; place-items: center; }
+  .v-c .bubble { background: var(--reef); border: 1px solid var(--line); border-radius: 6px var(--r-lg) var(--r-lg) var(--r-lg); padding: 16px 20px; font-size: var(--fs-16); line-height: 1.5; }
+  .v-c .bubble p { margin: 0 0 10px; max-width: 72ch; }
+  .v-c .bubble p:last-child { margin: 0; }
+  .v-c .prop { margin-top: 16px; background: var(--ink); border: 1px solid var(--coral); border-radius: var(--r); overflow: hidden; }
+  .v-c .prop .ph { display: flex; align-items: center; gap: 16px; padding: 14px 20px; background: var(--coral-dim); border-bottom: 1px solid rgba(255, 122, 92, .3); }
+  .v-c .prop .ph b { font-size: var(--fs-20); }
+  .v-c .prop .ph span { color: var(--sand-dim); font-size: var(--fs-14); display: block; }
+  .v-c .prop .ph .chip { margin-left: auto; }
+  .v-c .prop .pb { padding: 4px 20px 18px; display: grid; grid-template-columns: 1fr 1fr; gap: 0 40px; }
+  .v-c .prop .pb .facts { grid-column: 1 / -1; margin-top: 20px; }
+  .v-c .prop .pf { display: flex; gap: 10px; padding: 0 20px 18px; }
+  .v-c .fine { font-size: var(--fs-13-5); color: var(--sand-faint); margin-top: 10px; }
+  .v-c .composer { flex: none; margin-bottom: 36px; display: flex; gap: 10px; align-items: center; background: var(--reef); border: 1px solid var(--line); border-radius: var(--r-lg); padding: 10px 10px 10px 20px; color: var(--sand-faint); font-size: var(--fs-16); min-height: 60px; }
+  .v-c .composer span { flex: 1; }
+  .v-c .office { border-left: 1px solid var(--line); background: var(--abyss); padding: 68px 24px 40px; overflow: auto; }
+  .v-c .office h2 { margin: 0 0 4px 12px; font: 600 var(--fs-24)/1.1 var(--font-pixel); }
+  .v-c .office .k { margin: 0 0 18px 12px; color: var(--sand-dim); font-size: var(--fs-13-5); }
+  .v-c .office li.ghost { margin-top: 10px; border: 1px dashed var(--coral); background: var(--coral-dim); }
+  .v-c .office li.ghost small { color: var(--coral); }
+  .v-c .office .needs { margin: 24px 12px 0; padding-top: 18px; border-top: 1px solid var(--line); color: var(--sand-dim); font-size: var(--fs-14); }
+
+  /* ------------------------------------------------ D: Bring one in */
+  .v-d .w-main { display: grid; grid-template-columns: 700px minmax(0, 1fr); }
+  .v-d .left { border-right: 1px solid var(--line); padding: 36px 44px 48px; overflow: auto; }
+  .v-d .left .px-title { font-size: var(--fs-34); margin-top: 14px; }
+  .v-d .src { margin-top: 30px; }
+  .v-d .src h4 { margin: 0 0 6px; font-size: var(--fs-15); display: flex; align-items: baseline; gap: 10px; }
+  .v-d .src h4 small { color: var(--sand-faint); font-weight: 400; font-size: var(--fs-13); }
+  .v-d .src .row { display: grid; grid-template-columns: 48px 1fr auto; gap: 14px; align-items: center; padding: 12px; margin: 0 -12px; border-radius: var(--r); border-bottom: 1px solid var(--line-soft); }
+  .v-d .src .row b { font-size: var(--fs-15); }
+  .v-d .src .row span { display: block; font-size: var(--fs-13-5); color: var(--sand-dim); }
+  .v-d .src .row.here b, .v-d .src .row.here span { color: var(--sand-faint); }
+  .v-d .src .row.here i.crab { opacity: .6; }
+  .v-d .src .row.sel { background: var(--reef-2); box-shadow: inset 3px 0 0 var(--coral); border-bottom-color: transparent; }
+  .v-d .drop { margin-top: 10px; border: 1px dashed var(--line); border-radius: var(--r); padding: 24px; text-align: center; font-size: var(--fs-14-5); color: var(--sand-dim); cursor: pointer; }
+  .v-d .fine { margin-top: 26px; font-size: var(--fs-13-5); color: var(--sand-faint); max-width: 60ch; }
+  .v-d .stage { padding: 36px 80px 56px; overflow: auto; }
+  .v-d .arrive { display: grid; grid-template-columns: 240px 1fr; gap: 28px; align-items: center; margin: 14px 0 10px; }
+  .v-d .arrive .tile { width: 240px; height: 150px; }
+  .v-d .arrive .px-title { font-size: 48px; line-height: 1; }
+  .v-d .arrive .from { font-size: var(--fs-16); color: var(--sand-dim); margin-top: 10px; }
+  .v-d .cols { display: grid; grid-template-columns: minmax(0, 1fr) 640px; gap: 0 80px; max-width: 1520px; }
+  .v-d .chk { list-style: none; margin: 0; padding: 0; }
+  .v-d .chk li { display: grid; grid-template-columns: 20px 1fr; gap: 12px; align-items: start; padding: 11px 0; font-size: var(--fs-15); border-bottom: 1px solid var(--line-soft); }
+  .v-d .chk li:last-child { border-bottom: 0; }
+  .v-d .chk li::before { content: ""; width: 7px; height: 13px; border-right: 2px solid var(--glass); border-bottom: 2px solid var(--glass); transform: rotate(45deg); margin: 3px 0 0 5px; }
+  .v-d .chk li.warn::before { border: 0; width: 10px; height: 10px; border-radius: 50%; background: var(--amber); transform: none; margin: 6px 0 0 4px; }
+  .v-d .chk li.off::before { border: 0; width: 10px; height: 10px; border-radius: 50%; background: var(--sand-faint-deco); transform: none; margin: 6px 0 0 4px; }
+  .v-d .chk small { display: block; color: var(--sand-faint); font-size: var(--fs-13-5); }
+  .v-d .pg:first-of-type h5 { margin-top: 0; }
+  .v-d .footbar { max-width: 1520px; }
+
+  /* ------------------------------------------------ E: Three steps */
+  .v-e .w-main { display: grid; grid-template-columns: 600px minmax(0, 1fr); }
+  .v-e .left { border-right: 1px solid var(--line); padding: 36px 44px 48px; overflow: auto; }
+  .v-e .left .px-title { font-size: var(--fs-34); margin: 14px 0 8px; }
+  .v-e .from { display: inline-flex; align-items: center; gap: 8px; padding: 5px 12px 5px 6px; border-radius: 999px; background: var(--reef-2); font-size: var(--fs-13-5); font-weight: 700; margin: 0 0 30px; }
+  .v-e .stepper { list-style: none; margin: 0; padding: 0; position: relative; }
+  .v-e .stepper::before { content: ""; position: absolute; left: 15px; top: 16px; bottom: 16px; width: 2px; background: var(--line); }
+  .v-e .stepper li { position: relative; padding: 0 0 30px 52px; }
+  .v-e .stepper li::before { content: ""; position: absolute; left: 0; top: 0; width: 32px; height: 32px; border-radius: 50%; background: var(--reef-2); border: 2px solid var(--line); box-sizing: border-box; }
+  .v-e .stepper li.done::before { background: var(--glass); border-color: var(--glass); }
+  .v-e .stepper li.done::after { content: ""; position: absolute; left: 11px; top: 7px; width: 6px; height: 12px; border-right: 2.5px solid var(--ink); border-bottom: 2.5px solid var(--ink); transform: rotate(45deg); }
+  .v-e .stepper li.now::before { background: var(--coral); border-color: var(--coral); }
+  .v-e .stepper .sn { font-size: var(--fs-13); color: var(--sand-faint); font-weight: 700; }
+  .v-e .stepper .st { font-size: var(--fs-18); font-weight: 700; display: flex; align-items: baseline; gap: 12px; }
+  .v-e .stepper .st a { font-size: var(--fs-13-5); }
+  .v-e .stepper li.next .st { color: var(--sand-dim); }
+  .v-e .stepper .sum { margin: 12px 0 0; display: grid; grid-template-columns: 100px 1fr; gap: 7px 12px; font-size: var(--fs-14-5); }
+  .v-e .stepper .sum dt { color: var(--sand-dim); }
+  .v-e .stepper .sum dd { margin: 0; }
+  .v-e .stepper .sum dd.clamp { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .v-e .stepper .n { margin: 8px 0 0; color: var(--sand-dim); font-size: var(--fs-14-5); }
+  .v-e .stage { padding: 36px 80px 56px; overflow: auto; }
+  .v-e .stage .px-title { font-size: 48px; margin: 8px 0 10px; }
+  .v-e .lead { margin: 0 0 32px; color: var(--sand-dim); font-size: var(--fs-16); max-width: 72ch; }
+  .v-e .ledger { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 64px; max-width: 1620px; }
+  .v-e .ledger h5 { margin: 0 0 4px; font-size: var(--fs-16); color: var(--sand); display: flex; align-items: center; gap: 10px; font-weight: 700; }
+  .v-e .ledger h5::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--glass); }
+  .v-e .ledger .ask h5::before { background: var(--amber); }
+  .v-e .ledger .no h5::before { background: var(--sand-faint-deco); }
+  .v-e .ledger .hint { margin: 0 0 14px; color: var(--sand-faint); font-size: var(--fs-13-5); }
+  .v-e .dials { display: grid; grid-template-columns: 440px 280px 280px; gap: 0 36px; margin-top: 44px; }
+  .v-e .field label, .v-e .field .flabel { display: block; font-size: var(--fs-13-5); font-weight: 700; color: var(--sand-dim); margin-bottom: 6px; }
+  .v-e .seg { width: 100%; } .v-e .seg button { flex: 1; }
+  .v-e .hint { font-size: var(--fs-13-5); color: var(--sand-faint); margin-top: 6px; }
+  .v-e .footbar { max-width: 1620px; }
+
+  /* ------------------------------------------------ F: Help wanted */
+  .v-f .w-main { display: grid; grid-template-columns: 780px minmax(0, 1fr); }
+  .v-f .wall { border-right: 1px solid var(--line); background: var(--reef); padding: 36px 56px 48px; overflow: auto; }
+  .v-f .notice { position: relative; background: var(--sand); color: var(--ink); padding: 40px 36px 32px; border-radius: 4px; box-shadow: 0 24px 50px -24px rgba(0, 0, 0, .9); transform: rotate(-.8deg); margin: 30px 6px 14px; }
+  .v-f .notice::before { content: ""; position: absolute; top: -10px; left: 50%; width: 20px; height: 20px; border-radius: 50%; background: var(--coral); box-shadow: inset -3px -3px 0 var(--coral-deep), 0 3px 6px rgba(0, 0, 0, .4); transform: translateX(-50%); }
+  .v-f .notice h1 { margin: 0; font: 600 52px/1 var(--font-pixel); text-align: center; color: var(--ink); }
+  .v-f .notice .sub { text-align: center; margin: 8px 0 22px; font-size: var(--fs-14); color: rgba(12, 23, 25, .72); font-weight: 700; }
+  .v-f .notice p { margin: 0 0 12px; font-size: var(--fs-16); line-height: 1.7; }
+  .v-f .notice .fill { display: inline; border-bottom: 2px solid rgba(12, 23, 25, .5); padding: 0 3px; font-weight: 700; cursor: text; border-radius: 2px; }
+  .v-f .notice .fill:focus-visible { outline: 2px solid var(--ink); }
+  .v-f .notice dl { display: grid; grid-template-columns: 130px 1fr; row-gap: 6px; column-gap: 14px; margin: 16px 0 0; padding-top: 16px; border-top: 1px dashed rgba(12, 23, 25, .35); font-size: var(--fs-15); }
+  .v-f .notice dt { color: rgba(12, 23, 25, .72); }
+  .v-f .notice dd { margin: 0; font-weight: 700; }
+  .v-f .pinned { display: flex; justify-content: space-between; align-items: baseline; margin: 24px 6px 0; font-size: var(--fs-13-5); color: var(--sand-dim); }
+  .v-f .stage { padding: 36px 80px 56px; overflow: auto; }
+  .v-f .stage .px-title { font-size: 48px; margin-top: 10px; }
+  .v-f .lineup { display: flex; justify-content: space-between; align-items: flex-end; padding: 20px 24px 0; max-width: 1440px; }
+  .v-f .lineup button { border: 0; background: transparent; padding: 14px 18px 12px; border-radius: var(--r); cursor: pointer; display: grid; justify-items: center; gap: 10px; font: 700 var(--fs-15)/1 var(--font-body); color: var(--sand-faint); }
+  .v-f .lineup button[aria-pressed="true"] { background: var(--reef-2); color: var(--sand); box-shadow: inset 0 0 0 1.5px var(--glass); }
+  .v-f .floor { height: 3px; background: var(--line); margin: 0 0 40px; max-width: 1488px; }
+  .v-f .meetrow { display: grid; grid-template-columns: minmax(0, 1fr) 620px; gap: 0 80px; max-width: 1520px; align-items: start; }
+  .v-f .meet { display: grid; grid-template-columns: 320px 1fr; gap: 28px; align-items: center; }
+  .v-f .meet .big { width: 320px; height: 200px; }
+  .v-f .meet .rank { font-size: var(--fs-15); color: var(--sand-dim); margin-top: 12px; max-width: 40ch; }
+  .v-f .slip { background: var(--sand); color: var(--ink); padding: 22px 26px; border-radius: 3px; transform: rotate(.5deg); font-size: var(--fs-15); box-shadow: 0 16px 36px -20px rgba(0, 0, 0, .8); }
+  .v-f .slip b { display: block; font-size: var(--fs-17); margin-bottom: 8px; }
+  .v-f .slip p { margin: 0 0 8px; line-height: 1.5; }
+  .v-f .slip p span { color: rgba(12, 23, 25, .72); }
+  .v-f .slip .sign { margin-top: 16px; padding-top: 10px; border-top: 1px solid rgba(12, 23, 25, .35); display: flex; justify-content: space-between; font-size: var(--fs-13-5); color: rgba(12, 23, 25, .72); }
+  .v-f .footbar { max-width: 1520px; }
+
+  /* ------------------------------------------------ G: Review desk */
+  .v-g .w-main { display: grid; grid-template-columns: 560px minmax(0, 1fr) 620px; }
+  .v-g .left { border-right: 1px solid var(--line); padding: 36px 40px 48px; overflow: auto; }
+  .v-g .who { display: grid; grid-template-columns: 110px 1fr; gap: 16px; align-items: center; margin: 18px 0 20px; }
+  .v-g .who .tile { width: 110px; height: 84px; border-radius: var(--r); }
+  .v-g .f { margin-bottom: 16px; }
+  .v-g .f label, .v-g .f .flabel { display: block; font-size: var(--fs-13-5); font-weight: 700; color: var(--sand-dim); margin-bottom: 6px; }
+  .v-g .two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .v-g .seg { width: 100%; } .v-g .seg button { flex: 1; padding: 8px 10px; }
+  .v-g .mid { padding: 36px 64px 48px; overflow: auto; }
+  .v-g .mid .px-title { font-size: 44px; }
+  .v-g .lead { margin: 10px 0 4px; color: var(--sand-dim); font-size: var(--fs-16); }
+  .v-g .ledgers { display: grid; grid-template-columns: 1fr 1fr; gap: 0 64px; }
+  .v-g .led { list-style: none; margin: 0; padding: 0; }
+  .v-g .led li { display: grid; grid-template-columns: 1fr auto; gap: 16px; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--line-soft); font-size: var(--fs-15); }
+  .v-g .led li small { display: block; color: var(--sand-faint); font-size: var(--fs-13-5); }
+  .v-g .led li.no { color: var(--sand-dim); }
+  .v-g .sw--ask[aria-checked="true"] { background: var(--amber); }
+  .v-g .pg h5 { display: flex; align-items: center; gap: 8px; margin: 28px 0 2px; font-size: var(--fs-15); color: var(--sand); }
+  .v-g .pg h5::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--glass); }
+  .v-g .pg.ask h5::before { background: var(--amber); }
+  .v-g .pg.no h5::before { background: var(--sand-faint-deco); }
+  .v-g .right { border-left: 1px solid var(--line); background: var(--reef); padding: 68px 44px 48px; display: flex; flex-direction: column; overflow: auto; }
+  .v-g .right h2 { margin: 0; font: 600 var(--fs-24)/1.1 var(--font-pixel); }
+  .v-g .right .k { color: var(--sand-dim); font-size: var(--fs-14); margin: 6px 0 18px; }
+  .v-g .note { background: var(--ink); border: 1px solid var(--line); border-radius: var(--r); padding: 22px 26px; font-size: var(--fs-15); line-height: 1.55; }
+  .v-g .note .who-reads { font-size: var(--fs-13); font-weight: 700; color: var(--sand-faint); margin-bottom: 14px; }
+  .v-g .note p { margin: 0 0 12px; }
+  .v-g .note p:last-child { margin: 0; }
+  .v-g .note b { color: var(--glass); }
+  .v-g .note b.a { color: var(--amber); }
+  .v-g .note b.n { color: var(--sand-dim); }
+  .v-g .foot { margin-top: auto; padding-top: 24px; display: grid; gap: 12px; }
+  .v-g .foot .fine { color: var(--sand-faint); font-size: var(--fs-13-5); }
+  .v-g .foot .btns { display: flex; gap: 10px; }
+  .v-g .foot .btns .btn--coral { flex: 1; }
+
+  /* Below about 2100px (a 1080p window), the rails narrow and the two-up areas stack. */
+  @media (max-width: 2100px) {
+    .v-a .w-main { grid-template-columns: 560px minmax(0, 1fr); }
+    .v-a .cols { grid-template-columns: 1fr; }
+    .v-b .w-main { grid-template-columns: minmax(0, 1fr) 540px; }
+    .v-b .tpl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .v-d .w-main { grid-template-columns: 560px minmax(0, 1fr); }
+    .v-d .cols { grid-template-columns: 1fr; }
+    .v-f .w-main { grid-template-columns: 600px minmax(0, 1fr); }
+    .v-f .wall { padding: 36px 40px 48px; }
+    .v-f .notice { padding: 32px 28px 26px; }
+    .v-f .notice h1 { font-size: 44px; }
+    .v-f .lineup { padding: 20px 8px 0; }
+    .v-f .lineup button { padding: 10px 10px 8px; }
+    .v-f .lineup i.crab svg { width: 84px; height: 48px; }
+    .v-f .meetrow { grid-template-columns: 1fr; gap: 28px 0; }
+    .v-g .w-main { grid-template-columns: 460px minmax(0, 1fr) 480px; }
+    .v-g .left { padding: 36px 28px 48px; }
+    .v-g .right { padding: 68px 28px 48px; }
+    .v-g .ledgers { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body class="full">
+
+<!-- ============================================================ A -->
+<section class="screen v-a" data-letter="A" data-name="Describe the job" aria-labelledby="v-a-h">
+  <div class="w">
+    <header class="w-top">
+      <i class="crab" data-px="2"></i>
+      <span class="mode">Ask</span>
+      <nav class="w-tabs" aria-label="Conversations"><span class="on">🦀 Shellby</span><span>Fig: inbox</span><span>Sprocket: PR #88</span></nav>
+      <span class="spacer"></span>
+      <span class="win" aria-hidden="true">— ▢ ✕</span>
+    </header>
+    <div class="w-split">
+      <nav class="w-rail" aria-label="Screens">
+        <span>Shellby</span><span>Chat</span><span class="on">Office</span><span>Inbox</span><span>Knowledge</span><span>Automate</span><span>History</span><span class="gap"></span><span>Settings</span>
+      </nav>
+      <main class="w-main">
+        <div class="left">
+          <a class="back" href="#">Office</a>
+          <h1 class="px-title">Hire someone</h1>
+          <div class="say"><i class="crab" data-kind="classic" data-px="2"></i><p>Tell me the job like you'd tell a new hire. I'll draft their role, tools and hours for you to check. Nothing is saved until you say so.</p></div>
+          <label class="lbl" for="a-job" style="margin-top:0">The job</label>
+          <textarea id="a-job" rows="6">Someone to keep our books. Reconcile Xero every week, chase late invoices on Mondays, and give me a P&amp;L on the 1st of the month. Never send anything to a client without asking me first.</textarea>
+          <div class="redo"><button class="btn">Draft again</button><span class="fine">Edit the job and I'll redraft. The draft is on the right.</span></div>
+          <div class="or">or start another way</div>
+          <ul class="ways">
+            <li><span class="ico"><i class="crab" data-kind="porcelain" data-px="1"></i></span><div><b>Pick a template</b><span>Researcher, Inbox triage, Bookkeeper, Content writer, Sales follow-ups, Code reviewer</span></div></li>
+            <li><span class="ico"><i class="crab" data-kind="slate" data-px="1" data-flip></i></span><div><b>Bring one in</b><span>From a team pack or another device</span></div></li>
+            <li><span class="ico"><i class="crab" data-kind="classic" data-px="1"></i></span><div><b>Ask Shellby</b><span>He suggests a hire when he notices you asking for the same thing</span></div></li>
+          </ul>
+        </div>
+        <div class="stage">
+          <h2 class="px-title">Shellby's draft</h2>
+          <div class="say"><i class="crab" data-kind="classic" data-px="2"></i><p>Here's who I'd hire. Change anything; I only save when you press Hire. Xero isn't connected on this PC yet, so I'll ask you to sign in the first time Cole needs it.</p></div>
+          <div class="cols">
+            <div>
+              <div class="draft">
+                <div class="tile"><i class="crab" data-kind="coconut" data-px="7"></i></div>
+                <div><div class="name"><input value="Cole" aria-label="Name"><button class="btn btn--ghost">Another name</button></div><div class="role">Bookkeeper. <a href="#">Change the look</a></div></div>
+              </div>
+              <div class="lbl">What Cole will do <a href="#">Edit</a></div>
+              <p class="prose">Keep Saltmarsh Studio's books tidy. Reconcile Xero every week, chase overdue invoices politely, and draft a P&amp;L on the 1st. Never send anything without asking Sam.</p>
+              <div class="lbl">Hours <a href="#">Change</a></div>
+              <ul class="rows hours">
+                <li><div><b>Invoice chase</b><small>Every Monday 10:00</small></div><button class="x">Change</button></li>
+                <li><div><b>Monthly P&amp;L</b><small>1st of the month 9:00</small></div><button class="x">Change</button></li>
+              </ul>
+            </div>
+            <div>
+              <div class="lbl">What Cole may do <a href="#">Change</a></div>
+              <div class="pg"><ul class="perm"><li>Read Xero and draft invoices</li><li>Read and write Excel files in his own folder</li><li>Search and read the web</li></ul></div>
+              <div class="pg"><h5>Asks you first</h5><ul class="perm perm--ask"><li>Sending an email or an invoice</li></ul></div>
+              <div class="pg"><h5>Never</h5><ul class="perm perm--no"><li>Run commands (Bash), work outside his folder, run autonomously</li></ul></div>
+              <div class="lbl">Setup <a href="#">Change</a></div>
+              <div class="facts">
+                <div><b>Mode</b><span>Ask first</span></div><div><b>Model</b><span>Sonnet</span></div><div><b>Budget</b><span>$3 a day</span></div><div><b>Runs on</b><span>This PC</span></div>
+              </div>
+            </div>
+          </div>
+          <div class="footbar"><button class="btn btn--coral">Hire Cole</button><button class="btn btn--ghost">Change something</button><span class="fine">Nothing is saved until you press Hire.</span></div>
+        </div>
+      </main>
+    </div>
+  </div>
+  <aside class="why">
+    <h2 id="v-a-h"><span class="letter">A</span>Describe the job</h2>
+    <p>Say the job in words, Shellby drafts the whole employee, you check it. Wide, the two steps sit together: what you wrote stays on the left, still editable, and the draft takes the room on the right with the other doors tucked under your text.</p>
+  </aside>
+</section>
+
+<!-- ============================================================ B -->
+<section class="screen v-b" data-letter="B" data-name="Templates" aria-labelledby="v-b-h">
+  <div class="w">
+    <header class="w-top">
+      <i class="crab" data-px="2"></i>
+      <span class="mode">Ask</span>
+      <nav class="w-tabs" aria-label="Conversations"><span class="on">🦀 Shellby</span><span>Fig: inbox</span><span>Sprocket: PR #88</span></nav>
+      <span class="spacer"></span>
+      <span class="win" aria-hidden="true">— ▢ ✕</span>
+    </header>
+    <div class="w-split">
+      <nav class="w-rail" aria-label="Screens">
+        <span>Shellby</span><span>Chat</span><span class="on">Office</span><span>Inbox</span><span>Knowledge</span><span>Automate</span><span>History</span><span class="gap"></span><span>Settings</span>
+      </nav>
+      <main class="w-main">
+        <div class="stage">
+          <a class="back" href="#">Office</a>
+          <h1 class="px-title">Hire someone</h1>
+          <p class="sub">Start from a role. You'll check everything before they start.</p>
+          <div class="tpl" role="group" aria-label="Templates">
+            <button aria-pressed="false"><i class="crab" data-kind="porcelain" data-px="5"></i><b>Researcher</b><span>Digs up answers and writes them up, with sources.</span><small>Uses the web and the knowledge base</small></button>
+            <button aria-pressed="false"><i class="crab" data-kind="fiddler" data-px="5"></i><b>Inbox triage</b><span>Sorts your inbox each morning and flags what matters.</span><small>Uses Gmail</small></button>
+            <button aria-pressed="true"><i class="crab" data-kind="coconut" data-px="5"></i><b>Bookkeeper</b><span>Keeps the books, chases invoices, drafts the P&amp;L.</span><small>Uses Xero and Excel files</small></button>
+            <button aria-pressed="false"><i class="crab" data-kind="spider" data-px="5"></i><b>Content writer</b><span>Drafts posts and pages in your brand voice.</span><small>Uses the knowledge base</small></button>
+            <button aria-pressed="false"><i class="crab" data-kind="rose" data-px="5"></i><b>Sales follow-ups</b><span>Nudges leads that have gone quiet, politely.</span><small>Uses HubSpot</small></button>
+            <button aria-pressed="false"><i class="crab" data-kind="slate" data-px="5"></i><b>Code reviewer</b><span>Reviews pull requests on one repo.</span><small>Uses a repo folder</small></button>
+          </div>
+          <div class="others">
+            <div>
+              <div class="lbl" style="margin-top:0">Or describe the job</div>
+              <div class="describe"><input placeholder="Someone to chase late invoices on Mondays" aria-label="Describe the job"><button class="btn">Draft it</button></div>
+              <p class="hint">Shellby fills in the role, tools and hours for you to check before anything is saved.</p>
+            </div>
+            <div>
+              <div class="lbl" style="margin-top:0">Or bring one in</div>
+              <div class="bring"><i class="crab" data-kind="slate" data-px="1" data-flip></i><span>From a team pack or another device</span><a href="#">Choose</a></div>
+            </div>
+          </div>
+        </div>
+        <aside class="side">
+          <div class="hero">
+            <div class="tile"><i class="crab" data-kind="coconut" data-px="6"></i></div>
+            <div><h2 class="px-title">Bookkeeper</h2><div class="k">The template. You'll name them and pick their look next.</div></div>
+          </div>
+          <div class="pg"><h5>Would</h5><ul class="perm"><li>Chase overdue invoices every Monday at 10:00</li><li>Reconcile Xero each week</li><li>Draft the P&amp;L on the 1st at 9:00</li></ul></div>
+          <div class="pg"><h5>May use without asking</h5><ul class="perm"><li>Xero (read, draft invoices)</li><li>Excel files in their own folder</li><li>Search and read the web</li></ul></div>
+          <div class="pg"><h5>Asks you first</h5><ul class="perm perm--ask"><li>Sending an email or an invoice</li></ul></div>
+          <div class="pg"><h5>Never</h5><ul class="perm perm--no"><li>Bash, files outside their folder, running autonomously</li></ul></div>
+          <div class="facts"><div><b>Mode</b><span>Ask first</span></div><div><b>Model</b><span>Sonnet</span></div><div><b>Budget</b><span>$3 a day</span></div><div><b>Runs on</b><span>This PC</span></div></div>
+          <div class="foot"><span class="fine">Everything here can be changed before anything is saved.</span><button class="btn btn--coral">Continue with Bookkeeper</button></div>
+        </aside>
+      </main>
+    </div>
+  </div>
+  <aside class="why">
+    <h2 id="v-b-h"><span class="letter">B</span>Templates</h2>
+    <p>Six starter roles as cards, the way the Wardrobe lays out hats. Wide, they go three across with room to say what each one uses, and the role you've picked previews in a side rail so the next step holds no surprises. Free text and importing share a row underneath.</p>
+  </aside>
+</section>
+
+<!-- ============================================================ C -->
+<section class="screen v-c" data-letter="C" data-name="Shellby proposes" aria-labelledby="v-c-h">
+  <div class="w">
+    <header class="w-top">
+      <i class="crab" data-px="2"></i>
+      <span class="mode">Ask</span>
+      <nav class="w-tabs" aria-label="Conversations"><span class="on">🦀 Shellby</span><span>Fig: inbox</span><span>Sprocket: PR #88</span></nav>
+      <span class="spacer"></span>
+      <span class="win" aria-hidden="true">— ▢ ✕</span>
+    </header>
+    <div class="w-split">
+      <nav class="w-rail" aria-label="Screens">
+        <span class="on">Shellby</span><span>Chat</span><span>Office</span><span>Inbox</span><span>Knowledge</span><span>Automate</span><span>History</span><span class="gap"></span><span>Settings</span>
+      </nav>
+      <main class="w-main">
+        <div class="chat">
+          <div class="thread">
+            <div class="row"><div class="you">Chase Brightline and Oakline for the October invoices again please</div></div>
+            <div class="row msg"><div class="av"><i class="crab" data-kind="classic" data-px="2"></i></div>
+              <div class="bubble">
+                <p>Done, both chased. Brightline says net 30, Oakline wants a PDF next time.</p>
+                <p>That's three Mondays running you've asked me to chase invoices. Want a Bookkeeper who does it every Monday and asks you before sending anything?</p>
+                <div class="prop">
+                  <div class="ph"><i class="crab" data-kind="coconut" data-px="3"></i><div><b>Cole</b><span>Bookkeeper</span></div><span class="chip chip--work">Proposed hire</span></div>
+                  <div class="pb">
+                    <div>
+                      <div class="pg"><h5>Would</h5><ul class="perm"><li>Chase overdue invoices every Monday at 10:00</li><li>Reconcile Xero each week</li><li>Draft the P&amp;L on the 1st at 9:00</li></ul></div>
+                      <div class="pg"><h5>May use without asking</h5><ul class="perm"><li>Xero (read, draft invoices)</li><li>Excel files in his folder</li><li>The web</li></ul></div>
+                    </div>
+                    <div>
+                      <div class="pg"><h5>Asks you first</h5><ul class="perm perm--ask"><li>Sending an email or an invoice</li></ul></div>
+                      <div class="pg"><h5>Never</h5><ul class="perm perm--no"><li>Bash</li><li>Files outside his folder</li><li>Running autonomously</li></ul></div>
+                    </div>
+                    <div class="facts"><div><b>Mode</b><span>Ask first</span></div><div><b>Model</b><span>Sonnet</span></div><div><b>Budget</b><span>$3 a day</span></div><div><b>Runs on</b><span>This PC</span></div></div>
+                  </div>
+                  <div class="pf"><button class="btn btn--coral">Hire Cole</button><button class="btn">Change</button><button class="btn btn--ghost">Not now</button></div>
+                </div>
+                <div class="fine">Nothing is saved until you press Hire. I can't hire on my own.</div>
+              </div></div>
+          </div>
+          <div class="composer"><span>Reply to Shellby</span><button class="btn btn--coral">Send</button></div>
+        </div>
+        <aside class="office roster" aria-label="Your office">
+          <h2>Your office</h2>
+          <p class="k">Five employees. Nothing needs you right now.</p>
+          <ul>
+            <li><i class="crab" data-kind="porcelain" data-px="2" data-flip></i><div><b>Pearl</b><small>Research. Done 2 h ago</small></div><span class="dot idle"></span></li>
+            <li><i class="crab" data-kind="fiddler" data-px="2" data-busy></i><div><b>Fig</b><small>Inbox triage. 23 emails</small></div><span class="dot"></span></li>
+            <li><i class="crab" data-kind="slate" data-px="2" data-busy></i><div><b>Sprocket</b><small>Code reviewer. PR #88</small></div><span class="dot"></span></li>
+            <li><i class="crab" data-kind="spider" data-px="2"></i><div><b>Dune</b><small>Content writer. Idle until Fri 9:00</small></div><span class="dot idle"></span></li>
+            <li><i class="crab" data-kind="rose" data-px="2" data-busy></i><div><b>Ruby</b><small>Sales follow-ups. On the laptop</small></div><span class="dot"></span></li>
+            <li class="ghost"><i class="crab" data-kind="coconut" data-px="2"></i><div><b>Cole</b><small>Bookkeeper. Proposed, not hired</small></div></li>
+          </ul>
+          <p class="needs">Shellby can propose a hire. Only you can press Hire, here or in the card.</p>
+        </aside>
+      </main>
+    </div>
+  </div>
+  <aside class="why">
+    <h2 id="v-c-h"><span class="letter">C</span>Shellby proposes</h2>
+    <p>No hiring screen: Shellby spots a pattern and offers a hire in chat, as a card with the full permission list. Wide, the chat stays a readable column, the card's ledger opens into two columns, and the office rail on the right shows Cole as a dotted row until you press Hire.</p>
+  </aside>
+</section>
+
+<!-- ============================================================ D -->
+<section class="screen v-d" data-letter="D" data-name="Bring one in" aria-labelledby="v-d-h">
+  <div class="w">
+    <header class="w-top">
+      <i class="crab" data-px="2"></i>
+      <span class="mode">Ask</span>
+      <nav class="w-tabs" aria-label="Conversations"><span class="on">🦀 Shellby</span><span>Fig: inbox</span><span>Sprocket: PR #88</span></nav>
+      <span class="spacer"></span>
+      <span class="win" aria-hidden="true">— ▢ ✕</span>
+    </header>
+    <div class="w-split">
+      <nav class="w-rail" aria-label="Screens">
+        <span>Shellby</span><span>Chat</span><span class="on">Office</span><span>Inbox</span><span>Knowledge</span><span>Automate</span><span>History</span><span class="gap"></span><span>Settings</span>
+      </nav>
+      <main class="w-main">
+        <div class="left">
+          <a class="back" href="#">Hire someone</a>
+          <h1 class="px-title">Bring in an employee</h1>
+          <div class="src">
+            <h4>Studio laptop <small>your device, on your network</small></h4>
+            <div class="row here"><i class="crab" data-kind="rose" data-px="2"></i><div><b>Ruby</b><span>Sales follow-ups. Already in your office, runs there.</span></div><span class="chip chip--ok">Here</span></div>
+            <div class="row"><i class="crab" data-kind="fiddler" data-px="2"></i><div><b>Moss</b><span>Inbox triage for the studio inbox. Priya's.</span></div><button class="btn btn--sm btn--ghost">Bring a copy</button></div>
+          </div>
+          <div class="src">
+            <h4>Team pack saltmarsh-site <small>from git</small></h4>
+            <div class="row here"><i class="crab" data-kind="slate" data-px="2"></i><div><b>Sprocket</b><span>Code reviewer. Already here and up to date.</span></div><span class="chip chip--ok">Here</span></div>
+            <div class="row sel" aria-current="true"><i class="crab" data-kind="porcelain" data-px="2"></i><div><b>Kelpie</b><span>Release notes writer. New in the pack this week.</span></div><span class="chip chip--work">Reviewing</span></div>
+          </div>
+          <div class="src">
+            <h4>A file</h4>
+            <div class="drop" tabindex="0">Drop a .shellby-employee file here, or <a href="#">choose one</a></div>
+          </div>
+          <p class="fine">An employee arrives with their role, tools and hours. Their memory stays on the device where it was made. You check everything before they start.</p>
+        </div>
+        <div class="stage">
+          <div class="arrive">
+            <div class="tile"><i class="crab" data-kind="porcelain" data-px="8"></i></div>
+            <div><h2 class="px-title">Kelpie</h2><div class="from">Release notes writer, from the saltmarsh-site pack, version 1.4</div></div>
+          </div>
+          <div class="cols">
+            <div>
+              <div class="lbl">What comes with Kelpie</div>
+              <ul class="chk">
+                <li><div>Role and instructions<small>Writes release notes from merged pull requests, in the studio's voice.</small></div></li>
+                <li><div>Hours<small>After each release tag on saltmarsh-site</small></div></li>
+                <li class="warn"><div>Knowledge base pages Kelpie expects<small>You have Brand voice. Release checklist isn't here; Kelpie will ask for it.</small></div></li>
+                <li class="warn"><div>Connectors<small>GitHub is connected on this PC. Slack isn't; posting waits until you connect it.</small></div></li>
+                <li class="off"><div>Memory<small>Starts empty. Memory doesn't travel.</small></div></li>
+              </ul>
+              <div class="lbl">Runs on</div>
+              <div class="seg" role="group" aria-label="Runs on"><button aria-pressed="true">This PC</button><button aria-pressed="false">Studio laptop</button></div>
+            </div>
+            <div>
+              <div class="lbl">What Kelpie may do here <a href="#">Change</a></div>
+              <div class="pg"><ul class="perm"><li>Read the saltmarsh-site repo and the knowledge base</li><li>Write drafts in Kelpie's own folder</li></ul></div>
+              <div class="pg"><h5>Asks you first</h5><ul class="perm perm--ask"><li>Posting to Slack</li><li>Changing a knowledge base page</li></ul></div>
+              <div class="pg"><h5>Never</h5><ul class="perm perm--no"><li>Bash, running autonomously</li></ul></div>
+              <div class="lbl">Setup</div>
+              <div class="facts"><div><b>Mode</b><span>Ask first</span></div><div><b>Model</b><span>Sonnet</span></div><div><b>Budget</b><span>$2 a day</span></div><div><b>Pack</b><span>v1.4</span></div></div>
+            </div>
+          </div>
+          <div class="footbar"><button class="btn btn--coral">Hire Kelpie</button><button class="btn btn--ghost">Not now</button><span class="fine">Kelpie starts with an empty memory here. Nothing is saved until you press Hire.</span></div>
+        </div>
+      </main>
+    </div>
+  </div>
+  <aside class="why">
+    <h2 id="v-d-h"><span class="letter">D</span>Bring one in</h2>
+    <p>Employees are shareable, from another device or a team pack in git. Wide, the list of places stays on the left with Kelpie picked, and the review opens beside it: what travels and what doesn't on one side, what Kelpie may do here on the other.</p>
+  </aside>
+</section>
+
+<!-- ============================================================ E -->
+<section class="screen v-e" data-letter="E" data-name="Three steps" aria-labelledby="v-e-h">
+  <div class="w">
+    <header class="w-top">
+      <i class="crab" data-px="2"></i>
+      <span class="mode">Ask</span>
+      <nav class="w-tabs" aria-label="Conversations"><span class="on">🦀 Shellby</span><span>Fig: inbox</span><span>Sprocket: PR #88</span></nav>
+      <span class="spacer"></span>
+      <span class="win" aria-hidden="true">— ▢ ✕</span>
+    </header>
+    <div class="w-split">
+      <nav class="w-rail" aria-label="Screens">
+        <span>Shellby</span><span>Chat</span><span class="on">Office</span><span>Inbox</span><span>Knowledge</span><span>Automate</span><span>History</span><span class="gap"></span><span>Settings</span>
+      </nav>
+      <main class="w-main">
+        <div class="left">
+          <a class="back" href="#">Office</a>
+          <h1 class="px-title">Hire someone</h1>
+          <span class="from"><i class="crab" data-kind="coconut" data-px="1"></i>From the Bookkeeper template</span>
+          <ol class="stepper">
+            <li class="done">
+              <div class="sn">Step 1</div>
+              <div class="st">The job <a href="#">Change</a></div>
+              <dl class="sum">
+                <dt>Role</dt><dd>Bookkeeper</dd>
+                <dt>Instructions</dt><dd class="clamp">Keep Saltmarsh Studio's books tidy. Reconcile Xero every week, chase overdue invoices politely, and draft a P&amp;L on the 1st. Never send anything without asking Sam.</dd>
+                <dt>Hours</dt><dd>Invoice chase, every Monday 10:00<br>Monthly P&amp;L, 1st of the month 9:00</dd>
+                <dt>Runs on</dt><dd>This PC</dd>
+              </dl>
+            </li>
+            <li class="now">
+              <div class="sn">Step 2</div>
+              <div class="st">What they may do</div>
+              <p class="n">Tick the tools and the things they can do on their own. Locked items are the same for every employee.</p>
+            </li>
+            <li class="next">
+              <div class="sn">Step 3</div>
+              <div class="st">Look and name</div>
+              <p class="n">Pick a crab, name them, and read the list once more before you hire.</p>
+            </li>
+          </ol>
+        </div>
+        <div class="stage">
+          <div class="steps"><i class="done"></i><i class="now"></i><i></i></div>
+          <div class="stepl">Step 2 of 3</div>
+          <h2 class="px-title">What they may do</h2>
+          <p class="lead">Tick what the bookkeeper may do. Grey items can't be switched on for an employee.</p>
+          <div class="ledger">
+            <div class="pg">
+              <h5>Without asking</h5>
+              <p class="hint">Everyday reading and writing in their own space.</p>
+              <label class="ck"><input type="checkbox" checked><span class="t">Read Xero<small>Invoices, contacts, bank feed</small></span></label>
+              <label class="ck"><input type="checkbox" checked><span class="t">Excel files in their own folder</span></label>
+              <label class="ck"><input type="checkbox" checked><span class="t">Search and read the web</span></label>
+              <label class="ck"><input type="checkbox" checked><span class="t">Read the knowledge base<small>Pricing 2027, Invoice terms, Client list</small></span></label>
+              <label class="ck"><input type="checkbox"><span class="t">Gmail<small>Not connected on this PC</small></span></label>
+            </div>
+            <div class="pg ask">
+              <h5>After you say yes</h5>
+              <p class="hint">Comes to you as a card, on your phone if you're away.</p>
+              <label class="ck"><input type="checkbox" checked><span class="t">Create an invoice in Xero</span></label>
+              <label class="ck"><input type="checkbox" checked><span class="t">Send an email<small>From accounts@saltmarsh.studio</small></span></label>
+              <label class="ck"><input type="checkbox"><span class="t">Post to Slack<small>Not connected on this PC</small></span></label>
+              <label class="ck"><input type="checkbox" checked><span class="t">Propose a change to a knowledge base page</span></label>
+            </div>
+            <div class="pg no">
+              <h5>Never</h5>
+              <p class="hint">The same for every employee. There's no switch.</p>
+              <div class="ck lock"><span class="lk"></span><span class="t">Run commands (Bash)</span></div>
+              <div class="ck lock"><span class="lk"></span><span class="t">Files outside their folder</span></div>
+              <div class="ck lock"><span class="lk"></span><span class="t">Run in Autonomous mode</span></div>
+              <div class="ck lock"><span class="lk"></span><span class="t">Give work to other employees</span></div>
+              <div class="ck lock"><span class="lk"></span><span class="t">Change their own budget, tools or mode</span></div>
+            </div>
+          </div>
+          <div class="dials">
+            <div class="field"><span class="flabel">Mode</span><div class="seg" role="group" aria-label="Mode"><button aria-pressed="true">Ask first</button><button aria-pressed="false">Smart</button><button disabled title="Employees never run autonomously">Autonomous</button></div><div class="hint">Ask first checks before anything that changes the world.</div></div>
+            <div class="field"><label for="e-model">Model</label><select id="e-model"><option>Sonnet</option><option>Haiku</option></select></div>
+            <div class="field"><label for="e-bud">Daily budget</label><input id="e-bud" value="$3"><div class="hint">Past this, tasks wait until midnight.</div></div>
+          </div>
+          <div class="footbar"><button class="btn btn--ghost">Back to the job</button><button class="btn btn--coral">Next: look and name</button><span class="fine">Nothing is saved until the last step.</span></div>
+        </div>
+      </main>
+    </div>
+  </div>
+  <aside class="why">
+    <h2 id="v-e-h"><span class="letter">E</span>Three steps</h2>
+    <p>A short wizard for people who want to see every dial. Wide, the steps run down the left with step 1 summarised where you can still change it, and step 2 spreads its three ledgers across the screen: without asking, after you say yes, never.</p>
+  </aside>
+</section>
+
+<!-- ============================================================ F -->
+<section class="screen v-f" data-letter="F" data-name="Help wanted" aria-labelledby="v-f-h">
+  <div class="w">
+    <header class="w-top">
+      <i class="crab" data-px="2"></i>
+      <span class="mode">Ask</span>
+      <nav class="w-tabs" aria-label="Conversations"><span class="on">🦀 Shellby</span><span>Fig: inbox</span><span>Sprocket: PR #88</span></nav>
+      <span class="spacer"></span>
+      <span class="win" aria-hidden="true">— ▢ ✕</span>
+    </header>
+    <div class="w-split">
+      <nav class="w-rail" aria-label="Screens">
+        <span>Shellby</span><span>Chat</span><span class="on">Office</span><span>Inbox</span><span>Knowledge</span><span>Automate</span><span>History</span><span class="gap"></span><span>Settings</span>
+      </nav>
+      <main class="w-main">
+        <div class="wall">
+          <a class="back" href="#">Office</a>
+          <div class="notice">
+            <h1>Help wanted</h1>
+            <div class="sub">Saltmarsh Studio</div>
+            <p>Looking for a careful crab to <span class="fill" tabindex="0" role="textbox">keep the books, chase late invoices and draft the P&amp;L</span>.</p>
+            <p>They'll work <span class="fill" tabindex="0" role="textbox">Mondays at 10:00</span> and <span class="fill" tabindex="0" role="textbox">the 1st of each month at 9:00</span>, from <span class="fill" tabindex="0" role="textbox">this PC</span>.</p>
+            <p>Must ask before <span class="fill" tabindex="0" role="textbox">sending anything to a client</span>.</p>
+            <dl>
+              <dt>Tools provided</dt><dd>Xero, Excel files, the web</dd>
+              <dt>Pay</dt><dd>Up to $3 a day</dd>
+              <dt>Reports to</dt><dd>Shellby</dd>
+              <dt>Not offered</dt><dd>Bash, Autonomous mode</dd>
+            </dl>
+          </div>
+          <div class="pinned"><span>Pinned up at 11:40. Edit a blank and the applicants reread it.</span><a href="#">Take it down</a></div>
+        </div>
+        <div class="stage">
+          <h2 class="px-title">Applicants</h2>
+          <div class="say"><i class="crab" data-kind="classic" data-px="2"></i><p>Seven showed up. Pick one and give them a name. They all read the same notice, so the job is the same whoever you choose.</p></div>
+          <div class="lineup" role="group" aria-label="Applicants">
+            <button aria-pressed="false"><i class="crab" data-kind="classic" data-px="5" data-flip></i>Wade</button>
+            <button aria-pressed="false"><i class="crab" data-kind="fiddler" data-px="5" data-flip></i>Nori</button>
+            <button aria-pressed="true"><i class="crab" data-kind="coconut" data-px="5" data-flip data-busy></i>Cole</button>
+            <button aria-pressed="false"><i class="crab" data-kind="porcelain" data-px="5" data-flip></i>Pebble</button>
+            <button aria-pressed="false"><i class="crab" data-kind="spider" data-px="5" data-flip></i>Brine</button>
+            <button aria-pressed="false"><i class="crab" data-kind="slate" data-px="5" data-flip></i>Cove</button>
+            <button aria-pressed="false"><i class="crab" data-kind="rose" data-px="5" data-flip></i>Dory</button>
+          </div>
+          <div class="floor"></div>
+          <div class="meetrow">
+            <div class="meet">
+              <div class="tile big"><i class="crab" data-kind="coconut" data-px="10"></i></div>
+              <div><div class="name"><input value="Cole" aria-label="Name"><button class="btn btn--ghost">Another name</button></div><div class="rank">Deckhand in a beanie on day one. Earns a hard hat at level 3 and a captain's hat at 8.</div></div>
+            </div>
+            <div class="slip">
+              <b>Before you sign</b>
+              <p><span>Cole may, without asking:</span> read Xero and draft invoices, use Excel files in his folder, read the web.</p>
+              <p><span>Cole asks you first:</span> before sending any email or invoice.</p>
+              <p><span>Cole never:</span> runs Bash, leaves his folder, or runs autonomously.</p>
+              <p><span>Pay:</span> up to $3 a day on Sonnet, from this PC.</p>
+              <div class="sign"><span>Signed, Sam, Saltmarsh Studio</span><span>Witnessed by Shellby</span></div>
+            </div>
+          </div>
+          <div class="footbar"><button class="btn btn--coral">Hire Cole</button><button class="btn btn--ghost">Back to the notice</button><span class="fine">Pressing Hire signs the slip. Nothing is saved before that.</span></div>
+        </div>
+      </main>
+    </div>
+  </div>
+  <aside class="why">
+    <h2 id="v-f-h"><span class="letter">F</span>Help wanted</h2>
+    <p>The brand push: fill in a help-wanted notice, pin it up, and seven crabs apply. Wide, the notice stays pinned on the wall to the left while the applicants line up across the room, with the one you picked and the slip you sign side by side.</p>
+  </aside>
+</section>
+
+<!-- ============================================================ G -->
+<section class="screen v-g" data-letter="G" data-name="Review desk" aria-labelledby="v-g-h">
+  <div class="w">
+    <header class="w-top">
+      <i class="crab" data-px="2"></i>
+      <span class="mode">Ask</span>
+      <nav class="w-tabs" aria-label="Conversations"><span class="on">🦀 Shellby</span><span>Fig: inbox</span><span>Sprocket: PR #88</span></nav>
+      <span class="spacer"></span>
+      <span class="win" aria-hidden="true">— ▢ ✕</span>
+    </header>
+    <div class="w-split">
+      <nav class="w-rail" aria-label="Screens">
+        <span>Shellby</span><span>Chat</span><span class="on">Office</span><span>Inbox</span><span>Knowledge</span><span>Automate</span><span>History</span><span class="gap"></span><span>Settings</span>
+      </nav>
+      <main class="w-main">
+        <div class="left">
+          <a class="back" href="#">Hire someone</a>
+          <div class="who"><div class="tile"><i class="crab" data-kind="coconut" data-px="4"></i></div><div><div class="name"><input value="Cole" aria-label="Name"><button class="btn btn--sm btn--ghost">Another name</button></div><div class="dim" style="font-size:var(--fs-14);margin-top:6px">Bookkeeper. <a href="#">Change the look</a></div></div></div>
+          <div class="f"><label for="g-ins">Instructions</label><textarea id="g-ins" rows="5">Keep Saltmarsh Studio's books tidy. Reconcile Xero every week, chase overdue invoices politely, and draft a P&amp;L on the 1st. Never send anything without asking Sam.</textarea></div>
+          <div class="f"><span class="flabel">Hours</span>
+            <ul class="rows">
+              <li><div><b>Invoice chase</b><small>Every Monday 10:00</small></div><button class="x">Change</button></li>
+              <li><div><b>Monthly P&amp;L</b><small>1st of the month 9:00</small></div><button class="x">Change</button></li>
+            </ul>
+            <button class="btn btn--sm btn--ghost" style="margin-top:8px">Add hours</button>
+          </div>
+          <div class="f"><span class="flabel">Permission mode</span><div class="seg" role="group" aria-label="Permission mode"><button aria-pressed="true">Ask first</button><button aria-pressed="false">Smart</button><button disabled>Autonomous</button></div></div>
+          <div class="two">
+            <div class="f"><label for="g-model">Model</label><select id="g-model"><option>Sonnet</option><option>Haiku</option></select></div>
+            <div class="f"><label for="g-bud">Daily budget</label><input id="g-bud" value="$3"></div>
+          </div>
+          <div class="f"><label for="g-dev">Runs on</label><select id="g-dev"><option>This PC</option><option>Studio laptop</option></select></div>
+        </div>
+        <div class="mid">
+          <h1 class="px-title">Exactly what Cole may do</h1>
+          <p class="lead">Switch off anything you'd rather he didn't. He reads this list too.</p>
+          <div class="ledgers">
+            <div>
+              <div class="pg"><h5>Without asking</h5>
+                <ul class="led">
+                  <li><div>Read Xero<small>Invoices, contacts and the bank feed. Read only.</small></div><button class="sw" role="switch" aria-checked="true" aria-label="Read Xero"></button></li>
+                  <li><div>Excel files in his own folder<small>Read, write and make new ones. Nowhere else.</small></div><button class="sw" role="switch" aria-checked="true" aria-label="Excel files"></button></li>
+                  <li><div>Search and read the web</div><button class="sw" role="switch" aria-checked="true" aria-label="Web"></button></li>
+                  <li><div>Read the knowledge base<small>Pricing 2027, Invoice terms, Client list and the rest</small></div><button class="sw" role="switch" aria-checked="true" aria-label="Knowledge base"></button></li>
+                  <li><div>Remember things about his work<small>You can see, edit or forget any of it</small></div><button class="sw" role="switch" aria-checked="true" aria-label="Memory"></button></li>
+                </ul>
+              </div>
+            </div>
+            <div>
+              <div class="pg ask"><h5>After you say yes <small>on your phone if you're away</small></h5>
+                <ul class="led">
+                  <li><div>Create or send an invoice in Xero</div><button class="sw sw--ask" role="switch" aria-checked="true" aria-label="Invoices in Xero"></button></li>
+                  <li><div>Send an email<small>From accounts@saltmarsh.studio, as a draft until you approve</small></div><button class="sw sw--ask" role="switch" aria-checked="true" aria-label="Send email"></button></li>
+                  <li><div>Propose a change to a knowledge base page</div><button class="sw sw--ask" role="switch" aria-checked="true" aria-label="Propose KB changes"></button></li>
+                </ul>
+              </div>
+              <div class="pg no"><h5>Never <small>the same for every employee</small></h5>
+                <ul class="led">
+                  <li class="no"><div>Run commands (Bash)</div><span class="lk"></span></li>
+                  <li class="no"><div>Touch files outside his folder</div><span class="lk"></span></li>
+                  <li class="no"><div>Change his own budget, tools or mode</div><span class="lk"></span></li>
+                  <li class="no"><div>Give work to other employees, or run in Autonomous mode</div><span class="lk"></span></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </div>
+        <aside class="right">
+          <h2>As Cole will read it</h2>
+          <p class="k">His copy of the list, in plain words. It changes as you flip the switches.</p>
+          <div class="note">
+            <div class="who-reads">Read by Cole at the start of every task</div>
+            <p>You are Cole, Saltmarsh Studio's bookkeeper. You report to Shellby and work for Sam.</p>
+            <p><b>Without asking</b>, you may read Xero, use Excel files in your own folder, search and read the web, read the knowledge base, and remember things about your work.</p>
+            <p><b class="a">Ask Sam first</b> before you create or send an invoice, send an email, or propose a change to a knowledge base page. If Sam is away, the question goes to their phone.</p>
+            <p><b class="n">You never</b> run commands, touch files outside your folder, change your own budget, tools or mode, give work to other employees, or run on your own.</p>
+          </div>
+          <div class="foot"><span class="fine">Up to $3 a day on Sonnet, from this PC. Nothing is saved until you press Hire.</span><div class="btns"><button class="btn btn--ghost">Back</button><button class="btn btn--coral">Hire Cole</button></div></div>
+        </aside>
+      </main>
+    </div>
+  </div>
+  <aside class="why">
+    <h2 id="v-g-h"><span class="letter">G</span>Review desk</h2>
+    <p>The confirm step as a whole screen: the draft on the left, the permission ledger in the middle with a switch for every line, and on the right the same list the way Cole will read it, in his own words. Three columns, nothing folded away.</p>
+  </aside>
+</section>
+
+<script src="../kit/crab.js"></script>
+<script src="../kit/full.js"></script>
+</body>
+</html>

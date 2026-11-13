@@ -1,0 +1,940 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Office, full screen: The team's week</title>
+<link rel="stylesheet" href="../../../../src/renderer/shared/tokens.css">
+<link rel="stylesheet" href="../../../../src/renderer/shared/fonts.css">
+<link rel="stylesheet" href="../kit/kit.css">
+<link rel="stylesheet" href="../kit/full.css">
+<style>
+  /* ---------------------------------------------------------- shared on this page */
+  /* The top padding clears the gallery's variant picker (top right, 64 to 104px). */
+  .stage { min-width: 0; padding: 56px 56px 48px; }
+  .side { display: flex; flex-direction: column; gap: 28px; padding: 76px 36px 48px; border-left: 1px solid var(--line); background: var(--reef); }
+  .side h3 { margin: 0 0 10px; font: 600 var(--fs-24)/1.1 var(--font-pixel); }
+  .side p { margin: 0; font-size: var(--fs-14); line-height: 1.45; color: var(--sand-dim); }
+  .head { display: flex; align-items: center; gap: 18px; margin: 0 0 28px; }
+  .head .px-title { font-size: 44px; line-height: 1.05; }
+  .head .range { font: 500 var(--fs-15)/1 var(--font-mono); color: var(--sand-dim); }
+  .head .spacer { flex: 1; }
+  .seg { display: inline-flex; padding: 4px; margin: 0 0 22px; border: 1px solid var(--line); border-radius: var(--r); background: var(--reef); }
+  .seg span { padding: 9px 24px; border-radius: 8px; font-weight: 700; font-size: var(--fs-14); color: var(--sand-dim); }
+  .seg span.on { background: var(--reef-3); color: var(--sand); }
+  .btn--lg { min-height: 42px; padding: 0 20px; font-size: var(--fs-15); }
+  .btn--sm { min-height: 30px; padding: 0 12px; font-size: var(--fs-13); }
+  .btn--ghost { background: transparent; box-shadow: inset 0 0 0 1px var(--line); }
+  .is-focus.btn { outline: 2px solid var(--glass); outline-offset: 2px; }
+  .ico { width: 16px; height: 16px; flex: none; vertical-align: -3px; }
+  .inp { display: flex; align-items: center; min-height: 48px; padding: 0 16px; border: 1px solid var(--line); border-radius: var(--r); background: var(--ink); color: var(--sand-faint); font-size: var(--fs-15); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .inp.typed { color: var(--sand); }
+  .inp.is-focus { outline: 2px solid var(--glass); outline-offset: 1px; }
+  .inrow { display: flex; gap: 10px; }
+  .inrow .inp { flex: 1; min-width: 0; }
+  .inrow .btn { flex: none; }
+  .acts { display: flex; flex-wrap: wrap; gap: 10px; }
+  a.lnk { color: var(--glass); text-decoration: none; border-bottom: 1px solid var(--glass-dim); }
+  a.lnk:focus-visible { outline: 2px solid var(--glass); outline-offset: 2px; }
+  .tog { position: relative; flex: none; width: 48px; height: 26px; border: 1px solid var(--line); border-radius: 999px; background: var(--reef-3); }
+  .tog::after { content: ""; position: absolute; top: 2px; left: 2px; width: 20px; height: 20px; border-radius: 50%; background: var(--sand-dim); }
+  .tog.on { background: var(--glass-dim); border-color: var(--glass); }
+  .tog.on::after { left: 24px; background: var(--glass); }
+  .tog:focus-visible { outline: 2px solid var(--glass); outline-offset: 2px; }
+  .legend { display: flex; gap: 22px; font-size: var(--fs-13); color: var(--sand-dim); }
+  .legend i { display: inline-block; width: 14px; height: 14px; margin-right: 7px; border-radius: 4px; vertical-align: -2px; }
+  .legend .l-ran { background: var(--glass); }
+  .legend .l-next { border: 1px dashed var(--sand-dim); }
+  .legend .l-held { background: var(--amber); }
+  .legend .l-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--amber); margin: 0 10px 0 3px; }
+  .lap { display: inline-flex; align-items: center; gap: 5px; color: var(--sand-dim); font-size: var(--fs-13); }
+  /* Shellby speaking, in a side pane */
+  .say { display: grid; grid-template-columns: auto 1fr; gap: 16px; align-items: start; }
+  .say i.crab { margin-top: 2px; }
+  .say p { margin: 0; font-size: var(--fs-15); line-height: 1.45; color: var(--sand); }
+  .say p + p { margin-top: 8px; }
+  .say .amb { color: var(--amber); font-weight: 700; }
+  .say .ok { color: var(--glass); font-weight: 700; }
+  /* The drafted schedule Shellby fills in from a sentence */
+  .draft { display: grid; grid-template-columns: auto 1fr; gap: 6px 20px; align-items: start; margin: 14px 0; padding: 16px 18px; border-radius: var(--r); background: var(--ink); border: 1px solid var(--line); }
+  .draft i.crab { grid-row: span 4; margin-top: 4px; }
+  .draft dl { display: contents; }
+  .draft dt, .draft dd { margin: 0; font-size: var(--fs-14); line-height: 1.4; }
+  .draft dt { color: var(--sand-dim); }
+  .draft dd { color: var(--sand); }
+  .draft .kv { display: grid; grid-template-columns: 70px 1fr; gap: 6px 14px; }
+  .mono { font-family: var(--font-mono); }
+  /* The week in numbers, for a side rail */
+  .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .stats div { padding: 14px 16px; border-radius: var(--r); background: var(--ink); border: 1px solid var(--line-soft); }
+  .stats b { display: block; font: 600 var(--fs-30)/1 var(--font-pixel); color: var(--sand); margin: 0 0 6px; }
+  .stats b.amb { color: var(--amber); }
+  .stats span { font-size: var(--fs-14); color: var(--sand-dim); }
+
+  /* ---------------------------------------------------------- A: rota */
+  .v-a .w-main { display: grid; grid-template-columns: minmax(0, 1fr) 520px; }
+  .v-a .rota { display: grid; grid-template-columns: 360px repeat(7, minmax(0, 1fr)); gap: 12px 8px; align-items: stretch; }
+  .v-a .hd { padding: 0 0 10px; text-align: center; font: 500 var(--fs-14)/1.2 var(--font-mono); color: var(--sand-faint); }
+  .v-a .hd b { display: block; font: 700 var(--fs-16)/1.2 var(--font-body); color: var(--sand-dim); }
+  .v-a .hd.who { text-align: left; font: 400 var(--fs-14)/1.2 var(--font-body); color: var(--sand-dim); align-self: end; }
+  .v-a .hd.today, .v-a .hd.today b { color: var(--glass); }
+  .v-a .hd.today::after { content: ""; display: block; width: 28px; height: 3px; margin: 6px auto 0; border-radius: 2px; background: var(--glass); }
+  .v-a .who { display: flex; align-items: center; gap: 14px; min-height: 100px; min-width: 0; padding-right: 10px; }
+  .v-a .who > div { min-width: 0; }
+  .v-a .who b { display: block; font-size: var(--fs-17); line-height: 1.15; }
+  .v-a .who small { display: block; margin-top: 3px; color: var(--sand-dim); font-size: var(--fs-13-5); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .v-a .cell { position: relative; min-height: 100px; padding: 14px 14px 12px; border-radius: var(--r); display: flex; flex-direction: column; justify-content: center; gap: 5px; font: 600 var(--fs-15)/1 var(--font-mono); color: var(--sand-faint); }
+  .v-a .cell small { font: 400 var(--fs-13)/1.3 var(--font-body); color: var(--sand-dim); }
+  .v-a .cell.none { background: transparent; }
+  .v-a .cell.none::after { content: ""; position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: var(--line); }
+  .v-a .cell.ran { background: var(--glass-dim); color: var(--glass); }
+  .v-a .cell.next { border: 1px dashed var(--line); color: var(--sand-dim); }
+  .v-a .cell.held { background: rgba(255, 193, 94, .14); color: var(--amber); }
+  .v-a .cell.held small { color: var(--sand); }
+  .v-a .cell.late::before { content: ""; position: absolute; top: 10px; right: 10px; width: 8px; height: 8px; border-radius: 50%; background: var(--amber); }
+  .v-a .cell:focus-visible { outline: 2px solid var(--glass); outline-offset: 2px; }
+  .v-a .span { grid-column: 2 / -1; align-self: center; padding: 0 14px; font-size: var(--fs-14); color: var(--sand-faint); }
+  .v-a .under { display: flex; align-items: center; gap: 28px; margin: 20px 0 0; font-size: var(--fs-14); color: var(--sand-dim); }
+  .v-a .under .spacer { flex: 1; }
+
+  /* ---------------------------------------------------------- B: agenda */
+  .v-b .w-main { display: grid; grid-template-columns: minmax(0, 1fr) 560px; }
+  .v-b .now { font: 500 var(--fs-15)/1 var(--font-mono); color: var(--sand-dim); }
+  .v-b .day { margin: 0 0 26px; }
+  .v-b .day h4 { display: flex; align-items: baseline; gap: 14px; margin: 0 0 6px; font: 600 var(--fs-24)/1.1 var(--font-pixel); color: var(--sand-dim); }
+  .v-b .day h4 small { font: 400 var(--fs-14)/1 var(--font-body); color: var(--sand-faint); }
+  .v-b .day h4.today { color: var(--glass); }
+  .v-b ol { list-style: none; margin: 0; padding: 0; }
+  .v-b li { display: grid; grid-template-columns: 96px 80px 340px minmax(0, 1fr) auto; gap: 0 18px; align-items: center; min-height: 72px; padding: 10px 0; border-top: 1px solid var(--line-soft); font-size: var(--fs-15); }
+  .v-b li:first-child { border-top: 0; }
+  .v-b time { font: 500 var(--fs-15)/1 var(--font-mono); color: var(--sand-faint); }
+  .v-b li.done time { color: var(--glass); }
+  .v-b li.held time { color: var(--amber); }
+  .v-b li .crabs { display: flex; align-items: center; }
+  .v-b li .crabs i.crab + i.crab { margin-left: -22px; }
+  .v-b li .what b { display: block; font-size: var(--fs-16); line-height: 1.2; }
+  .v-b li .what span { display: block; margin-top: 2px; color: var(--sand-dim); font-size: var(--fs-14); }
+  .v-b li .r { min-width: 0; color: var(--sand-dim); font-size: var(--fs-15); line-height: 1.4; }
+  .v-b li.done .r::before, .v-b li.held .r::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 9px; border-radius: 50%; background: var(--glass); vertical-align: 1px; }
+  .v-b li.held .r { color: var(--amber); }
+  .v-b li.held .r::before { background: var(--amber); }
+  .v-b li.next .r { color: var(--sand-faint); }
+  .v-b li .acts { justify-content: flex-end; flex-wrap: nowrap; }
+  .v-b li.pair { color: var(--sand-dim); }
+  .v-b li.pair .what b { color: var(--sand-dim); font-weight: 400; }
+  .v-b .nowline { display: flex; align-items: center; gap: 12px; margin: 2px 0; font: 600 var(--fs-13)/1 var(--font-mono); color: var(--coral); }
+  .v-b .nowline::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--coral); }
+  .v-b .nowline::after { content: ""; flex: 1; height: 2px; background: var(--coral); opacity: .6; }
+  .v-b .earlier h4 { color: var(--sand-faint); }
+  .v-b .earlier li { min-height: 60px; color: var(--sand-dim); }
+  .v-b .parsed { display: grid; grid-template-columns: auto 1fr; gap: 2px 16px; align-items: center; margin: 14px 0; padding: 14px 16px; border-radius: var(--r); background: var(--ink); border: 1px solid var(--line); font-size: var(--fs-15); }
+  .v-b .parsed i.crab { grid-row: span 2; }
+  .v-b .parsed small { display: block; color: var(--sand-dim); font-size: var(--fs-14); }
+  .v-b .side .acts { margin-top: 4px; }
+
+  /* ---------------------------------------------------------- C: week grid */
+  .v-c .w-main { display: grid; grid-template-columns: minmax(0, 1fr) 520px; }
+  .v-c .stage { padding-bottom: 28px; }
+  .v-c .head { margin-bottom: 18px; }
+  .v-c .cal { display: grid; grid-template-columns: 72px repeat(5, minmax(0, 1fr)) 150px 150px; gap: 0 8px; }
+  .v-c .dh { padding: 0 10px 10px; font-size: var(--fs-14); color: var(--sand-dim); }
+  .v-c .dh b { display: block; font: 600 var(--fs-22)/1.1 var(--font-pixel); color: var(--sand); }
+  .v-c .dh.today b { color: var(--glass); }
+  .v-c .dh.today b::after { content: "today"; margin-left: 10px; font: 500 var(--fs-13)/1 var(--font-mono); color: var(--glass); vertical-align: 3px; }
+  .v-c .times { position: relative; height: 1040px; }
+  .v-c .times span { position: absolute; right: 10px; transform: translateY(-50%); font: 500 var(--fs-13)/1 var(--font-mono); color: var(--sand-faint); }
+  .v-c .col { position: relative; height: 1040px; border-radius: var(--r); background: repeating-linear-gradient(to bottom, var(--line-soft) 0 1px, transparent 1px 52px, rgba(127, 214, 194, .05) 52px 53px, transparent 53px 104px); }
+  .v-c .col.today { background-color: var(--reef); }
+  .v-c .col.off { background-image: none; border: 1px dashed var(--line-soft); }
+  .v-c .col.off span { position: absolute; inset: 0; display: grid; place-items: center; padding: 12px; text-align: center; font-size: var(--fs-13); color: var(--sand-faint); }
+  .v-c .ev { position: absolute; left: 6px; right: 6px; display: flex; flex-direction: column; justify-content: center; gap: 3px; padding: 0 12px; border-radius: 8px; font-size: var(--fs-14); line-height: 1.2; white-space: nowrap; overflow: hidden; }
+  .v-c .ev .l { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .v-c .ev .l b { font-weight: 700; }
+  .v-c .ev .l .tag { margin-left: auto; font: 500 var(--fs-12-5)/1 var(--font-mono); color: var(--sand-dim); }
+  .v-c .ev small { font-size: var(--fs-13); color: var(--sand-dim); }
+  .v-c .ev i.crab { flex: none; }
+  .v-c .ev.ran { background: var(--glass-dim); color: var(--sand); box-shadow: inset 3px 0 0 var(--glass); }
+  .v-c .ev.next { color: var(--sand-dim); background: var(--ink); box-shadow: inset 0 0 0 1px var(--line); }
+  .v-c .ev.held { color: var(--amber); background: rgba(255, 193, 94, .12); box-shadow: inset 0 0 0 1px rgba(255, 193, 94, .5); }
+  .v-c .ev.held .tag { color: var(--amber); }
+  .v-c .ev.ghost { color: var(--sand-dim); border: 1px dashed var(--amber); background: transparent; }
+  .v-c .ev.sel { outline: 2px solid var(--glass); outline-offset: 2px; }
+  .v-c .ev:focus-visible { outline: 2px solid var(--glass); outline-offset: 2px; }
+  .v-c .wait { position: absolute; left: 20px; width: 3px; background: repeating-linear-gradient(to bottom, var(--amber) 0 6px, transparent 6px 12px); opacity: .7; }
+  .v-c .nowline { position: absolute; left: 0; right: 0; height: 2px; background: var(--coral); }
+  .v-c .nowline::before { content: ""; position: absolute; left: -5px; top: -4px; width: 10px; height: 10px; border-radius: 50%; background: var(--coral); }
+  .v-c .nowline::after { content: "14:20"; position: absolute; right: 8px; top: 6px; font: 600 var(--fs-12-5)/1 var(--font-mono); color: var(--coral); }
+  .v-c .sel-card { padding: 18px 20px; border-radius: var(--r); background: rgba(255, 193, 94, .08); border: 1px solid rgba(255, 193, 94, .35); }
+  .v-c .sel-card .top { display: flex; align-items: center; gap: 14px; margin: 0 0 12px; }
+  .v-c .sel-card .top b { display: block; font-size: var(--fs-18); }
+  .v-c .sel-card .top span { display: block; color: var(--amber); font-size: var(--fs-14); }
+  .v-c .sel-card p { color: var(--sand); margin: 0 0 14px; }
+  .v-c .kv { display: grid; grid-template-columns: 80px 1fr; gap: 6px 14px; margin: 0 0 16px; font-size: var(--fs-14); }
+  .v-c .kv span:nth-child(odd) { color: var(--sand-dim); }
+  .v-c .mini { display: grid; gap: 8px; }
+  .v-c .mini div { display: grid; grid-template-columns: 90px 1fr; gap: 12px; font-size: var(--fs-14); }
+  .v-c .mini time { font: 500 var(--fs-13)/1.5 var(--font-mono); color: var(--sand-faint); }
+
+  /* ---------------------------------------------------------- D: tide chart */
+  .v-d .ticks { display: grid; grid-template-columns: 170px 1fr 480px; gap: 0 28px; margin: 0 0 6px; }
+  .v-d .ticks div { position: relative; height: 18px; }
+  .v-d .ticks div span { position: absolute; transform: translateX(-50%); font: 500 var(--fs-13)/1 var(--font-mono); color: var(--sand-faint); }
+  .v-d .ticks div span.first { transform: none; }
+  .v-d .ticks div span.last { transform: translateX(-100%); }
+  .v-d .dayrow { display: grid; grid-template-columns: 170px 1fr 480px; gap: 0 28px; align-items: center; margin: 0 0 16px; }
+  .v-d .dl { font-size: var(--fs-14); color: var(--sand-dim); }
+  .v-d .dl b { display: block; font: 600 var(--fs-30)/1.05 var(--font-pixel); color: var(--sand); }
+  .v-d .dl.today b { color: var(--glass); }
+  .v-d .dl.today small { color: var(--glass); font: 500 var(--fs-13)/1 var(--font-mono); }
+  .v-d .rib { position: relative; height: 170px; border-radius: var(--r); background: var(--reef); overflow: hidden; }
+  .v-d .rib::before { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(to right, var(--line-soft) 0 1px, transparent 1px 10%); }
+  .v-d .water { position: absolute; top: 0; bottom: 0; left: 0; background: linear-gradient(to bottom, rgba(127, 214, 194, .24), rgba(127, 214, 194, .06)); }
+  .v-d .water::after { content: ""; position: absolute; top: 0; right: -8px; bottom: 0; width: 16px; background: radial-gradient(circle at 50% 50%, var(--glass) 0 2.5px, transparent 3px) 0 0 / 16px 16px; opacity: .8; }
+  .v-d .mk { position: absolute; bottom: 10px; transform: translateX(-50%); display: grid; justify-items: center; gap: 4px; }
+  .v-d .mk.hi { bottom: 96px; }
+  .v-d .mk small { font: 600 var(--fs-13)/1 var(--font-mono); color: var(--sand-dim); white-space: nowrap; }
+  .v-d .mk.ran small { color: var(--glass); }
+  .v-d .mk.held small { color: var(--amber); }
+  .v-d .mk.held { bottom: 94px; }
+  .v-d .mk.held::after { content: ""; position: absolute; left: 50%; bottom: -84px; height: 84px; width: 3px; background: repeating-linear-gradient(to bottom, var(--amber) 0 5px, transparent 5px 10px); }
+  .v-d .mk.next i.crab { opacity: .55; }
+  .v-d .nowtick { position: absolute; top: 0; bottom: 0; width: 3px; background: var(--coral); }
+  .v-d .nowtick::after { content: "now"; position: absolute; top: 8px; left: 8px; font: 600 var(--fs-13)/1 var(--font-mono); color: var(--coral); }
+  .v-d .sum { margin: 0; font-size: var(--fs-15); line-height: 1.5; color: var(--sand-dim); }
+  .v-d .sum b { color: var(--sand); font-weight: 700; }
+  .v-d .sum .amb { color: var(--amber); }
+  .v-d .wk { display: grid; grid-template-columns: 170px 1fr 480px; gap: 0 28px; align-items: center; margin: 6px 0 0; }
+  .v-d .wk .strip { display: flex; align-items: center; justify-content: space-between; gap: 20px; min-height: 56px; padding: 0 20px; border-radius: var(--r); border: 1px dashed var(--line); font-size: var(--fs-14); color: var(--sand-dim); }
+  .v-d .wk .dl b { font-size: var(--fs-22); }
+  .v-d .add { display: grid; grid-template-columns: 170px 1fr 480px; gap: 0 28px; align-items: center; margin: 22px 0 0; padding: 22px 0 0; border-top: 1px solid var(--line-soft); }
+  .v-d .add label { font-size: var(--fs-15); font-weight: 700; }
+  .v-d .add p { margin: 0; font-size: var(--fs-14); color: var(--sand-dim); }
+
+  /* ---------------------------------------------------------- E: quiet list */
+  .v-e .w-main { display: grid; grid-template-columns: minmax(0, 1fr) 560px; }
+  .v-e .cards { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .v-e .card { display: grid; grid-template-columns: 76px minmax(0, 1fr) 280px auto; gap: 4px 18px; align-items: center; padding: 22px 22px 20px; border: 1px solid var(--line); border-radius: var(--r); background: var(--reef); }
+  .v-e .runs { grid-column: 2 / span 2; display: flex; align-items: center; gap: 6px; margin-top: 10px; font-size: var(--fs-13); color: var(--sand-faint); }
+  .v-e .runs i { width: 16px; height: 16px; border-radius: 4px; background: var(--glass); }
+  .v-e .runs i.held { background: var(--amber); }
+  .v-e .runs i.late { box-shadow: inset 0 0 0 3px var(--amber); }
+  .v-e .runs i.next { background: transparent; border: 1px dashed var(--sand-faint-deco); }
+  .v-e .runs span { margin-left: 8px; }
+  .v-e .card .av { grid-row: 1 / span 3; display: grid; place-items: center; width: 76px; height: 76px; border-radius: var(--r); background: var(--ink); }
+  .v-e .card h4 { margin: 0; font-size: var(--fs-17); }
+  .v-e .card h4 small { margin-left: 8px; font-weight: 400; font-size: var(--fs-14); color: var(--sand-dim); }
+  .v-e .card .what { grid-column: 2; font-size: var(--fs-14); line-height: 1.4; color: var(--sand); }
+  .v-e .card .when { grid-column: 2; font-size: var(--fs-13-5); color: var(--sand-dim); }
+  .v-e .card .st { grid-column: 3; grid-row: 1 / span 3; font-size: var(--fs-14); color: var(--sand-dim); line-height: 1.45; }
+  .v-e .card .st b { display: block; font-weight: 700; color: var(--glass); margin: 0 0 2px; }
+  .v-e .card .st b::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 8px; border-radius: 50%; background: currentColor; vertical-align: 1px; }
+  .v-e .card.held .st b { color: var(--amber); }
+  .v-e .card.off .st b { color: var(--sand-faint); }
+  .v-e .card .tog { grid-row: 1 / span 3; grid-column: 4; }
+  .v-e .card.off h4, .v-e .card.off .what { color: var(--sand-dim); }
+  .v-e .card .hold { grid-column: 2 / span 3; margin-top: 8px; padding: 10px 14px; border-radius: var(--r-sm); background: rgba(255, 193, 94, .1); font-size: var(--fs-14); color: var(--sand); display: flex; align-items: center; gap: 14px; }
+  .v-e .card .hold .btn { margin-left: auto; }
+  .v-e .nos { grid-column: 1 / -1; display: flex; align-items: center; gap: 16px; padding: 18px 20px; border: 1px dashed var(--line); border-radius: var(--r); font-size: var(--fs-15); color: var(--sand-dim); }
+  .v-e .nos .btn { margin-left: auto; }
+  .v-e .side label { display: block; margin: 0 0 8px; font-weight: 700; font-size: var(--fs-15); }
+  .v-e .side .help { margin-top: 10px; }
+  .v-e .month { display: grid; gap: 10px; }
+  .v-e .month div { display: grid; grid-template-columns: 110px 1fr; gap: 12px; font-size: var(--fs-14); color: var(--sand); }
+  .v-e .month time { font: 500 var(--fs-13)/1.5 var(--font-mono); color: var(--sand-faint); }
+
+  /* ---------------------------------------------------------- F: Shellby's word */
+  .v-f .w-main { display: grid; grid-template-columns: 460px minmax(0, 1fr) 640px; }
+  .v-f .gutter { padding: 56px 40px 48px 56px; }
+  .v-f .gutter .px-title { margin: 28px 0 10px; font-size: 38px; line-height: 1.05; }
+  .v-f .gutter .now { font: 500 var(--fs-15)/1 var(--font-mono); color: var(--sand-dim); }
+  .v-f .gutter p { margin: 24px 0 0; max-width: 32ch; font-size: var(--fs-14); line-height: 1.5; color: var(--sand-dim); }
+  .v-f .chat { display: flex; flex-direction: column; gap: 22px; max-width: 1000px; padding: 56px 48px 48px 24px; }
+  .v-f .bub { position: relative; max-width: 720px; padding: 20px 24px; border-radius: var(--r-lg); background: var(--reef-2); font-size: var(--fs-16); line-height: 1.5; }
+  .v-f .bub::before { content: ""; position: absolute; left: -10px; top: 22px; border: 10px solid transparent; border-left: 0; border-right-color: var(--reef-2); }
+  .v-f .bub p { margin: 0 0 12px; }
+  .v-f .bub p:last-child { margin: 0; }
+  .v-f .bub i.crab { vertical-align: -4px; margin: 0 4px 0 2px; }
+  .v-f .bub .ok { color: var(--glass); font-weight: 700; }
+  .v-f .bub .amb { color: var(--amber); font-weight: 700; }
+  .v-f .you { display: flex; justify-content: flex-end; }
+  .v-f .you span { max-width: 70%; padding: 14px 18px; border-radius: var(--r-lg) var(--r-lg) 6px var(--r-lg); background: var(--reef-3); font-size: var(--fs-16); line-height: 1.45; }
+  .v-f .reply { max-width: 800px; }
+  .v-f .reply .plan { display: grid; grid-template-columns: 90px 1fr; gap: 6px 16px; margin: 14px 0 0; padding: 14px 18px; border-radius: var(--r); background: var(--ink); font-size: var(--fs-15); }
+  .v-f .reply .plan span:nth-child(odd) { color: var(--sand-dim); }
+  .v-f .reply .acts { margin-top: 16px; }
+  .v-f .ask { display: flex; gap: 10px; margin-top: auto; padding-top: 24px; }
+  .v-f .ask .inp { flex: 1; min-height: 52px; }
+  .v-f .side h3 { margin-bottom: 14px; }
+  .v-f .nextup { display: grid; gap: 12px; }
+  .v-f .nx { display: grid; grid-template-columns: auto 1fr; gap: 2px 18px; align-items: center; padding: 16px 18px; border-radius: var(--r); background: var(--ink); border: 1px solid var(--line-soft); }
+  .v-f .nx i.crab { grid-row: span 3; }
+  .v-f .nx time { display: block; font: 600 var(--fs-13)/1 var(--font-mono); color: var(--sand-dim); margin: 0 0 4px; }
+  .v-f .nx b { display: block; font-size: var(--fs-16); }
+  .v-f .nx span { font-size: var(--fs-14); color: var(--sand-dim); }
+  .v-f .nx:focus-visible { outline: 2px solid var(--glass); outline-offset: 2px; }
+  .v-f .quiet { display: grid; gap: 10px; }
+  .v-f .quiet div { display: grid; grid-template-columns: 120px 1fr; gap: 12px; font-size: var(--fs-14); color: var(--sand); }
+  .v-f .quiet time { font: 500 var(--fs-13)/1.5 var(--font-mono); color: var(--sand-faint); }
+
+  @media (max-width: 2200px) {
+    .v-a .w-main, .v-b .w-main, .v-c .w-main, .v-e .w-main { grid-template-columns: minmax(0, 1fr) 440px; }
+    .v-f .w-main { grid-template-columns: 460px minmax(0, 1fr) 500px; }
+    .v-a .rota { grid-template-columns: 260px repeat(7, minmax(0, 1fr)); }
+    .v-b li { grid-template-columns: 90px 72px 280px minmax(0, 1fr) auto; }
+    /* Event offsets are in px at 104px an hour, so the whole calendar scales rather than the columns. */
+    .v-c .cal { zoom: .74; }
+    .v-d .ticks, .v-d .dayrow, .v-d .wk, .v-d .add { grid-template-columns: 130px 1fr 380px; }
+    .v-d .dayrow { margin-bottom: 10px; }
+    .v-d .rib { height: 96px; }
+    .v-d .mk.hi { bottom: 52px; }
+    .v-d .mk.held { bottom: 50px; }
+    .v-d .mk.held::after { height: 40px; bottom: -40px; }
+    .v-d .add { margin-top: 14px; padding-top: 14px; }
+    .v-e .card { grid-template-columns: 64px minmax(0, 1fr) 220px auto; }
+    .v-f .wk-stats { display: none; }
+  }
+</style>
+</head>
+<body class="full">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-laptop" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><rect x="3" y="3" width="10" height="7" rx="1.2"/><path d="M1.5 12.5h13"/></symbol>
+  <symbol id="i-pc" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><rect x="1.5" y="2.5" width="13" height="9" rx="1.5"/><path d="M5.5 14h5M8 11.5V14"/></symbol>
+</svg>
+
+<!-- ============================================================ A -->
+<section class="screen v-a" data-letter="A" data-name="Rota" aria-labelledby="v-a-h">
+  <div class="w">
+    <header class="w-top">
+      <i class="crab" data-px="2"></i>
+      <span class="mode">Ask</span>
+      <nav class="w-tabs" aria-label="Conversations"><span class="on">🦀 Shellby</span><span>Fig: inbox</span><span>Cole: invoices</span></nav>
+      <span class="spacer"></span>
+      <span class="win" aria-hidden="true">— ▢ ✕</span>
+    </header>
+    <div class="w-split">
+      <nav class="w-rail" aria-label="Screens">
+        <span>Shellby</span><span>Chat</span><span class="on">Office<b class="badge">1</b></span><span>Inbox</span><span>Knowledge</span><span>Automate</span><span>History</span><span class="gap"></span><span>Settings</span>
+      </nav>
+      <main class="w-main">
+        <div class="stage">
+          <nav class="seg" aria-label="Office sections"><span>Team</span><span>Knowledge</span><span>Inbox</span><span class="on">Schedules</span></nav>
+          <div class="head">
+            <h1 class="px-title">Schedules</h1>
+            <span class="range">Mon 9 to Sun 15 Nov</span>
+            <span class="spacer"></span>
+            <button class="btn btn--lg btn--ghost">Last week</button>
+            <button class="btn btn--lg btn--ghost">Next week</button>
+          </div>
+
+          <div class="rota" role="table" aria-label="Scheduled runs, Mon 9 to Sun 15">
+            <span class="hd who">Who and what</span>
+            <span class="hd"><b>Mon</b>9 Nov</span><span class="hd"><b>Tue</b>10 Nov</span><span class="hd today"><b>Wed</b>11 Nov</span><span class="hd"><b>Thu</b>12 Nov</span><span class="hd"><b>Fri</b>13 Nov</span><span class="hd"><b>Sat</b>14 Nov</span><span class="hd"><b>Sun</b>15 Nov</span>
+
+            <div class="who"><i class="crab" data-kind="fiddler" data-px="3"></i><div><b>Fig</b><small>Inbox sort, weekdays at 8:00</small></div></div>
+            <span class="cell ran" tabindex="0">8:00<small>44 emails filed</small></span><span class="cell ran" tabindex="0">8:00<small>35 emails filed</small></span><span class="cell ran" tabindex="0">8:00<small>38 filed, 2 need you</small></span><span class="cell next" tabindex="0">8:00</span><span class="cell next" tabindex="0">8:00</span><span class="cell none"></span><span class="cell none"></span>
+
+            <div class="who"><i class="crab" data-kind="classic" data-px="3"></i><div><b>Shellby</b><small>Morning report, weekdays at 8:30</small></div></div>
+            <span class="cell ran" tabindex="0">8:30<small>Sent to your phone</small></span><span class="cell ran" tabindex="0">8:30<small>Sent to your phone</small></span><span class="cell ran" tabindex="0">8:30<small>Sent to your phone</small></span><span class="cell next" tabindex="0">8:30</span><span class="cell next" tabindex="0">8:30</span><span class="cell none"></span><span class="cell none"></span>
+
+            <div class="who"><i class="crab" data-kind="coconut" data-px="3"></i><div><b>Cole</b><small>Invoice chase, Mondays at 10:00</small></div></div>
+            <span class="cell ran late" tabindex="0" title="Held 3 hours by his day budget, ran at 13:05">13:05<small>4 chased, held 3 hours</small></span><span class="cell none"></span><span class="cell none"></span><span class="cell none"></span><span class="cell none"></span><span class="cell none"></span><span class="cell none"></span>
+
+            <div class="who"><i class="crab" data-kind="porcelain" data-px="3" data-flip></i><div><b>Pearl</b><small>Competitor watch, Wednesdays at 14:00</small></div></div>
+            <span class="cell none"></span><span class="cell none"></span><span class="cell held" tabindex="0" title="Held until the plan limit resets at 16:00">14:00<small>Held until 16:00</small></span><span class="cell none"></span><span class="cell none"></span><span class="cell none"></span><span class="cell none"></span>
+
+            <div class="who"><i class="crab" data-kind="spider" data-px="3"></i><div><b>Dune</b><small>Blog draft, Fridays at 9:00</small></div></div>
+            <span class="cell none"></span><span class="cell none"></span><span class="cell none"></span><span class="cell none"></span><span class="cell next" tabindex="0">9:00<small>In Brand voice</small></span><span class="cell none"></span><span class="cell none"></span>
+
+            <div class="who"><i class="crab" data-kind="rose" data-px="3"></i><div><b>Ruby</b><small><svg class="ico"><use href="#i-laptop"/></svg> Sales follow-ups, Tue and Thu at 11:00</small></div></div>
+            <span class="cell none"></span><span class="cell ran" tabindex="0">11:00<small>6 drafts, 2 need you</small></span><span class="cell none"></span><span class="cell next" tabindex="0">11:00<small>Studio laptop</small></span><span class="cell none"></span><span class="cell none"></span><span class="cell none"></span>
+
+            <div class="who"><i class="crab" data-kind="slate" data-px="3"></i><div><b>Sprocket</b><small>Code review</small></div></div>
+            <span class="span">No schedule: he reviews pull requests as they open. <a class="lnk" href="#">Add one</a></span>
+          </div>
+
+          <div class="under">
+            <div class="legend"><span><i class="l-ran"></i>Ran</span><span><i class="l-next"></i>Next</span><span><i class="l-held"></i>Held</span><span><i class="l-dot"></i>Ran after a hold</span></div>
+            <span class="spacer"></span>
+            <span>Also this month: Cole's monthly P&amp;L, Tue 1 Dec at 9:00.</span>
+          </div>
+        </div>
+
+        <aside class="side">
+          <div class="say">
+            <i class="crab" data-kind="classic" data-px="6" data-busy></i>
+            <div>
+              <p>Pearl's 2 o'clock watch is waiting for the plan limit to reset at 4. Everything else this week ran.</p>
+              <p>Cole was held three hours on Monday by his $2 day budget. If that keeps happening, raise it.</p>
+              <div class="acts" style="margin-top:14px"><button class="btn btn--ghost">Budgets</button></div>
+            </div>
+          </div>
+          <div>
+            <h3>Add a schedule</h3>
+            <p style="margin-bottom:12px">Describe it and I fill in the form for you to check before anything is saved.</p>
+            <div class="inp typed is-focus" tabindex="0">Every Monday at 10, have Cole chase unpaid invoices</div>
+            <div class="draft">
+              <i class="crab" data-kind="coconut" data-px="4"></i>
+              <div class="kv">
+                <span class="dim">Who</span><span>Cole, the bookkeeper</span>
+                <span class="dim">When</span><span>Every Monday at 10:00</span>
+                <span class="dim">Task</span><span>Chase unpaid invoices in Xero, drafts only</span>
+                <span class="dim">Costs</span><span>About 15 minutes of his $2 day budget</span>
+              </div>
+            </div>
+            <div class="acts"><button class="btn btn--lg btn--coral">Add it</button><button class="btn btn--lg">Change something</button></div>
+          </div>
+        </aside>
+      </main>
+    </div>
+  </div>
+  <aside class="why">
+    <h2 id="v-a-h"><span class="letter">A</span>Rota</h2>
+    <p>One row per employee, one column per day, now with room for each run's result in the cell. The side rail holds Shellby's note and the describe-it box, so the rota is the whole left of the screen.</p>
+  </aside>
+</section>
+
+<!-- ============================================================ B -->
+<section class="screen v-b" data-letter="B" data-name="Agenda" aria-labelledby="v-b-h">
+  <div class="w">
+    <header class="w-top">
+      <i class="crab" data-px="2"></i>
+      <span class="mode">Ask</span>
+      <nav class="w-tabs" aria-label="Conversations"><span class="on">🦀 Shellby</span><span>Fig: inbox</span><span>Cole: invoices</span></nav>
+      <span class="spacer"></span>
+      <span class="win" aria-hidden="true">— ▢ ✕</span>
+    </header>
+    <div class="w-split">
+      <nav class="w-rail" aria-label="Screens">
+        <span>Shellby</span><span>Chat</span><span class="on">Office<b class="badge">1</b></span><span>Inbox</span><span>Knowledge</span><span>Automate</span><span>History</span><span class="gap"></span><span>Settings</span>
+      </nav>
+      <main class="w-main">
+        <div class="stage">
+          <div class="head">
+            <h1 class="px-title">This week</h1>
+            <span class="now">Wed 11 Nov, 14:20</span>
+            <span class="spacer"></span>
+            <button class="btn btn--lg btn--ghost">Last week</button>
+            <button class="btn btn--lg btn--ghost">Next week</button>
+          </div>
+
+          <section class="day">
+            <h4 class="today">Today <small>Wed 11 Nov</small></h4>
+            <ol>
+              <li class="done"><time>8:00</time><i class="crab" data-kind="fiddler" data-px="3"></i><div class="what"><b>Fig</b><span>Inbox sort</span></div><div class="r">38 emails filed, 2 need you</div><div class="acts"><button class="btn btn--sm">Open the 2</button></div></li>
+              <li class="done"><time>8:30</time><i class="crab" data-kind="classic" data-px="3"></i><div class="what"><b>Shellby</b><span>Morning report</span></div><div class="r">Sent to your phone</div><div class="acts"><button class="btn btn--sm">Read it</button></div></li>
+            </ol>
+            <div class="nowline">now, 14:20</div>
+            <ol>
+              <li class="held"><time>14:00</time><i class="crab" data-kind="porcelain" data-px="3" data-flip></i><div class="what"><b>Pearl</b><span>Competitor watch</span></div><div class="r">Held. The plan limit is used up; I'll start her at 16:00 when it resets.</div><div class="acts"><button class="btn btn--sm">Skip this week</button><button class="btn btn--sm btn--ghost">Tell me when it runs</button></div></li>
+            </ol>
+          </section>
+
+          <section class="day">
+            <h4>Tomorrow <small>Thu 12 Nov</small></h4>
+            <ol>
+              <li class="next pair"><time>8:00</time><span class="crabs"><i class="crab" data-kind="fiddler" data-px="2.5"></i><i class="crab" data-kind="classic" data-px="2.5"></i></span><div class="what"><b>Fig, then Shellby</b><span>Inbox sort, then my report at 8:30</span></div><div class="r">As every weekday</div><span></span></li>
+              <li class="next"><time>11:00</time><i class="crab" data-kind="rose" data-px="3"></i><div class="what"><b>Ruby</b><span>Sales follow-ups</span></div><div class="r"><svg class="ico"><use href="#i-laptop"/></svg> On the Studio laptop, if it's awake</div><div class="acts"><button class="btn btn--sm btn--ghost">Run it here instead</button></div></li>
+            </ol>
+          </section>
+
+          <section class="day">
+            <h4>Friday <small>13 Nov</small></h4>
+            <ol>
+              <li class="next pair"><time>8:00</time><span class="crabs"><i class="crab" data-kind="fiddler" data-px="2.5"></i><i class="crab" data-kind="classic" data-px="2.5"></i></span><div class="what"><b>Fig, then Shellby</b><span>Inbox sort and my report</span></div><div class="r">As every weekday</div><span></span></li>
+              <li class="next"><time>9:00</time><i class="crab" data-kind="spider" data-px="3"></i><div class="what"><b>Dune</b><span>Blog draft</span></div><div class="r">Uses Brand voice from the knowledge base</div><span></span></li>
+            </ol>
+          </section>
+
+          <section class="day earlier">
+            <h4>Earlier this week</h4>
+            <ol>
+              <li class="done"><time>Mon 8:00</time><i class="crab" data-kind="fiddler" data-px="3"></i><div class="what"><b>Fig</b><span>Inbox sort</span></div><div class="r">44 emails filed</div><span></span></li>
+              <li class="done"><time>Mon 13:05</time><i class="crab" data-kind="coconut" data-px="3"></i><div class="what"><b>Cole</b><span>Invoice chase</span></div><div class="r">4 invoices chased, three hours late because his day budget was spent; 2 are paid since</div><div class="acts"><button class="btn btn--sm btn--ghost">Raise his budget</button></div></li>
+              <li class="done"><time>Tue 8:00</time><i class="crab" data-kind="fiddler" data-px="3"></i><div class="what"><b>Fig</b><span>Inbox sort</span></div><div class="r">35 emails filed</div><span></span></li>
+              <li class="done"><time>Tue 11:00</time><i class="crab" data-kind="rose" data-px="3"></i><div class="what"><b>Ruby</b><span>Sales follow-ups</span></div><div class="r">6 follow-ups drafted on the Studio laptop, 2 wait for your yes</div><div class="acts"><button class="btn btn--sm">Read the 2</button></div></li>
+            </ol>
+          </section>
+
+          <section class="day">
+            <h4>Later</h4>
+            <ol>
+              <li class="next"><time>Tue 1 Dec</time><i class="crab" data-kind="coconut" data-px="3"></i><div class="what"><b>Cole</b><span>Monthly P&amp;L</span></div><div class="r">At 9:00, from Xero into Excel</div><span></span></li>
+            </ol>
+          </section>
+        </div>
+
+        <aside class="side">
+          <div>
+            <h3>Add a schedule</h3>
+            <p style="margin-bottom:12px">Say it the way you'd tell someone, and I'll make it a schedule.</p>
+            <div class="inp typed is-focus" tabindex="0">every Monday at 10, have Cole chase unpaid invoices</div>
+            <div class="parsed"><i class="crab" data-kind="coconut" data-px="4"></i><div><b>Cole</b>, every Monday at 10:00</div><small>Chase unpaid invoices in Xero, drafts only</small></div>
+            <div class="acts"><button class="btn btn--lg btn--coral">Add it</button><button class="btn btn--lg">Change</button></div>
+          </div>
+          <div class="say">
+            <i class="crab" data-kind="classic" data-px="5"></i>
+            <div>
+              <p>When the plan or someone's day budget is used up I hold the run, then start it the moment it resets. Pearl's is the only hold right now.</p>
+              <div class="acts" style="margin-top:14px"><button class="btn btn--ghost">Budgets</button></div>
+            </div>
+          </div>
+          <div>
+            <h3>So far this week</h3>
+            <div class="stats">
+              <div><b>117</b><span>emails filed by Fig</span></div>
+              <div><b>5</b><span>of them need you</span></div>
+              <div><b>4</b><span>invoices chased, 2 paid since</span></div>
+              <div><b>6</b><span>follow-ups drafted, 2 need your yes</span></div>
+              <div><b class="amb">1</b><span>run held, Pearl until 16:00</span></div>
+              <div><b>12</b><span>runs still to come</span></div>
+            </div>
+          </div>
+        </aside>
+      </main>
+    </div>
+  </div>
+  <aside class="why">
+    <h2 id="v-b-h"><span class="letter">B</span>Agenda</h2>
+    <p>Today, tomorrow, then the rest, as one list. At this width each run is a row with its result on the same line, so "Earlier this week" opens out instead of folding away; the composer moves to the side rail.</p>
+  </aside>
+</section>
+
+<!-- ============================================================ C -->
+<section class="screen v-c" data-letter="C" data-name="Week grid" aria-labelledby="v-c-h">
+  <div class="w">
+    <header class="w-top">
+      <i class="crab" data-px="2"></i>
+      <span class="mode">Ask</span>
+      <nav class="w-tabs" aria-label="Conversations"><span class="on">🦀 Shellby</span><span>Fig: inbox</span><span>Cole: invoices</span></nav>
+      <span class="spacer"></span>
+      <span class="win" aria-hidden="true">— ▢ ✕</span>
+    </header>
+    <div class="w-split">
+      <nav class="w-rail" aria-label="Screens">
+        <span>Shellby</span><span>Chat</span><span class="on">Office<b class="badge">1</b></span><span>Inbox</span><span>Knowledge</span><span>Automate</span><span>History</span><span class="gap"></span><span>Settings</span>
+      </nav>
+      <main class="w-main">
+        <div class="stage">
+          <div class="head">
+            <h1 class="px-title">The team's week</h1>
+            <span class="range">Mon 9 to Sun 15 Nov</span>
+            <span class="spacer"></span>
+            <button class="btn btn--lg btn--ghost">Last week</button>
+            <button class="btn btn--lg btn--ghost">Next week</button>
+            <button class="btn btn--lg btn--coral">Add a schedule</button>
+          </div>
+
+          <div class="cal">
+            <span></span>
+            <div class="dh"><b>Mon</b>9 Nov</div>
+            <div class="dh"><b>Tue</b>10 Nov</div>
+            <div class="dh today"><b>Wed</b>11 Nov</div>
+            <div class="dh"><b>Thu</b>12 Nov</div>
+            <div class="dh"><b>Fri</b>13 Nov</div>
+            <div class="dh"><b>Sat</b>14 Nov</div>
+            <div class="dh"><b>Sun</b>15 Nov</div>
+
+            <div class="times">
+              <span style="top:0">7:00</span><span style="top:104px">8:00</span><span style="top:208px">9:00</span><span style="top:312px">10:00</span><span style="top:416px">11:00</span><span style="top:520px">12:00</span><span style="top:624px">13:00</span><span style="top:728px">14:00</span><span style="top:832px">15:00</span><span style="top:936px">16:00</span><span style="top:1040px">17:00</span>
+            </div>
+
+            <!-- Monday -->
+            <div class="col">
+              <div class="ev ran" style="top:105px;height:50px" tabindex="0"><div class="l"><i class="crab" data-kind="fiddler" data-px="1.5"></i><b>Fig</b> Inbox sort</div><small>44 emails filed</small></div>
+              <div class="ev ran" style="top:157px;height:32px" tabindex="0"><div class="l"><i class="crab" data-kind="classic" data-px="1.5"></i><b>Shellby</b> Report<span class="tag">8:30</span></div></div>
+              <div class="ev held" style="top:313px;height:30px" tabindex="0"><div class="l"><i class="crab" data-kind="coconut" data-px="1.5"></i><b>Cole</b> held<span class="tag">day budget</span></div></div>
+              <div class="wait" style="top:345px;height:288px"></div>
+              <div class="ev ran" style="top:633px;height:50px" tabindex="0"><div class="l"><i class="crab" data-kind="coconut" data-px="1.5"></i><b>Cole</b> Invoice chase<span class="tag">13:05</span></div><small>4 chased, 2 paid since</small></div>
+            </div>
+            <!-- Tuesday -->
+            <div class="col">
+              <div class="ev ran" style="top:105px;height:50px" tabindex="0"><div class="l"><i class="crab" data-kind="fiddler" data-px="1.5"></i><b>Fig</b> Inbox sort</div><small>35 emails filed</small></div>
+              <div class="ev ran" style="top:157px;height:32px" tabindex="0"><div class="l"><i class="crab" data-kind="classic" data-px="1.5"></i><b>Shellby</b> Report<span class="tag">8:30</span></div></div>
+              <div class="ev ran" style="top:417px;height:67px" tabindex="0"><div class="l"><i class="crab" data-kind="rose" data-px="1.5"></i><b>Ruby</b> Follow-ups<svg class="ico" style="margin-left:auto"><use href="#i-laptop"/></svg></div><small>6 drafts, 2 need your yes</small></div>
+            </div>
+            <!-- Wednesday -->
+            <div class="col today">
+              <div class="ev ran" style="top:105px;height:50px" tabindex="0"><div class="l"><i class="crab" data-kind="fiddler" data-px="1.5"></i><b>Fig</b> Inbox sort</div><small>38 filed, 2 need you</small></div>
+              <div class="ev ran" style="top:157px;height:32px" tabindex="0"><div class="l"><i class="crab" data-kind="classic" data-px="1.5"></i><b>Shellby</b> Report<span class="tag">8:30</span></div></div>
+              <div class="ev held sel" style="top:729px;height:30px" tabindex="0"><div class="l"><i class="crab" data-kind="porcelain" data-px="1.5"></i><b>Pearl</b> held<span class="tag">plan limit</span></div></div>
+              <div class="nowline" style="top:763px"></div>
+              <div class="wait" style="top:761px;height:175px"></div>
+              <div class="ev ghost" style="top:937px;height:50px" tabindex="0"><div class="l"><i class="crab" data-kind="porcelain" data-px="1.5"></i><b>Pearl</b> Competitor watch<span class="tag">16:00</span></div><small>Starts when the limit resets</small></div>
+            </div>
+            <!-- Thursday -->
+            <div class="col">
+              <div class="ev next" style="top:105px;height:50px" tabindex="0"><div class="l"><i class="crab" data-kind="fiddler" data-px="1.5"></i><b>Fig</b> Inbox sort</div><small>Every weekday</small></div>
+              <div class="ev next" style="top:157px;height:32px" tabindex="0"><div class="l"><i class="crab" data-kind="classic" data-px="1.5"></i><b>Shellby</b> Report<span class="tag">8:30</span></div></div>
+              <div class="ev next" style="top:417px;height:67px" tabindex="0"><div class="l"><i class="crab" data-kind="rose" data-px="1.5"></i><b>Ruby</b> Follow-ups<svg class="ico" style="margin-left:auto"><use href="#i-laptop"/></svg></div><small>Studio laptop, if it's awake</small></div>
+            </div>
+            <!-- Friday -->
+            <div class="col">
+              <div class="ev next" style="top:105px;height:50px" tabindex="0"><div class="l"><i class="crab" data-kind="fiddler" data-px="1.5"></i><b>Fig</b> Inbox sort</div><small>Every weekday</small></div>
+              <div class="ev next" style="top:157px;height:32px" tabindex="0"><div class="l"><i class="crab" data-kind="classic" data-px="1.5"></i><b>Shellby</b> Report<span class="tag">8:30</span></div></div>
+              <div class="ev next" style="top:209px;height:76px" tabindex="0"><div class="l"><i class="crab" data-kind="spider" data-px="1.5"></i><b>Dune</b> Blog draft</div><small>In Brand voice</small></div>
+            </div>
+            <div class="col off"><span>Nothing scheduled</span></div>
+            <div class="col off"><span>Nothing scheduled</span></div>
+          </div>
+        </div>
+
+        <aside class="side">
+          <div class="sel-card">
+            <div class="top"><i class="crab" data-kind="porcelain" data-px="4" data-flip></i><div><b>Pearl, competitor watch</b><span>Held since 14:00</span></div></div>
+            <p>The plan limit is used up. I'll start her at 16:00 when it resets, about an hour and a half from now.</p>
+            <div class="kv"><span>When</span><span>Wednesdays at 14:00</span><span>Task</span><span>Check the five studios on the watch list for new work and price changes</span><span>Costs</span><span>About 10 minutes of her $1 day budget</span></div>
+            <div class="acts"><button class="btn btn--lg">Skip this week</button><button class="btn btn--lg btn--ghost">Tell me when it runs</button></div>
+          </div>
+          <div class="say">
+            <i class="crab" data-kind="classic" data-px="5"></i>
+            <div>
+              <p>Holds are drawn as the wait they are: a dashed line from the planned time to when it actually runs. Cole's on Monday was his day budget; Pearl's today is the plan.</p>
+              <div class="acts" style="margin-top:14px"><button class="btn btn--ghost">Budgets</button></div>
+            </div>
+          </div>
+          <div>
+            <h3>Also this month</h3>
+            <div class="mini">
+              <div><time>Mon 16</time><span>Cole, invoice chase at 10:00</span></div>
+              <div><time>Wed 18</time><span>Pearl, competitor watch at 14:00</span></div>
+              <div><time>Tue 1 Dec</time><span>Cole, monthly P&amp;L at 9:00</span></div>
+            </div>
+          </div>
+          <div>
+            <h3>Add a schedule</h3>
+            <div class="inrow"><div class="inp" tabindex="0">Every Monday at 10, have Cole chase unpaid invoices</div><button class="btn btn--lg">Draft it</button></div>
+          </div>
+          <div class="legend" style="margin-top:auto"><span><i class="l-ran"></i>Ran</span><span><i class="l-next"></i>Next</span><span><i class="l-held"></i>Held</span><span><i class="l-dot"></i>Waited</span></div>
+        </aside>
+      </main>
+    </div>
+  </div>
+  <aside class="why">
+    <h2 id="v-c-h"><span class="letter">C</span>Week grid</h2>
+    <p>A real calendar: 7:00 to 17:00 at hour resolution, every run a block the length it took. The selected block opens on the right with its actions. Weekend columns are narrow because nothing lives there.</p>
+  </aside>
+</section>
+
+<!-- ============================================================ D -->
+<section class="screen v-d" data-letter="D" data-name="Tide chart" aria-labelledby="v-d-h">
+  <div class="w">
+    <header class="w-top">
+      <i class="crab" data-px="2"></i>
+      <span class="mode">Ask</span>
+      <nav class="w-tabs" aria-label="Conversations"><span class="on">🦀 Shellby</span><span>Fig: inbox</span><span>Cole: invoices</span></nav>
+      <span class="spacer"></span>
+      <span class="win" aria-hidden="true">— ▢ ✕</span>
+    </header>
+    <div class="w-split">
+      <nav class="w-rail" aria-label="Screens">
+        <span>Shellby</span><span>Chat</span><span class="on">Office<b class="badge">1</b></span><span>Inbox</span><span>Knowledge</span><span>Automate</span><span>History</span><span class="gap"></span><span>Settings</span>
+      </nav>
+      <main class="w-main">
+        <div class="stage">
+          <div class="head">
+            <h1 class="px-title">The team's week</h1>
+            <span class="range">Mon 9 to Sun 15 Nov</span>
+            <span class="spacer"></span>
+            <button class="btn btn--lg btn--ghost">Last week</button>
+            <button class="btn btn--lg btn--ghost">Next week</button>
+            <button class="btn btn--lg btn--coral">Add a schedule</button>
+          </div>
+
+          <div class="ticks"><span></span><div><span class="first" style="left:0">7:00</span><span style="left:10%">8:00</span><span style="left:20%">9:00</span><span style="left:30%">10:00</span><span style="left:40%">11:00</span><span style="left:50%">12:00</span><span style="left:60%">13:00</span><span style="left:70%">14:00</span><span style="left:80%">15:00</span><span style="left:90%">16:00</span><span class="last" style="left:100%">17:00</span></div><span class="dim" style="font-size:var(--fs-13)">What came of it</span></div>
+
+          <div class="dayrow">
+            <div class="dl"><b>Mon</b>9 Nov</div>
+            <div class="rib">
+              <div class="water" style="width:100%"></div>
+              <div class="mk ran" style="left:10%"><i class="crab" data-kind="fiddler" data-px="3"></i><small>8:00</small></div>
+              <div class="mk ran hi" style="left:15%"><i class="crab" data-kind="classic" data-px="3"></i><small>8:30</small></div>
+              <div class="mk held" style="left:30%"><i class="crab" data-kind="coconut" data-px="3"></i><small>10:00 held</small></div>
+              <div class="mk ran" style="left:60.8%"><i class="crab" data-kind="coconut" data-px="3"></i><small>13:05</small></div>
+            </div>
+            <p class="sum"><b>Fig</b> filed 44 emails. <b>Cole</b> chased 4 invoices, <span class="amb">3 hours late</span>: his day budget was spent until you raised it. 2 are paid since.</p>
+          </div>
+
+          <div class="dayrow">
+            <div class="dl"><b>Tue</b>10 Nov</div>
+            <div class="rib">
+              <div class="water" style="width:100%"></div>
+              <div class="mk ran" style="left:10%"><i class="crab" data-kind="fiddler" data-px="3"></i><small>8:00</small></div>
+              <div class="mk ran hi" style="left:15%"><i class="crab" data-kind="classic" data-px="3"></i><small>8:30</small></div>
+              <div class="mk ran" style="left:40%"><i class="crab" data-kind="rose" data-px="3"></i><small>11:00</small></div>
+            </div>
+            <p class="sum"><b>Fig</b> filed 35 emails. <b>Ruby</b> drafted 6 follow-ups on the Studio laptop; 2 wait for your yes.</p>
+          </div>
+
+          <div class="dayrow">
+            <div class="dl today"><b>Wed</b>11 Nov <small>today</small></div>
+            <div class="rib">
+              <div class="water" style="width:73.3%"></div>
+              <div class="nowtick" style="left:73.3%"></div>
+              <div class="mk ran" style="left:10%"><i class="crab" data-kind="fiddler" data-px="3"></i><small>8:00</small></div>
+              <div class="mk ran hi" style="left:15%"><i class="crab" data-kind="classic" data-px="3"></i><small>8:30</small></div>
+              <div class="mk held" style="left:70%"><i class="crab" data-kind="porcelain" data-px="3" data-flip></i><small>14:00 held</small></div>
+              <div class="mk next" style="left:90%"><i class="crab" data-kind="porcelain" data-px="3" data-flip></i><small>16:00</small></div>
+            </div>
+            <p class="sum"><b>Fig</b> filed 38 emails, 2 need you. <b>Pearl</b> is <span class="amb">held</span>: the plan limit resets at 16:00 and she'll go then.</p>
+          </div>
+
+          <div class="dayrow">
+            <div class="dl"><b>Thu</b>12 Nov</div>
+            <div class="rib">
+              <div class="mk next" style="left:10%"><i class="crab" data-kind="fiddler" data-px="3"></i><small>8:00</small></div>
+              <div class="mk next hi" style="left:15%"><i class="crab" data-kind="classic" data-px="3"></i><small>8:30</small></div>
+              <div class="mk next" style="left:40%"><i class="crab" data-kind="rose" data-px="3"></i><small>11:00</small></div>
+            </div>
+            <p class="sum"><b>Ruby</b> at 11:00 on the Studio laptop, if it's awake by then. Fig and my report as every weekday.</p>
+          </div>
+
+          <div class="dayrow">
+            <div class="dl"><b>Fri</b>13 Nov</div>
+            <div class="rib">
+              <div class="mk next" style="left:10%"><i class="crab" data-kind="fiddler" data-px="3"></i><small>8:00</small></div>
+              <div class="mk next hi" style="left:15%"><i class="crab" data-kind="classic" data-px="3"></i><small>8:30</small></div>
+              <div class="mk next" style="left:20%"><i class="crab" data-kind="spider" data-px="3"></i><small>9:00</small></div>
+            </div>
+            <p class="sum"><b>Dune</b> drafts the blog at 9:00, in your Brand voice.</p>
+          </div>
+
+          <div class="wk">
+            <div class="dl"><b>Sat, Sun</b>14 and 15 Nov</div>
+            <div class="strip"><span>Nothing scheduled. The shore is empty all weekend.</span><a class="lnk" href="#">All schedules</a></div>
+            <p class="sum">Next month: <b>Cole</b>'s P&amp;L on Tue 1 Dec at 9:00.</p>
+          </div>
+
+          <div class="add">
+            <label for="d-add">Add a schedule</label>
+            <div class="inrow"><div class="inp" id="d-add" tabindex="0">Every Monday at 10, have Cole chase unpaid invoices</div><button class="btn btn--lg">Draft it</button></div>
+            <p>I fill in the form for you to check before anything is saved.</p>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+  <aside class="why">
+    <h2 id="v-d-h"><span class="letter">D</span>Tide chart</h2>
+    <p>Each day is a strip of shore from 7:00 to 17:00, now the width of the screen with an hour per tick. The tide has come in over what ran; crabs still to run wait on dry sand; a held one sits up the beach until the water reaches it. The day's result reads in a column alongside.</p>
+  </aside>
+</section>
+
+<!-- ============================================================ E -->
+<section class="screen v-e" data-letter="E" data-name="Quiet list" aria-labelledby="v-e-h">
+  <div class="w">
+    <header class="w-top">
+      <i class="crab" data-px="2"></i>
+      <span class="mode">Ask</span>
+      <nav class="w-tabs" aria-label="Conversations"><span class="on">🦀 Shellby</span><span>Fig: inbox</span><span>Cole: invoices</span></nav>
+      <span class="spacer"></span>
+      <span class="win" aria-hidden="true">— ▢ ✕</span>
+    </header>
+    <div class="w-split">
+      <nav class="w-rail" aria-label="Screens">
+        <span>Shellby</span><span>Chat</span><span class="on">Office<b class="badge">1</b></span><span>Inbox</span><span>Knowledge</span><span>Automate</span><span>History</span><span class="gap"></span><span>Settings</span>
+      </nav>
+      <main class="w-main">
+        <div class="stage">
+          <nav class="seg" aria-label="Office sections"><span>Team</span><span>Knowledge</span><span>Inbox</span><span class="on">Schedules</span></nav>
+          <div class="head">
+            <h1 class="px-title">Schedules</h1>
+            <span class="range">7 schedules, 1 held</span>
+            <span class="spacer"></span>
+            <button class="btn btn--lg btn--coral">New schedule</button>
+          </div>
+
+          <div class="cards">
+            <div class="card held">
+              <span class="av"><i class="crab" data-kind="porcelain" data-px="3" data-flip></i></span>
+              <h4>Competitor watch<small>Pearl</small></h4>
+              <div class="what">Check the five studios on the watch list for new work and price changes.</div>
+              <div class="when">Wednesdays at 14:00</div>
+              <div class="st"><b>Held</b>Since 14:00 today. Last ran Wed 4 Nov: 2 price changes found.</div>
+              <span class="tog on" role="switch" aria-checked="true" tabindex="0"></span>
+              <div class="runs" aria-label="Last five runs"><i></i><i></i><i></i><i></i><i class="held"></i><span>Last 5 runs</span></div>
+              <div class="hold">The plan limit is used up. I'll start her at 16:00 when it resets.<button class="btn btn--sm">Skip this week</button></div>
+            </div>
+
+            <div class="card">
+              <span class="av"><i class="crab" data-kind="fiddler" data-px="3"></i></span>
+              <h4>Inbox sort<small>Fig</small></h4>
+              <div class="what">File the studio inbox into client, lead, supplier and noise. Flag anything that needs Sam.</div>
+              <div class="when">Weekdays at 8:00, next tomorrow 8:00</div>
+              <div class="st"><b>Ran 6 hours ago</b>38 emails filed, 2 need you.</div>
+              <span class="tog on" role="switch" aria-checked="true" tabindex="0"></span>
+              <div class="runs" aria-label="Last five runs"><i></i><i></i><i></i><i></i><i></i><span>Last 5 runs</span></div>
+            </div>
+
+            <div class="card">
+              <span class="av"><i class="crab" data-kind="classic" data-px="3"></i></span>
+              <h4>Morning report<small>Shellby</small></h4>
+              <div class="what">What the team did yesterday, what's waiting for you, what's scheduled today.</div>
+              <div class="when">Weekdays at 8:30, next tomorrow 8:30</div>
+              <div class="st"><b>Ran 6 hours ago</b>Sent to your phone.</div>
+              <span class="tog on" role="switch" aria-checked="true" tabindex="0"></span>
+              <div class="runs" aria-label="Last five runs"><i></i><i></i><i></i><i></i><i></i><span>Last 5 runs</span></div>
+            </div>
+
+            <div class="card">
+              <span class="av"><i class="crab" data-kind="coconut" data-px="3"></i></span>
+              <h4>Invoice chase<small>Cole</small></h4>
+              <div class="what">Find invoices past terms in Xero and draft a polite reminder for each.</div>
+              <div class="when">Mondays at 10:00, next Mon 16 Nov</div>
+              <div class="st"><b>Ran Mon 13:05</b>4 chased, 3 hours late on his day budget. 2 are paid since.</div>
+              <span class="tog on" role="switch" aria-checked="true" tabindex="0"></span>
+              <div class="runs" aria-label="Last five runs"><i></i><i></i><i></i><i></i><i class="late"></i><span>Last 5 runs, one after a hold</span></div>
+            </div>
+
+            <div class="card">
+              <span class="av"><i class="crab" data-kind="coconut" data-px="3"></i></span>
+              <h4>Monthly P&amp;L<small>Cole</small></h4>
+              <div class="what">Pull last month from Xero into the P&amp;L workbook and note anything odd.</div>
+              <div class="when">The 1st at 9:00, next Tue 1 Dec</div>
+              <div class="st"><b>Ran 1 Nov</b>October's P&amp;L is in the workbook; one odd supplier line noted.</div>
+              <span class="tog on" role="switch" aria-checked="true" tabindex="0"></span>
+              <div class="runs" aria-label="Last five runs"><i></i><i></i><i></i><i></i><i></i><span>Last 5 months</span></div>
+            </div>
+
+            <div class="card">
+              <span class="av"><i class="crab" data-kind="rose" data-px="3"></i></span>
+              <h4>Sales follow-ups<small>Ruby, Studio laptop</small></h4>
+              <div class="what">Draft follow-ups for HubSpot deals quiet for more than five days.</div>
+              <div class="when">Tue and Thu at 11:00, next tomorrow</div>
+              <div class="st"><b>Ran Tue 11:00</b>6 drafts, 2 wait for your yes.</div>
+              <span class="tog on" role="switch" aria-checked="true" tabindex="0"></span>
+              <div class="runs" aria-label="Last five runs"><i></i><i></i><i></i><i></i><i></i><span>Last 5 runs</span></div>
+            </div>
+
+            <div class="card off">
+              <span class="av"><i class="crab" data-kind="spider" data-px="3"></i></span>
+              <h4>Blog draft<small>Dune</small></h4>
+              <div class="what">Draft this week's post from the content calendar, in Brand voice.</div>
+              <div class="when">Fridays at 9:00, next Fri 13 Nov</div>
+              <div class="st"><b>Ran Fri 6 Nov</b>"Five signs your site needs a refresh", published Monday.</div>
+              <span class="tog on" role="switch" aria-checked="true" tabindex="0"></span>
+              <div class="runs" aria-label="Last five runs"><i></i><i></i><i></i><i></i><i class="next"></i><span>Last 4 runs, next Friday</span></div>
+            </div>
+
+            <div class="nos"><i class="crab" data-kind="slate" data-px="3"></i><span>Sprocket has no schedule. He reviews each pull request on saltmarsh-site as it opens.</span><button class="btn">Add one</button></div>
+          </div>
+        </div>
+
+        <aside class="side">
+          <div>
+            <h3>Describe a schedule</h3>
+            <label for="e-add">Say who, when and what</label>
+            <div class="inrow"><div class="inp" id="e-add" tabindex="0">Every Monday at 10, have Cole chase unpaid invoices</div><button class="btn btn--lg">Draft it</button></div>
+            <p class="help">I fill in the form for you to check before anything is saved.</p>
+          </div>
+          <div class="say">
+            <i class="crab" data-kind="classic" data-px="5"></i>
+            <div>
+              <p>Everything this week ran except Pearl's watch, which is <span class="amb">held</span> until the plan limit resets at 16:00.</p>
+              <div class="acts" style="margin-top:14px"><button class="btn btn--ghost">Tell me when it runs</button></div>
+            </div>
+          </div>
+          <div>
+            <h3>Coming up</h3>
+            <div class="month">
+              <div><time>Thu 8:00</time><span>Fig, inbox sort, then my report at 8:30</span></div>
+              <div><time>Thu 11:00</time><span>Ruby, sales follow-ups on the Studio laptop</span></div>
+              <div><time>Fri 9:00</time><span>Dune, blog draft</span></div>
+              <div><time>Mon 16, 10:00</time><span>Cole, invoice chase</span></div>
+              <div><time>Tue 1 Dec</time><span>Cole, monthly P&amp;L at 9:00</span></div>
+            </div>
+          </div>
+        </aside>
+      </main>
+    </div>
+  </div>
+  <aside class="why">
+    <h2 id="v-e-h"><span class="letter">E</span>Quiet list</h2>
+    <p>The existing Routines screen with an employee on each card: nothing new to learn. Two columns of cards, each with room for the last result. The describe box and what's coming up sit in the side rail.</p>
+  </aside>
+</section>
+
+<!-- ============================================================ F -->
+<section class="screen v-f" data-letter="F" data-name="Shellby's word" aria-labelledby="v-f-h">
+  <div class="w">
+    <header class="w-top">
+      <i class="crab" data-px="2"></i>
+      <span class="mode">Ask</span>
+      <nav class="w-tabs" aria-label="Conversations"><span class="on">🦀 Shellby</span><span>Fig: inbox</span><span>Cole: invoices</span></nav>
+      <span class="spacer"></span>
+      <span class="win" aria-hidden="true">— ▢ ✕</span>
+    </header>
+    <div class="w-split">
+      <nav class="w-rail" aria-label="Screens">
+        <span>Shellby</span><span>Chat</span><span class="on">Office<b class="badge">1</b></span><span>Inbox</span><span>Knowledge</span><span>Automate</span><span>History</span><span class="gap"></span><span>Settings</span>
+      </nav>
+      <main class="w-main">
+        <div class="gutter">
+          <i class="crab" data-kind="classic" data-px="10" data-busy></i>
+          <h1 class="px-title">The week, from me</h1>
+          <span class="now">Wed 11 Nov, 14:20</span>
+          <p>No calendar here. I tell you where the week stands, and you add a schedule by telling me.</p>
+        </div>
+
+        <div class="chat">
+          <div class="bub">
+            <p>Here's where the week stands. <i class="crab" data-kind="fiddler" data-px="1.5"></i><b>Fig</b> has sorted the inbox three mornings running: 117 emails, <span class="ok">5 still need you</span>. My reports went out at 8:30 each day.</p>
+            <p><i class="crab" data-kind="coconut" data-px="1.5"></i><b>Cole</b> chased 4 invoices on Monday, three hours late because his day budget was spent; 2 are paid since. <i class="crab" data-kind="rose" data-px="1.5"></i><b>Ruby</b> drafted 6 follow-ups on the Studio laptop on Tuesday, and 2 of them wait for your yes.</p>
+            <p><i class="crab" data-kind="porcelain" data-px="1.5"></i><b>Pearl</b>'s 2 o'clock watch is <span class="amb">held</span>: the plan limit is used up until 16:00, and she'll go then. Nothing else is waiting on you.</p>
+          </div>
+
+          <div class="you"><span>every Monday at 10, have Cole chase unpaid invoices</span></div>
+
+          <div class="bub reply">
+            <p>Easy. Here's what I'd set up; say the word and it's on the rota.</p>
+            <div class="plan"><span>Who</span><span>Cole, the bookkeeper</span><span>When</span><span>Every Monday at 10:00</span><span>Task</span><span>Chase unpaid invoices in Xero, drafts only</span><span>Costs</span><span>About 15 minutes of his $2 day budget</span></div>
+            <div class="acts"><button class="btn btn--lg btn--coral is-focus">Add it</button><button class="btn btn--lg">Change something</button></div>
+          </div>
+
+          <div class="ask"><div class="inp" tabindex="0">Tell me what else to schedule</div><button class="btn btn--lg">Send</button></div>
+        </div>
+
+        <aside class="side">
+          <div>
+            <h3>Next up</h3>
+            <div class="nextup">
+              <div class="nx" tabindex="0"><i class="crab" data-kind="porcelain" data-px="4" data-flip></i><time>Today 16:00</time><b>Pearl</b><span>Competitor watch, once the plan limit resets</span></div>
+              <div class="nx" tabindex="0"><i class="crab" data-kind="fiddler" data-px="4"></i><time>Tomorrow 8:00</time><b>Fig</b><span>Inbox sort, then my report at 8:30</span></div>
+              <div class="nx" tabindex="0"><i class="crab" data-kind="rose" data-px="4"></i><time>Tomorrow 11:00</time><b>Ruby</b><span class="lap"><svg class="ico"><use href="#i-laptop"/></svg> Sales follow-ups on the Studio laptop</span></div>
+              <div class="nx" tabindex="0"><i class="crab" data-kind="spider" data-px="4"></i><time>Fri 9:00</time><b>Dune</b><span>Blog draft, in Brand voice</span></div>
+            </div>
+          </div>
+          <div>
+            <h3>Further out</h3>
+            <div class="quiet">
+              <div><time>Sat, Sun</time><span>Nothing scheduled</span></div>
+              <div><time>Mon 16, 10:00</time><span>Cole, invoice chase</span></div>
+              <div><time>Tue 1 Dec, 9:00</time><span>Cole, monthly P&amp;L from Xero into Excel</span></div>
+            </div>
+          </div>
+          <div class="wk-stats">
+            <h3>So far this week</h3>
+            <div class="stats">
+              <div><b>117</b><span>emails filed by Fig</span></div>
+              <div><b>5</b><span>of them need you</span></div>
+              <div><b>4</b><span>invoices chased, 2 paid since</span></div>
+              <div><b class="amb">1</b><span>run held, Pearl until 16:00</span></div>
+            </div>
+          </div>
+          <div class="say">
+            <i class="crab" data-kind="slate" data-px="4"></i>
+            <p>Sprocket has no schedule. He reviews pull requests as they open. <a class="lnk" href="#">Give him one</a></p>
+          </div>
+        </aside>
+      </main>
+    </div>
+  </div>
+  <aside class="why">
+    <h2 id="v-f-h"><span class="letter">F</span>Shellby's word</h2>
+    <p>No calendar at all: Shellby tells you the week in a few sentences and you add a schedule by telling him. The big screen gives him a column of his own, the conversation a readable measure, and the next runs a rail on the right.</p>
+  </aside>
+</section>
+
+<script src="../kit/crab.js"></script>
+<script src="../kit/full.js"></script>
+</body>
+</html>

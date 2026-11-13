@@ -1,0 +1,371 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Office mockups: The office on your desktop</title>
+<link rel="stylesheet" href="../../../src/renderer/shared/tokens.css">
+<link rel="stylesheet" href="../../../src/renderer/shared/fonts.css">
+<link rel="stylesheet" href="kit/kit.css">
+<style>
+  /* ------------------------------------------------ a fake Windows desktop
+     Drawn in CSS: wallpaper, a few desktop icons, one faint app window and a
+     taskbar. Crabs stand on the taskbar's top edge, where Shellby walks today.
+     Per-variant CSS is scoped under .v-a ... .v-f further down. */
+  :is(button, a, [tabindex]):focus-visible { outline: 2px solid var(--glass); outline-offset: 2px; }
+  button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+  .btn--sm { min-height: 28px; padding: 0 10px; font-size: var(--fs-12); }
+  .btn--ghost { background: transparent; border: 1px solid var(--line); color: var(--sand); }
+  .variant > header { max-width: 720px; }
+
+  .frame--desk { font-size: var(--fs-11); }
+  .wall { position: absolute; inset: 0; background:
+    radial-gradient(60% 50% at 22% 12%, rgba(127, 214, 194, .16), transparent 70%),
+    radial-gradient(50% 45% at 86% 70%, rgba(255, 122, 92, .10), transparent 70%); }
+  .icons { position: absolute; left: 16px; top: 16px; display: grid; gap: 16px; }
+  .icon { display: grid; justify-items: center; gap: 4px; width: 60px; font-size: var(--fs-11); color: var(--sand); text-shadow: 0 1px 2px rgba(0, 0, 0, .8); text-align: center; }
+  .icon i { width: 30px; height: 30px; border-radius: 6px; background: rgba(243, 230, 204, .16); border: 1px solid rgba(243, 230, 204, .22); }
+  .icon i.xl { background: rgba(127, 214, 194, .22); border-color: rgba(127, 214, 194, .35); }
+  .win { position: absolute; left: 230px; top: 48px; width: 520px; height: 300px; border-radius: 8px; overflow: hidden; background: rgba(12, 23, 25, .62); border: 1px solid rgba(243, 230, 204, .14); box-shadow: 0 24px 50px -24px rgba(0, 0, 0, .9); }
+  .win .bar { height: 30px; display: flex; align-items: center; gap: 8px; padding: 0 10px; border-bottom: 1px solid rgba(243, 230, 204, .08); color: var(--sand-dim); font-size: var(--fs-11); }
+  .win .bar b { width: 12px; height: 12px; border-radius: 3px; background: rgba(127, 214, 194, .4); }
+  .win .bar .dots { margin-left: auto; display: flex; gap: 14px; }
+  .win .bar .dots i { width: 9px; height: 9px; border: 1.5px solid var(--sand-faint-deco); border-radius: 2px; }
+  .win .sheet { position: absolute; inset: 30px 0 0; background:
+    repeating-linear-gradient(0deg, transparent 0 21px, rgba(243, 230, 204, .06) 21px 22px),
+    repeating-linear-gradient(90deg, transparent 0 87px, rgba(243, 230, 204, .06) 87px 88px); }
+  .win .sheet::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 22px; background: rgba(243, 230, 204, .05); }
+
+  .taskbar { position: absolute; left: 0; right: 0; bottom: 0; height: 40px; z-index: 5; display: flex; align-items: center; padding: 0 4px; gap: 2px; background: #0b1216; border-top: 1px solid rgba(243, 230, 204, .08); }
+  .tb-start { width: 40px; height: 40px; display: grid; place-items: center; }
+  .tb-start i { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; width: 15px; height: 15px; }
+  .tb-start i b { background: var(--sand-dim); }
+  .tb-search { width: 210px; height: 30px; margin: 0 4px; display: flex; align-items: center; padding: 0 10px; background: #16222a; border: 1px solid rgba(243, 230, 204, .08); color: var(--sand-faint); }
+  .tb-app { position: relative; width: 40px; height: 40px; display: grid; place-items: center; }
+  .tb-app i { width: 18px; height: 18px; border-radius: 4px; background: rgba(243, 230, 204, .3); }
+  .tb-app i.g { background: rgba(127, 214, 194, .55); }
+  .tb-app i.c { background: rgba(255, 122, 92, .6); }
+  .tb-app i.a { background: rgba(255, 193, 94, .5); }
+  .tb-app.on::after { content: ""; position: absolute; left: 9px; right: 9px; bottom: 0; height: 2px; background: var(--glass); }
+  .tb-tray { margin-left: auto; display: flex; align-items: center; gap: 14px; padding-right: 10px; color: var(--sand); }
+  .tb-tray .sys { display: flex; gap: 8px; }
+  .tb-tray .sys i { width: 11px; height: 11px; border-radius: 2px; background: var(--sand-dim); opacity: .6; }
+  .tb-tray .clock { text-align: center; line-height: 1.25; font-size: var(--fs-11); }
+
+  /* crabs on the floor */
+  .floor { position: absolute; left: 0; right: 0; bottom: 40px; height: 0; z-index: 4; }
+  .c { position: absolute; bottom: 0; left: var(--x); display: grid; justify-items: center; }
+  .c i.crab { display: block; }
+  .bub { position: absolute; bottom: calc(100% + 8px); left: 50%; transform: translateX(-50%); white-space: nowrap; padding: 4px 8px; border-radius: 6px; background: var(--sand); color: var(--ink); font: 700 var(--fs-11)/1.3 var(--font-body); box-shadow: 0 2px 0 rgba(0, 0, 0, .35); }
+  .bub::after { content: ""; position: absolute; top: 100%; left: 50%; margin-left: -5px; border: 5px solid transparent; border-top-color: var(--sand); }
+  .bub--dots { padding: 2px 7px 4px; letter-spacing: 2px; font-size: var(--fs-13); }
+  .bub--ask { background: var(--amber); }
+  .bub--ask::after { border-top-color: var(--amber); }
+  .bub--ok { background: var(--glass); }
+  .bub--ok::after { border-top-color: var(--glass); }
+  .bub--zz { background: var(--reef-3); color: var(--sand-dim); font-family: var(--font-pixel); }
+  .bub--zz::after { border-top-color: var(--reef-3); }
+  .bub--talk { white-space: normal; width: 230px; text-align: left; font-weight: 400; font-size: var(--fs-12); padding: 8px 10px; border-radius: 8px; display: grid; gap: 7px; }
+  .bub--talk b { font-weight: 700; }
+  .bub--talk .acts { display: flex; gap: 6px; }
+  .bub--talk .acts button { min-height: 24px; padding: 0 9px; border-radius: 6px; background: var(--ink); color: var(--sand); font-weight: 700; font-size: var(--fs-11); }
+  .bub--talk .acts button.q { background: transparent; border: 1px solid var(--ink); color: var(--ink); }
+  .tag { position: absolute; bottom: calc(100% + 3px); left: 50%; transform: translateX(-50%); white-space: nowrap; padding: 1px 5px 2px; border-radius: 3px; background: rgba(12, 23, 25, .85); color: var(--sand); font: 600 var(--fs-11)/1.2 var(--font-pixel); }
+  .bub ~ .tag, .tag.under { bottom: auto; top: calc(100% + 2px); }
+  .c--wave i.crab svg { transform: rotate(-7deg); transform-origin: 50% 100%; }
+  .c--wave::after { content: ""; position: absolute; left: 50%; bottom: -4px; width: 66px; height: 10px; transform: translateX(-50%); border-radius: 50%; border: 2px solid var(--amber); opacity: .75; }
+  .c--away i.crab { opacity: .38; filter: grayscale(.55); }
+  .c--away .ghost { position: absolute; inset: -8px -10px -4px; border: 1.5px dashed rgba(243, 230, 204, .35); border-radius: 6px; }
+  .c--away .tag { color: var(--sand-dim); }
+  .clip { position: absolute; right: -6px; bottom: 10px; width: 14px; height: 18px; background: var(--sand); border: 2px solid var(--ink); border-radius: 2px; }
+  .clip::before { content: ""; position: absolute; left: 2px; right: 2px; top: -4px; height: 4px; background: var(--ink); border-radius: 1px; }
+  .clip::after { content: ""; position: absolute; left: 2px; right: 2px; top: 4px; height: 8px; background: repeating-linear-gradient(0deg, var(--ink) 0 1px, transparent 1px 3px); opacity: .6; }
+  .c--shellby .clip { right: -8px; bottom: 14px; }
+
+  /* ------------------------------------------------ A: just crabs */
+  .v-a .hint { position: absolute; left: 16px; bottom: 56px; font-size: var(--fs-11); color: var(--sand-dim); }
+
+  /* ------------------------------------------------ B: reef strip */
+  .v-b .reef { position: absolute; left: 0; right: 0; bottom: 40px; height: 76px; z-index: 3; background: linear-gradient(180deg, rgba(17, 35, 42, 0) 0%, rgba(17, 35, 42, .78) 45%, rgba(17, 35, 42, .95) 100%); }
+  .v-b .reef .sandbed { position: absolute; left: 0; right: 0; bottom: 0; height: 10px; background: var(--reef-3); }
+  .v-b .reef .weed { position: absolute; bottom: 10px; width: 5px; height: 20px; border-radius: 3px 3px 0 0; background: var(--glass); opacity: .3; }
+  .v-b .reef .weed.s { height: 12px; }
+  .v-b .reef .coral { position: absolute; bottom: 10px; width: 8px; height: 8px; border-radius: 50%; background: var(--coral); opacity: .45; box-shadow: 10px 2px 0 -1px var(--coral), -8px 3px 0 -2px var(--coral); }
+  .v-b .desk { position: absolute; bottom: 10px; left: var(--x); width: 92px; height: 22px; border-radius: 12px 12px 4px 4px; background: var(--reef-3); box-shadow: inset 0 -4px 0 var(--reef-2); }
+  .v-b .desk .plate { position: absolute; left: 50%; bottom: 3px; transform: translateX(-50%); font: 600 var(--fs-11)/1 var(--font-pixel); color: var(--sand); white-space: nowrap; }
+  .v-b .desk.away { background: transparent; border: 1.5px dashed rgba(243, 230, 204, .3); box-shadow: none; }
+  .v-b .desk.away .plate { color: var(--sand-dim); }
+  .v-b .on-desk { bottom: 32px; }
+  .v-b .label { position: absolute; left: 14px; bottom: 54px; z-index: 4; display: grid; gap: 3px; }
+  .v-b .label .co { font: 600 var(--fs-12)/1 var(--font-pixel); color: var(--sand); }
+  .v-b .label .st { font-size: var(--fs-11); color: var(--sand-dim); }
+  .v-b .label .bar { width: 100px; height: 4px; border-radius: 2px; background: var(--reef-2); overflow: hidden; }
+  .v-b .label .bar::after { content: ""; display: block; width: 41%; height: 100%; background: var(--glass); }
+
+  /* ------------------------------------------------ C: hover card */
+  .v-c .c:not(.c--hot) { opacity: .7; }
+  .v-c .hcard .row > div { flex: 1; min-width: 0; }
+  .v-c .hcard .chip { white-space: nowrap; }
+  .v-c .hcard { position: absolute; left: 360px; bottom: 108px; width: 300px; z-index: 8; border-radius: var(--r-lg); background: var(--reef); border: 1px solid var(--line); box-shadow: 0 24px 48px -20px rgba(0, 0, 0, .95); padding: 12px; display: grid; gap: 8px; font-size: var(--fs-12); }
+  .v-c .hcard::after { content: ""; position: absolute; top: 100%; left: 90px; border: 7px solid transparent; border-top-color: var(--reef); }
+  .v-c .hcard .row { display: flex; align-items: center; gap: 8px; }
+  .v-c .hcard .row .spacer { flex: 1; }
+  .v-c .hcard .name { display: flex; align-items: center; gap: 8px; font: 600 var(--fs-15)/1.1 var(--font-pixel); }
+  .v-c .hcard .name .chip { font-family: var(--font-body); }
+  .v-c .hcard .role { color: var(--sand-dim); font-size: var(--fs-11-5); }
+  .v-c .hcard .q { font-weight: 700; font-size: var(--fs-12-5); }
+  .v-c .hcard .acts { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .v-c .hcard .links { display: flex; gap: 12px; font-size: var(--fs-11-5); }
+  .v-c .hcard .links button { color: var(--glass); font-weight: 700; }
+  .v-c .hcard .meta { color: var(--sand-faint); font-size: var(--fs-11); }
+  .v-c .cursor { position: absolute; left: 452px; bottom: 54px; z-index: 9; line-height: 0; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .9)); }
+
+  /* ------------------------------------------------ D: Shellby's rounds */
+  .v-d .toast { position: absolute; right: 14px; bottom: 112px; width: 300px; z-index: 8; border-radius: 8px; background: var(--reef); border: 1px solid var(--line); box-shadow: 0 24px 48px -20px rgba(0, 0, 0, .95); padding: 12px; display: grid; gap: 8px; }
+  .v-d .toast .h { display: flex; align-items: center; gap: 8px; color: var(--sand-dim); font-size: var(--fs-11); }
+  .v-d .toast .h .x { margin-left: auto; color: var(--sand-faint); }
+  .v-d .toast .t { font-weight: 700; font-size: var(--fs-13); }
+  .v-d .toast .b { font-size: var(--fs-12); color: var(--sand-dim); }
+  .v-d .toast .acts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+
+  /* ------------------------------------------------ E: two devices */
+  .v-e .pc { position: absolute; inset: 0 356px 0 0; }
+  .v-e .lap { position: absolute; top: 0; right: 0; bottom: 0; width: 356px; background: rgba(7, 16, 18, .55); border-left: 2px dashed rgba(243, 230, 204, .22); }
+  .v-e .lap .wall { background: radial-gradient(60% 50% at 50% 20%, rgba(255, 193, 94, .10), transparent 70%); }
+  .v-e .devtag { position: absolute; top: 12px; left: 14px; display: inline-flex; align-items: center; gap: 6px; padding: 3px 8px; border-radius: 999px; background: rgba(12, 23, 25, .8); border: 1px solid var(--line); font: 600 var(--fs-11)/1 var(--font-pixel); color: var(--sand); }
+  .v-e .devtag span { font: 400 var(--fs-11)/1 var(--font-body); color: var(--sand-dim); }
+  .v-e .devtag::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--glass); }
+  .v-e .pc .taskbar { right: 0; }
+  .v-e .lap .taskbar { height: 32px; }
+  .v-e .lap .floor { bottom: 32px; }
+  .v-e .lap .tb-search { width: 120px; }
+  .v-e .lap .win { left: 40px; top: 60px; width: 280px; height: 200px; }
+  .v-e .note { position: absolute; left: 302px; bottom: 150px; transform: translateX(-50%); z-index: 6; padding: 6px 10px; border-radius: var(--r); background: rgba(12, 23, 25, .85); border: 1px solid var(--line); color: var(--sand-dim); font-size: var(--fs-11); white-space: nowrap; }
+  .v-e .note b { color: var(--sand); }
+
+  /* ------------------------------------------------ F: tide-pool widget */
+  .v-f .pool { position: absolute; right: 16px; bottom: 54px; width: 360px; height: 180px; z-index: 6; border-radius: var(--r-lg); overflow: hidden; background: var(--reef); border: 1px solid var(--line); box-shadow: 0 24px 48px -20px rgba(0, 0, 0, .95); }
+  .v-f .pool .ph { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 12px; border-bottom: 1px solid var(--line-soft); }
+  .v-f .pool .ph .co { font: 600 var(--fs-13)/1 var(--font-pixel); }
+  .v-f .pool .ph .st { font-size: var(--fs-11); color: var(--sand-dim); }
+  .v-f .pool .ph .open { margin-left: auto; color: var(--glass); font-weight: 700; font-size: var(--fs-11); }
+  .v-f .pool .water { position: absolute; inset: 32px 0 0; background: linear-gradient(180deg, var(--reef-2) 0%, var(--reef) 70%); }
+  .v-f .pool .water::after { content: ""; position: absolute; left: 0; right: 0; bottom: 26px; height: 12px; background: var(--reef-3); }
+  .v-f .pool .ripple { position: absolute; top: 10px; height: 2px; border-radius: 2px; background: var(--glass); opacity: .18; }
+  .v-f .pool .stone { position: absolute; bottom: 38px; left: var(--x); width: 50px; height: 16px; border-radius: 8px 8px 2px 2px; background: var(--reef-3); box-shadow: inset 0 -3px 0 var(--reef-2); z-index: 1; }
+  .v-f .pool .stone.away { background: transparent; border: 1.5px dashed rgba(243, 230, 204, .3); box-shadow: none; }
+  .v-f .pool .pc { position: absolute; bottom: 54px; left: var(--x); display: grid; justify-items: center; z-index: 2; }
+  .v-f .pool .pc .nm { position: absolute; top: calc(100% + 3px); font: 600 var(--fs-11)/1 var(--font-pixel); color: var(--sand); white-space: nowrap; }
+  .v-f .pool .pc.away i.crab { opacity: .38; filter: grayscale(.55); }
+  .v-f .pool .pc.away .nm { color: var(--sand-dim); }
+  .v-f .pool .pc .bub { bottom: calc(100% + 5px); padding: 1px 5px 2px; font-size: var(--fs-11); border-radius: 4px; }
+  .v-f .pool .pc .bub::after { border-width: 4px; margin-left: -4px; }
+  .v-f .pool .pc .bub--dots { font-size: var(--fs-11); letter-spacing: 1px; }
+  .v-f .pool .pc .clip { width: 9px; height: 12px; right: -4px; bottom: 6px; border-width: 1.5px; }
+  .v-f .pool .pc .clip::before { top: -3px; height: 3px; }
+  .v-f .pool .pc .clip::after { top: 2px; height: 6px; }
+  .v-f .pool .pf { position: absolute; left: 0; right: 0; bottom: 0; height: 26px; display: flex; align-items: center; gap: 10px; padding: 0 12px; font-size: var(--fs-11); color: var(--sand-dim); background: rgba(12, 23, 25, .5); border-top: 1px solid var(--line-soft); z-index: 2; }
+  .v-f .pool .pf .bar { width: 70px; height: 4px; border-radius: 2px; background: var(--reef-3); overflow: hidden; }
+  .v-f .pool .pf .bar::after { content: ""; display: block; width: 41%; height: 100%; background: var(--glass); }
+  .v-f .pool .pf .need { color: var(--amber); font-weight: 700; }
+</style>
+</head>
+<body>
+<header class="gallery-head">
+  <h1>The office on your desktop</h1>
+  <p>Shellby already walks along the bottom of the screen, and helper crabs walk out when subagents run. With the Office, employees are crabs too: each one you can see is a task you can see. These scenes are a 960 by 540 slice of a Windows desktop with the taskbar at the bottom. <a href="index.html">All features</a></p>
+</header>
+<main class="variants">
+
+  <!-- ============================================================ A -->
+  <section class="variant v-a" aria-labelledby="v-a-h">
+    <header>
+      <h2 id="v-a-h"><span class="letter">A</span>Just crabs</h2>
+      <p>The quiet option: no new chrome at all. Employees walk where helper crabs already walk. A bubble appears only when there is something to say, Shellby carries a clipboard so you can tell him apart, and Ruby, who works on the Studio laptop, is a ghost with a tag.</p>
+    </header>
+    <div class="frame frame--desk">
+      <div class="wall"></div>
+      <div class="icons"><div class="icon"><i></i>Recycle Bin</div><div class="icon"><i class="xl"></i>Saltmarsh invoices</div><div class="icon"><i></i>Brand kit</div></div>
+      <div class="win"><div class="bar"><b></b>Saltmarsh invoices.xlsx<span class="dots"><i></i><i></i><i></i></span></div><div class="sheet"></div></div>
+      <div class="floor">
+        <div class="c c--shellby" style="--x:150px"><i class="crab" data-kind="classic" data-px="4" data-busy></i><span class="clip"></span></div>
+        <div class="c" style="--x:300px"><span class="bub bub--dots">&middot;&middot;&middot;</span><i class="crab" data-kind="fiddler" data-px="3" data-busy data-flip></i></div>
+        <div class="c c--wave" style="--x:420px"><span class="bub bub--ask">Send invoice #1042?</span><i class="crab" data-kind="coconut" data-px="3" data-busy></i></div>
+        <div class="c" style="--x:548px"><span class="bub bub--dots">&middot;&middot;&middot;</span><i class="crab" data-kind="slate" data-px="3" data-busy data-flip></i></div>
+        <div class="c" style="--x:660px"><span class="bub bub--ok">Done</span><i class="crab" data-kind="porcelain" data-px="3"></i></div>
+        <div class="c" style="--x:760px"><span class="bub bub--zz">z z</span><i class="crab" data-kind="spider" data-px="3" data-flip></i></div>
+        <div class="c c--away" style="--x:862px"><span class="ghost"></span><span class="tag">Studio laptop</span><i class="crab" data-kind="rose" data-px="3" data-busy></i></div>
+      </div>
+      <div class="taskbar"><span class="tb-start"><i><b></b><b></b><b></b><b></b></i></span><span class="tb-search">Type here to search</span><span class="tb-app on"><i class="g"></i></span><span class="tb-app"><i></i></span><span class="tb-app on"><i class="a"></i></span><span class="tb-app"><i class="c"></i></span><span class="tb-tray"><span class="sys"><i></i><i></i><i></i></span><span class="clock">10:42<br>13/11/2026</span></span></div>
+    </div>
+  </section>
+
+  <!-- ============================================================ B -->
+  <section class="variant v-b" aria-labelledby="v-b-h">
+    <header>
+      <h2 id="v-b-h"><span class="letter">B</span>Reef strip</h2>
+      <p>A translucent strip of reef above the taskbar gives every employee a desk: a rock with a nameplate. You learn who sits where, the strip reads as one place, and Shellby does his rounds along the sand between them. The Studio laptop's desk is drawn dashed, its crab a ghost.</p>
+    </header>
+    <div class="frame frame--desk">
+      <div class="wall"></div>
+      <div class="icons"><div class="icon"><i></i>Recycle Bin</div><div class="icon"><i class="xl"></i>Saltmarsh invoices</div></div>
+      <div class="win" style="left:260px;top:40px;height:280px"><div class="bar"><b></b>Search Console, saltmarsh.studio<span class="dots"><i></i><i></i><i></i></span></div><div class="sheet"></div></div>
+      <div class="reef">
+        <span class="sandbed"></span>
+        <span class="weed" style="left:128px"></span><span class="weed s" style="left:136px"></span>
+        <span class="weed" style="left:486px"></span><span class="weed s" style="left:494px"></span>
+        <span class="coral" style="left:726px"></span>
+        <span class="weed" style="left:905px"></span>
+        <div class="desk" style="--x:150px"><span class="plate">Pearl</span></div>
+        <div class="desk" style="--x:262px"><span class="plate">Fig</span></div>
+        <div class="desk" style="--x:374px"><span class="plate">Cole</span></div>
+        <div class="desk" style="--x:486px"><span class="plate">Sprocket</span></div>
+        <div class="desk" style="--x:598px"><span class="plate">Dune</span></div>
+        <div class="desk away" style="--x:810px"><span class="plate">Ruby, Studio laptop</span></div>
+      </div>
+      <div class="label"><span class="co">Saltmarsh Studio</span><span class="st">3 working, 1 needs you</span><span class="bar" title="41% of today's budget"></span></div>
+      <div class="floor">
+        <div class="c on-desk" style="--x:164px"><span class="bub bub--ok">Done</span><i class="crab" data-kind="porcelain" data-px="3"></i></div>
+        <div class="c on-desk" style="--x:276px"><span class="bub bub--dots">&middot;&middot;&middot;</span><i class="crab" data-kind="fiddler" data-px="3" data-busy></i></div>
+        <div class="c on-desk c--wave" style="--x:388px"><span class="bub bub--ask">Send invoice #1042?</span><i class="crab" data-kind="coconut" data-px="3" data-busy data-flip></i></div>
+        <div class="c on-desk" style="--x:500px"><span class="bub bub--dots">&middot;&middot;&middot;</span><i class="crab" data-kind="slate" data-px="3" data-busy data-flip></i></div>
+        <div class="c on-desk" style="--x:612px"><span class="bub bub--zz">Fri 9:00</span><i class="crab" data-kind="spider" data-px="3" data-flip></i></div>
+        <div class="c c--shellby" style="--x:712px;bottom:10px"><span class="bub">Back in a tick, Ruby.</span><i class="crab" data-kind="classic" data-px="4" data-busy></i><span class="clip"></span></div>
+        <div class="c on-desk c--away" style="--x:824px"><span class="bub bub--dots">&middot;&middot;&middot;</span><i class="crab" data-kind="rose" data-px="3" data-busy></i></div>
+      </div>
+      <div class="taskbar"><span class="tb-start"><i><b></b><b></b><b></b><b></b></i></span><span class="tb-search">Type here to search</span><span class="tb-app on"><i class="g"></i></span><span class="tb-app"><i></i></span><span class="tb-app on"><i class="a"></i></span><span class="tb-app"><i class="c"></i></span><span class="tb-tray"><span class="sys"><i></i><i></i><i></i></span><span class="clock">10:42<br>13/11/2026</span></span></div>
+    </div>
+  </section>
+
+  <!-- ============================================================ C -->
+  <section class="variant v-c" aria-labelledby="v-c-h">
+    <header>
+      <h2 id="v-c-h"><span class="letter">C</span>Hover card</h2>
+      <p>Resting the mouse on a crab opens the same card the Office screen shows: who they are, what they're on, and the one action that matters right now. You can answer Cole without opening the panel. The other crabs step back while a card is open.</p>
+    </header>
+    <div class="frame frame--desk">
+      <div class="wall"></div>
+      <div class="icons"><div class="icon"><i></i>Recycle Bin</div><div class="icon"><i class="xl"></i>Saltmarsh invoices</div></div>
+      <div class="win"><div class="bar"><b></b>Saltmarsh invoices.xlsx<span class="dots"><i></i><i></i><i></i></span></div><div class="sheet"></div></div>
+      <div class="hcard" role="dialog" aria-label="Cole">
+        <div class="row"><i class="crab" data-kind="coconut" data-px="2"></i><div><div class="name">Cole <span class="chip chip--wait">Needs you</span></div><div class="role">Bookkeeper, Xero and Excel</div></div></div>
+        <div class="q">Send invoice #1042 to Brightline Co. ($2,400)?</div>
+        <div class="meta">Asked 6 minutes ago. Shellby assigned this at 10:31.</div>
+        <div class="acts"><button class="btn btn--sm btn--glass">Send invoice</button><button class="btn btn--sm">Open the draft</button></div>
+        <div class="links"><button>Talk to Cole</button><button>Cole's page</button></div>
+      </div>
+      <span class="cursor" aria-hidden="true"><svg width="16" height="22" viewBox="0 0 16 22"><path d="M1.5 1.5v16l4-4 3.2 7 2.4-1.1-3.2-6.9h6.1z" fill="#f3e6cc" stroke="#0c1719" stroke-width="1.4" stroke-linejoin="round"/></svg></span>
+      <div class="floor">
+        <div class="c c--shellby" style="--x:150px"><i class="crab" data-kind="classic" data-px="4" data-busy></i><span class="clip"></span></div>
+        <div class="c" style="--x:300px"><span class="bub bub--dots">&middot;&middot;&middot;</span><i class="crab" data-kind="fiddler" data-px="3" data-busy data-flip></i></div>
+        <div class="c c--hot c--wave" style="--x:420px"><i class="crab" data-kind="coconut" data-px="3" data-busy></i></div>
+        <div class="c" style="--x:548px"><span class="bub bub--dots">&middot;&middot;&middot;</span><i class="crab" data-kind="slate" data-px="3" data-busy data-flip></i></div>
+        <div class="c" style="--x:660px"><span class="bub bub--ok">Done</span><i class="crab" data-kind="porcelain" data-px="3"></i></div>
+        <div class="c" style="--x:760px"><i class="crab" data-kind="spider" data-px="3" data-flip></i></div>
+        <div class="c c--away" style="--x:862px"><span class="ghost"></span><span class="tag">Studio laptop</span><i class="crab" data-kind="rose" data-px="3" data-busy></i></div>
+      </div>
+      <div class="taskbar"><span class="tb-start"><i><b></b><b></b><b></b><b></b></i></span><span class="tb-search">Type here to search</span><span class="tb-app on"><i class="g"></i></span><span class="tb-app"><i></i></span><span class="tb-app on"><i class="a"></i></span><span class="tb-app"><i class="c"></i></span><span class="tb-tray"><span class="sys"><i></i><i></i><i></i></span><span class="clock">10:42<br>13/11/2026</span></span></div>
+    </div>
+  </section>
+
+  <!-- ============================================================ D -->
+  <section class="variant v-d" aria-labelledby="v-d-h">
+    <header>
+      <h2 id="v-d-h"><span class="letter">D</span>Shellby's rounds</h2>
+      <p>The manager talks. Shellby stops by the crab with news and offers it to you in his own bubble, the way he already comments on your day; an escalation that can't wait becomes a Windows notification with the answer buttons right on it.</p>
+    </header>
+    <div class="frame frame--desk">
+      <div class="wall"></div>
+      <div class="icons"><div class="icon"><i></i>Recycle Bin</div><div class="icon"><i class="xl"></i>Saltmarsh invoices</div></div>
+      <div class="win" style="left:200px;width:480px;height:260px"><div class="bar"><b></b>Blog, this week's post.docx<span class="dots"><i></i><i></i><i></i></span></div><div class="sheet"></div></div>
+      <div class="toast" role="status">
+        <div class="h"><i class="crab" data-px="1"></i>Shellby<span class="x">&times;</span></div>
+        <div class="t">Cole needs your OK</div>
+        <div class="b">Send invoice #1042 to Brightline Co. ($2,400)? Due in 14 days per Invoice terms.</div>
+        <div class="acts"><button class="btn btn--sm btn--glass">Send invoice</button><button class="btn btn--sm">Open the draft</button></div>
+      </div>
+      <div class="floor">
+        <div class="c c--shellby" style="--x:206px">
+          <span class="bub bub--talk"><span><b>Pearl's done.</b> Blog traffic dipped because the Pricing 2027 post lost its snippet and the newsletter never went out. Want the long version?</span><span class="acts"><button>Tell me</button><button class="q">Later</button></span></span>
+          <i class="crab" data-kind="classic" data-px="4" data-busy></i><span class="clip"></span>
+        </div>
+        <div class="c" style="--x:316px"><i class="crab" data-kind="porcelain" data-px="3" data-flip></i></div>
+        <div class="c" style="--x:440px"><span class="bub bub--dots">&middot;&middot;&middot;</span><i class="crab" data-kind="fiddler" data-px="3" data-busy data-flip></i></div>
+        <div class="c c--wave" style="--x:540px"><span class="bub bub--ask">!</span><i class="crab" data-kind="coconut" data-px="3" data-busy></i></div>
+        <div class="c" style="--x:760px"><span class="bub bub--zz">z z</span><i class="crab" data-kind="spider" data-px="3" data-flip></i></div>
+        <div class="c c--away" style="--x:866px"><span class="ghost"></span><span class="tag">Studio laptop</span><i class="crab" data-kind="rose" data-px="3" data-busy></i></div>
+      </div>
+      <div class="taskbar"><span class="tb-start"><i><b></b><b></b><b></b><b></b></i></span><span class="tb-search">Type here to search</span><span class="tb-app on"><i class="g"></i></span><span class="tb-app"><i></i></span><span class="tb-app on"><i class="a"></i></span><span class="tb-app"><i class="c"></i></span><span class="tb-tray"><span class="sys"><i></i><i></i><i></i></span><span class="clock">10:42<br>13/11/2026</span></span></div>
+    </div>
+  </section>
+
+  <!-- ============================================================ E -->
+  <section class="variant v-e" aria-labelledby="v-e-h">
+    <header>
+      <h2 id="v-e-h"><span class="letter">E</span>One office, two devices</h2>
+      <p>Both screens show the whole team. A crab is solid on the device it runs on and a ghost everywhere else, so you always know where the work is actually happening. Here Ruby runs on the Studio laptop; Shellby, who lives on this PC, appears there as a ghost with a tag.</p>
+    </header>
+    <div class="frame frame--desk">
+      <div class="pc">
+        <div class="wall"></div>
+        <span class="devtag">This PC <span>Shellby lives here</span></span>
+        <div class="win" style="left:150px;top:56px;width:380px;height:240px"><div class="bar"><b></b>Saltmarsh invoices.xlsx<span class="dots"><i></i><i></i><i></i></span></div><div class="sheet"></div></div>
+        <div class="floor">
+          <div class="c c--shellby" style="--x:90px"><i class="crab" data-kind="classic" data-px="4" data-busy></i><span class="clip"></span></div>
+          <div class="c" style="--x:220px"><span class="bub bub--dots">&middot;&middot;&middot;</span><i class="crab" data-kind="fiddler" data-px="3" data-busy data-flip></i></div>
+          <div class="c c--wave" style="--x:325px"><span class="bub bub--ask">!</span><i class="crab" data-kind="coconut" data-px="3" data-busy></i></div>
+          <div class="c" style="--x:430px"><span class="bub bub--dots">&middot;&middot;&middot;</span><i class="crab" data-kind="slate" data-px="3" data-busy data-flip></i></div>
+          <div class="c c--away" style="--x:525px"><span class="ghost"></span><span class="tag">On the Studio laptop</span><i class="crab" data-kind="rose" data-px="3" data-busy></i></div>
+        </div>
+        <div class="taskbar"><span class="tb-start"><i><b></b><b></b><b></b><b></b></i></span><span class="tb-search">Type here to search</span><span class="tb-app on"><i class="g"></i></span><span class="tb-app on"><i class="a"></i></span><span class="tb-tray"><span class="sys"><i></i><i></i></span><span class="clock">10:42<br>13/11/2026</span></span></div>
+      </div>
+      <div class="lap">
+        <div class="wall"></div>
+        <span class="devtag">Studio laptop <span>synced 20 s ago</span></span>
+        <div class="win"><div class="bar"><b></b>HubSpot, warm leads<span class="dots"><i></i><i></i><i></i></span></div><div class="sheet"></div></div>
+        <div class="floor">
+          <div class="c c--away c--shellby" style="--x:36px"><span class="ghost"></span><span class="tag">On This PC</span><i class="crab" data-kind="classic" data-px="4"></i></div>
+          <div class="c" style="--x:170px"><span class="bub bub--dots">&middot;&middot;&middot;</span><i class="crab" data-kind="rose" data-px="3" data-busy data-flip></i></div>
+          <div class="c c--away" style="--x:270px"><span class="ghost"></span><span class="tag">On This PC</span><i class="crab" data-kind="coconut" data-px="3"></i></div>
+        </div>
+        <div class="taskbar"><span class="tb-start"><i><b></b><b></b><b></b><b></b></i></span><span class="tb-search">Search</span><span class="tb-app on"><i class="g"></i></span><span class="tb-app on"><i class="c"></i></span><span class="tb-tray"><span class="clock">10:42</span></span></div>
+      </div>
+      <div class="note"><b>Ruby</b> is on the Studio laptop, following up with 4 warm leads. Shellby sees her from here.</div>
+    </div>
+  </section>
+
+  <!-- ============================================================ F -->
+  <section class="variant v-f" aria-labelledby="v-f-h">
+    <header>
+      <h2 id="v-f-h"><span class="letter">F</span>Tide-pool widget</h2>
+      <p>Pushes the brand: the office is a small rock pool pinned above the taskbar, a diorama with a crab on every stone. The desktop stays uncrowded, Shellby walks as he does today, and the pool is the one place to glance at. Trades the charm of crabs roaming free for a tidy, always-there summary.</p>
+    </header>
+    <div class="frame frame--desk">
+      <div class="wall"></div>
+      <div class="icons"><div class="icon"><i></i>Recycle Bin</div><div class="icon"><i class="xl"></i>Saltmarsh invoices</div><div class="icon"><i></i>Brand kit</div></div>
+      <div class="win" style="left:150px;top:40px;width:560px;height:290px"><div class="bar"><b></b>Search Console, saltmarsh.studio<span class="dots"><i></i><i></i><i></i></span></div><div class="sheet"></div></div>
+      <div class="pool" aria-label="The office">
+        <div class="ph"><span class="co">Saltmarsh Studio</span><span class="st">3 working, 1 needs you</span><button class="open">Open the Office</button></div>
+        <div class="water">
+          <span class="ripple" style="left:30px;width:60px"></span><span class="ripple" style="left:210px;width:90px;top:22px"></span>
+          <span class="stone" style="--x:14px"></span><span class="stone" style="--x:72px"></span><span class="stone" style="--x:130px"></span><span class="stone" style="--x:188px"></span><span class="stone" style="--x:246px"></span><span class="stone away" style="--x:304px"></span>
+          <div class="pc" style="--x:18px"><span class="bub bub--ok">Done</span><i class="crab" data-kind="porcelain" data-px="2"></i><span class="nm">Pearl</span></div>
+          <div class="pc" style="--x:76px"><span class="bub bub--dots">&middot;&middot;&middot;</span><i class="crab" data-kind="fiddler" data-px="2" data-busy></i><span class="nm">Fig</span></div>
+          <div class="pc" style="--x:134px"><span class="bub bub--ask">!</span><i class="crab" data-kind="coconut" data-px="2" data-busy></i><span class="nm">Cole</span></div>
+          <div class="pc" style="--x:192px"><span class="bub bub--dots">&middot;&middot;&middot;</span><i class="crab" data-kind="slate" data-px="2" data-busy data-flip></i><span class="nm">Sprocket</span></div>
+          <div class="pc" style="--x:250px"><span class="bub bub--zz">Fri</span><i class="crab" data-kind="spider" data-px="2" data-flip></i><span class="nm">Dune</span></div>
+          <div class="pc away" style="--x:308px"><i class="crab" data-kind="rose" data-px="2" data-busy></i><span class="nm">Ruby, laptop</span></div>
+          <div class="pc" style="--x:100px;bottom:40px"><i class="crab" data-kind="classic" data-px="2" data-busy></i><span class="clip"></span></div>
+        </div>
+        <div class="pf"><span>Today</span><span class="bar" title="41% of today's budget"></span><span>41%</span><span class="need">Cole needs your OK</span></div>
+      </div>
+      <div class="floor">
+        <div class="c c--shellby" style="--x:120px"><span class="bub">Everyone's accounted for.</span><i class="crab" data-kind="classic" data-px="4" data-busy></i><span class="clip"></span></div>
+      </div>
+      <div class="taskbar"><span class="tb-start"><i><b></b><b></b><b></b><b></b></i></span><span class="tb-search">Type here to search</span><span class="tb-app on"><i class="g"></i></span><span class="tb-app"><i></i></span><span class="tb-app on"><i class="a"></i></span><span class="tb-app"><i class="c"></i></span><span class="tb-tray"><span class="sys"><i></i><i></i><i></i></span><span class="clock">10:42<br>13/11/2026</span></span></div>
+    </div>
+  </section>
+
+</main>
+<script src="kit/crab.js"></script>
+</body>
+</html>
