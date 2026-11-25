@@ -5,7 +5,7 @@ const fs = require('fs');
 const { fromWindow } = require('../asking');
 const attach = require('../attachments');
 const { TIMEOUTS_MIN } = require('../checks');
-const { setApiKeyBilling, setPlanOnly } = require('../claude/cli');
+const { setApiKeyBilling, setPlanOnly, setUncompressedReplies } = require('../claude/cli');
 const { SETTINGS: CLIMB_SETTINGS } = require('../desktop/climb');
 const { CREW_SIDES, MODES } = require('../config');
 const confirm = require('../confirm');
@@ -82,6 +82,12 @@ function registerSettingsIpc(ipcMain, d) {
       setApiKeyBilling(!!d.config.get('apiKeyBilling'));
       d.recheckClaude?.().catch(() => { /* the next check will tell */ }); // Settings shows what Claude Code bills now
     }
+    // Read as Claude Code starts: open conversations get a fresh process, now
+    // if idle, else before their next message (tab-stops.js, as for a new sign-in).
+    if ('uncompressedReplies' in allowed && !!before.uncompressedReplies !== allowed.uncompressedReplies) {
+      setUncompressedReplies(allowed.uncompressedReplies);
+      if (!d.FAKE_CLI) d.manager?.stopForSignIn?.();
+    }
     if ('openAtLogin' in allowed) d.applyLoginItem(allowed.openAtLogin);
     if ('skin' in allowed) d.broadcastSkin();
     if ('onTop' in allowed) d.applyLayer();
@@ -128,7 +134,7 @@ function registerSettingsIpc(ipcMain, d) {
   ipcMain.handle('settings:set', async (e, patch = {}) => {
     /** @type {{ [key: string]: unknown, localModel?: unknown, pushToTalk?: unknown, apiKeyBilling?: unknown }} */
     const allowed = {};
-    for (const k of ['mode', 'hotkey', 'skin', 'critterScale', 'crewSide', 'openAtLogin', 'notifications', 'model', 'onboarded', 'firstTour', 'autonomousAcknowledged', 'showCrew', 'crabOnly', 'claudeElsewhere', 'workMode', 'wander', 'onTop', 'perch', 'perchIgnore', 'climb', 'mischief', 'mischiefPranks', 'colony', 'chatter', 'sounds', 'soundFx', 'ambient', 'soundVolume', 'worktrees', 'clashWarnings', 'recap', 'forecast', 'leaveGuard', 'effort', 'effortPick', 'outputStyle', 'fallbackModel', 'helperModel', 'claudeInChrome', 'claudeTelemetry', 'planOnly', 'apiKeyBilling', 'localModel', 'idleCompact', 'pushToTalk', 'flakyTests', 'surprises', 'rewardCards', 'tideEvents', 'signCommits', 'catchBugs', 'bugBattles', 'bugFollower', 'shareBugdex', 'checkEachTurn', 'checkTimeoutMin', 'turnShots', 'spendGuard', 'spendReserve', 'spendMaxMinutes', 'holdBigTasks', 'crashReports', 'selfAware', 'suggestions', 'engineerRecords', 'engineerChecksFirst', 'taskBoard', 'handoffAsk', 'editor', 'claudeTricks', 'askedBefore', 'attachWhatISaw', 'plainCards', 'sshAgent', 'keybindings', 'communityNews', 'shareWrapped', 'mergeSends', 'modelSuggest', 'modelAlways', 'pagesSync']) {
+    for (const k of ['mode', 'hotkey', 'skin', 'critterScale', 'crewSide', 'openAtLogin', 'notifications', 'model', 'onboarded', 'firstTour', 'autonomousAcknowledged', 'showCrew', 'crabOnly', 'claudeElsewhere', 'workMode', 'wander', 'onTop', 'perch', 'perchIgnore', 'climb', 'mischief', 'mischiefPranks', 'colony', 'chatter', 'sounds', 'soundFx', 'ambient', 'soundVolume', 'worktrees', 'clashWarnings', 'recap', 'forecast', 'leaveGuard', 'effort', 'effortPick', 'outputStyle', 'fallbackModel', 'helperModel', 'claudeInChrome', 'claudeTelemetry', 'uncompressedReplies', 'planOnly', 'apiKeyBilling', 'localModel', 'idleCompact', 'pushToTalk', 'flakyTests', 'surprises', 'rewardCards', 'tideEvents', 'signCommits', 'catchBugs', 'bugBattles', 'bugFollower', 'shareBugdex', 'checkEachTurn', 'checkTimeoutMin', 'turnShots', 'spendGuard', 'spendReserve', 'spendMaxMinutes', 'holdBigTasks', 'crashReports', 'selfAware', 'suggestions', 'engineerRecords', 'engineerChecksFirst', 'taskBoard', 'handoffAsk', 'editor', 'claudeTricks', 'askedBefore', 'attachWhatISaw', 'plainCards', 'sshAgent', 'keybindings', 'communityNews', 'shareWrapped', 'mergeSends', 'modelSuggest', 'modelAlways', 'pagesSync']) {
       if (k in patch) allowed[k] = patch[k];
     }
     // Turning on Autonomous for the first time needs a confirmation that renderer
@@ -172,7 +178,7 @@ function registerSettingsIpc(ipcMain, d) {
     if ('helperModel' in allowed && !isModel(allowed.helperModel)) delete allowed.helperModel;
     if ('effort' in allowed && allowed.effort !== '' && !EFFORTS.includes(/** @type {string} */ (allowed.effort))) delete allowed.effort;
     if ('outputStyle' in allowed) allowed.outputStyle = outputStyles.clean(allowed.outputStyle);
-    for (const k of ['openAtLogin', 'notifications', 'onboarded', 'firstTour', 'autonomousAcknowledged', 'crabOnly', 'claudeElsewhere', 'workMode', 'wander', 'onTop', 'sounds', 'soundFx', 'worktrees', 'clashWarnings', 'recap', 'forecast', 'leaveGuard', 'effortPick', 'claudeInChrome', 'claudeTelemetry', 'planOnly', 'apiKeyBilling', 'idleCompact', 'pushToTalk', 'flakyTests', 'surprises', 'rewardCards', 'tideEvents', 'signCommits', 'catchBugs', 'bugBattles', 'bugFollower', 'shareBugdex', 'checkEachTurn', 'turnShots', 'spendGuard', 'holdBigTasks', 'selfAware', 'suggestions', 'engineerRecords', 'engineerChecksFirst', 'taskBoard', 'handoffAsk', 'claudeTricks', 'askedBefore', 'attachWhatISaw', 'plainCards', 'sshAgent', 'communityNews', 'shareWrapped', 'mergeSends', 'modelSuggest', 'pagesSync']) if (k in allowed) allowed[k] = !!allowed[k];
+    for (const k of ['openAtLogin', 'notifications', 'onboarded', 'firstTour', 'autonomousAcknowledged', 'crabOnly', 'claudeElsewhere', 'workMode', 'wander', 'onTop', 'sounds', 'soundFx', 'worktrees', 'clashWarnings', 'recap', 'forecast', 'leaveGuard', 'effortPick', 'claudeInChrome', 'claudeTelemetry', 'uncompressedReplies', 'planOnly', 'apiKeyBilling', 'idleCompact', 'pushToTalk', 'flakyTests', 'surprises', 'rewardCards', 'tideEvents', 'signCommits', 'catchBugs', 'bugBattles', 'bugFollower', 'shareBugdex', 'checkEachTurn', 'turnShots', 'spendGuard', 'holdBigTasks', 'selfAware', 'suggestions', 'engineerRecords', 'engineerChecksFirst', 'taskBoard', 'handoffAsk', 'claudeTricks', 'askedBefore', 'attachWhatISaw', 'plainCards', 'sshAgent', 'communityNews', 'shareWrapped', 'mergeSends', 'modelSuggest', 'pagesSync']) if (k in allowed) allowed[k] = !!allowed[k];
     if ('localModel' in allowed) { const local = localModel.cleanSettings(allowed.localModel); if (local) allowed.localModel = local; else delete allowed.localModel; }
     if ('modelAlways' in allowed) allowed.modelAlways = modelPick.cleanAlways(allowed.modelAlways, isModel); // the kinds of small message that go to a model by themselves
     if ('checkTimeoutMin' in allowed && !TIMEOUTS_MIN.includes(/** @type {number} */ (allowed.checkTimeoutMin))) delete allowed.checkTimeoutMin;

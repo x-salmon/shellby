@@ -10,6 +10,9 @@ const path = require('path');
 const attach = require('../attachments');
 const { checkStatus, signInLapsed, signInStamp, accountOf, accountChanged, run: runCli, verifyClaude } = require('../claude/cli');
 const installer = require('../claude/install');
+const { connectivityOf } = require('../claude/doctor');
+
+const DOCTOR_TIMEOUT_MS = 45000; // it checks the update channel and two hosts
 const practice = require('../practice');
 const { models } = require('../models');
 const processJob = require('../process-job');
@@ -296,6 +299,21 @@ function registerPanelIpc(ipcMain, d) {
     return { ok: true, status: d.claudeStatus };
   });
   ipcMain.handle('claude:login', () => startClaudeLogin());
+  // "Check the connection" on a couldn't-reach-Claude card: `claude doctor`'s
+  // API connectivity section (claude/doctor.js), plus whether replies are
+  // being asked for uncompressed, so the card can offer to turn that back off.
+  ipcMain.handle('claude:connectivity', async () => {
+    const uncompressed = !!d.config.get('uncompressedReplies');
+    const exe = d.claudeExe();
+    if (!exe) return { ok: false, error: "Shellby can't find Claude Code on this PC.", uncompressed };
+    const out = await runCli(exe, ['doctor'], DOCTOR_TIMEOUT_MS);
+    const said = connectivityOf(`${out.stdout}\n${out.stderr}`);
+    if (!said.found) {
+      d.log.warn('claude doctor had no API connectivity section', out.err?.message || out.stdout.slice(-300));
+      return { ok: false, error: out.timedOut ? 'Claude Code took too long to check.' : 'This Claude Code is too old to check the connection. Update it, then try again.', uncompressed };
+    }
+    return { ok: true, reached: said.ok, lines: said.lines, uncompressed };
+  });
   // First steps' practice folder, for someone with no project to hand (practice.js).
   ipcMain.handle('first-run:practice', () => {
     try {

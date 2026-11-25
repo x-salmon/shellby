@@ -67,6 +67,26 @@ test('network down: the CLI, Node and fetch all say it differently', () => {
     'Request timed out.',
   ]) assert.equal(kindOf(said), 'network', said);
   assert.equal(troubleOf('API Error: Connection error.').action.id, 'retry');
+  // Beside Try again: claude doctor's check of what's in the way.
+  assert.deepEqual(troubleOf('API Error: Connection error.').also, { id: 'check-connection', label: 'Check the connection' });
+});
+
+test('a reply a proxy cut off: offers uncompressed replies, not a plain retry', () => {
+  for (const said of [
+    'Error: unexpected end of file',
+    'API Error: Connection error. (Z_BUF_ERROR)',
+    'Error: incorrect header check',
+    'Decompression failed',
+  ]) assert.equal(kindOf(said), 'proxy-cut', said);
+  const t = troubleOf('Error: unexpected end of file', { exited: true });
+  assert.deepEqual(t.action, { id: 'uncompressed', label: 'Ask for uncompressed replies' });
+  assert.equal(t.also.id, 'check-connection');
+  // A word that only contains the code isn't one.
+  assert.notEqual(kindOf('MY_Z_BUF_ERRORS'), 'proxy-cut');
+});
+
+test('kinds with no second step say so by leaving it out', () => {
+  assert.equal('also' in troubleOf('Invalid API key · Please run /login'), false);
 });
 
 test('something unknown says what the program said, in one tidy line, and offers the details', () => {

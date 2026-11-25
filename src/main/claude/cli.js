@@ -14,6 +14,12 @@ const BILLING_ENV = ['ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'ANTHROPIC_BAS
 let planOnly = false;
 function setPlanOnly(on) { planOnly = !!on; }
 
+// "Ask for uncompressed replies": for a proxy that cuts compressed replies off
+// partway (trouble.js's 'proxy-cut'). Claude Code 2.1.331 and later read it.
+const UNCOMPRESSED_ENV = 'CLAUDE_CODE_DISABLE_RESPONSE_COMPRESSION';
+let uncompressed = false;
+function setUncompressedReplies(on) { uncompressed = !!on; }
+
 // "Bill to: my API key" (claude/api-key.js). The key is read, sealed, from its
 // file each time Claude Code starts; Shellby never keeps it in memory.
 let useApiKey = false;
@@ -110,8 +116,9 @@ function billingEnv(base = process.env) {
 // on this PC competes with the key you chose), then the key in. API key chosen
 // but none saved, or it won't open: still all out, so it falls back to the plan
 // rather than to whatever this PC has set.
-function claudeEnv(base = process.env, { onlyPlan = planOnly, keyMode = useApiKey, key = keyMode && !onlyPlan ? readApiKey() : '' } = {}) {
+function claudeEnv(base = process.env, { onlyPlan = planOnly, keyMode = useApiKey, key = keyMode && !onlyPlan ? readApiKey() : '', plainReplies = uncompressed } = {}) {
   const env = { ...base };
+  if (plainReplies) env[UNCOMPRESSED_ENV] = '1';
   if (onlyPlan || keyMode) for (const k of BILLING_ENV) delete env[k];
   if (keyMode && !onlyPlan && key) {
     env.ANTHROPIC_API_KEY = key;
@@ -348,4 +355,4 @@ async function checkStatus({ configured = null } = {}) {
  */
 const signInStamp = configDir => mtimeOf(credentialsFile(configDir));
 
-module.exports = { keychainTime, findClaude, currentClaude, claudeMoved, verifyClaude, checkStatus, helpFlags, signInLapsed, signInStamp, accountOf, accountChanged, applyLapsed, claudeEnv, terminalEnv, billingScrub, billingEnv, setPlanOnly, setApiKeyBilling, skipSettings,candidatePaths, run, BILLING_ENV };
+module.exports = { keychainTime, findClaude, currentClaude, claudeMoved, verifyClaude, checkStatus, helpFlags, signInLapsed, signInStamp, accountOf, accountChanged, applyLapsed, claudeEnv, terminalEnv, billingScrub, billingEnv, setPlanOnly, setApiKeyBilling, setUncompressedReplies, skipSettings,candidatePaths, run, BILLING_ENV, UNCOMPRESSED_ENV };

@@ -6,7 +6,7 @@ const fs = require('fs');
 const path = require('path');
 const attach = require('../attachments');
 const { createApiKeyStore } = require('../claude/api-key');
-const { setApiKeyBilling, setPlanOnly } = require('../claude/cli');
+const { setApiKeyBilling, setPlanOnly, setUncompressedReplies } = require('../claude/cli');
 const { Config } = require('../config');
 const { createStillGate, isMoving } = require('../desktop/still');
 const { History } = require('../history');
@@ -56,6 +56,7 @@ function wireProfile(d) {
       if (had) config.set({ rooms: rooms.reachCore(config.get('rooms')).state });
     }
     setPlanOnly(config.get('planOnly')); // before anything launches Claude Code
+    setUncompressedReplies(config.get('uncompressedReplies'));
     // Your API key, sealed by Windows in its own file (claude/api-key.js).
     d.apiKey = createApiKeyStore(path.join(userData, 'anthropic-key.bin'), safeStorage);
     setApiKeyBilling(!!config.get('apiKeyBilling'), d.apiKey.read);
