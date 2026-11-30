@@ -1,12 +1,11 @@
 // native-windows.js for Linux: the same functions, so perching, the desktop
 // layer, dev servers and the rest read one interface on all three OSes.
 //
-// What's here now needs no X server: processes come from /proc, and locking the
-// screen asks logind. The window calls (other apps' windows, the desktop layer,
-// keys and the cursor) will talk to X11 through koffi (docs/LINUX.md); until
-// then they answer "nothing there" (0, null, false, []), never an exception,
-// exactly as native-windows does when koffi is missing. available() stays false
-// so perching and the desktop layer keep themselves off.
+// Processes come from /proc, and locking the screen asks logind: neither needs
+// an X server. The window calls (other apps' windows, the desktop layer, keys
+// and the cursor) are X11's, in x11-windows.js over xcb.js. Without an X server
+// they answer "nothing there" (0, null, false, []), never an exception, exactly
+// as native-windows does when koffi is missing, and available() is false.
 //
 // Shellby runs as an X11 client on Linux (XWayland under a Wayland desktop), so
 // a handle is an X window id.
@@ -98,38 +97,13 @@ function lockScreen(run = spawnSync) {
   return false;
 }
 
-/** The X window id of an Electron BrowserWindow. */
-function hwndOf(win) {
-  const buf = win.getNativeWindowHandle();
-  return buf.length >= 8 ? Number(buf.readBigUInt64LE(0)) : buf.readUInt32LE(0);
-}
+// ---------------------------------------------------------------- windows (X11)
 
-// ---------------------------------------------------------------- not yet (X11)
+const W = require('./x11-windows');
 
-const load = () => null;
-const available = () => false;
-const topLevelWindows = () => [];
-const describe = () => null;
-const quick = () => ({ gone: true });
-const foreground = () => 0;
-const frontWindow = () => null;
-const isWindow = () => false;
-const isVisible = () => false;
-const ownerOf = () => 0;
-const keyDown = () => false;
-const mouseDown = () => false;
-const setCursor = () => false;
-const notificationState = () => 0;
-const desktopHost = () => 0;
-const ownBy = () => false;
-const ownByDesktop = () => false;
-const raiseAbove = () => false;
-const float = () => false;
-const focus = () => false;
-const minimize = () => false;
-const restore = () => false;
-const close = () => false;
-const move = () => false;
+const describe = h => W.describe(h, imageOf);
+const frontWindow = () => W.frontWindow(imageOf);
+const load = () => (W.available() ? W : null);
 // Windows-only ideas: the registry and DPI awareness. Holding up a shutdown is logind's (docs/LINUX.md).
 const regQwords = () => null;
 const dpiAware = () => false;
@@ -137,9 +111,10 @@ const blockShutdown = () => false;
 const unblockShutdown = () => false;
 
 module.exports = {
-  regQwords,
-  load, available, hwndOf, topLevelWindows, describe, quick, foreground, frontWindow, isWindow, keyDown, mouseDown, setCursor, isVisible, ownerOf,
-  QUNS, notificationState, desktopHost, ownBy, ownByDesktop, raiseAbove, float, focus, minimize, restore, close, move, dpiAware,
-  lockScreen, blockShutdown, unblockShutdown, processInfo, imageOf,
-  DESKTOP, parseProcStat, parseBootTime,
+  regQwords, load, available: W.available, hwndOf: W.hwndOf, topLevelWindows: W.topLevelWindows, describe, quick: W.quick,
+  foreground: W.foreground, frontWindow, isWindow: W.isWindow, keyDown: W.keyDown, mouseDown: W.mouseDown, setCursor: W.setCursor,
+  isVisible: W.isVisible, ownerOf: W.ownerOf, QUNS, notificationState: W.notificationState, desktopHost: W.desktopHost,
+  ownBy: W.ownBy, ownByDesktop: W.ownByDesktop, raiseAbove: W.raiseAbove, float: W.float, focus: W.focus, minimize: W.minimize,
+  restore: W.restore, close: W.close, move: W.move, dpiAware, lockScreen, blockShutdown, unblockShutdown, processInfo, imageOf,
+  restack: W.restack, composited: W.composited, DESKTOP, parseProcStat, parseBootTime,
 };

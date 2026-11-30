@@ -10,6 +10,7 @@
 // mouse through everywhere but over a pal (the renderer says when).
 const mischief = require('../mischief');
 const { ON_FLOOR } = require('./climb');
+const { setThrough } = require('./mouse-through');
 
 const COLONY_MAX = 5;
 const PAL_SCALE = 0.55;   // of Shellby's size; helpers are 0.5
@@ -67,7 +68,7 @@ function createFloor(d) {
     sent = '';
     ready = false;
     place();
-    win.setIgnoreMouseEvents(true, { forward: true });
+    setThrough(win, true);
     const w = win;
     w.once('ready-to-show', () => {
       if (w.isDestroyed()) return;
@@ -144,7 +145,7 @@ function createFloor(d) {
   }
 
   function hover(over) {
-    if (win && !win.isDestroyed()) win.setIgnoreMouseEvents(!over, { forward: true });
+    if (win && !win.isDestroyed()) setThrough(win, !over);
   }
 
   function calm(on, hide = false) {

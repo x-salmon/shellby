@@ -1,6 +1,7 @@
 // Keeps the critter on the desktop layer: above the wallpaper and icons, below
 // every app, and still visible after Win+D ("Show desktop"). On a Mac the desktop
-// layer is the window level just under the apps' (desktop/native-mac.js).
+// layer is the window level just under the apps' (desktop/native-mac.js); on
+// Linux it's the window manager's "below" layer (desktop/x11-windows.js).
 //
 // Technique: make the critter an *owned* window of the shell's desktop host
 // (the Progman/WorkerW window that contains SHELLDLL_DefView). Owned windows
@@ -23,7 +24,8 @@ let onTop = () => false; // set by setOnTop: true while he should be above your 
 const lifted = new WeakSet(); // windows pin() has made topmost
 
 function restack(win, after) {
-  if (process.platform === 'darwin') return native.restack(native.hwndOf(win), after);
+  // macOS and Linux restack through their own layer; Windows calls SetWindowPos below.
+  if (typeof native.restack === 'function') return native.restack(native.hwndOf(win), after);
   const a = native.load();
   if (!a) return false;
   try { return a.SetWindowPos(native.hwndOf(win), after, 0, 0, 0, 0, SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE); } catch { return false; /* best effort */ }
@@ -101,6 +103,10 @@ function keepOnDesktop(win, { watchdogMs = 15000, isAway = () => false } = {}) {
     return () => {};
   }
   console.log(`[shellby] desktop pin: ${pin(win) ? 'ok' : 'failed'}`);
+  // Linux: a window manager with no compositor draws a transparent window on black.
+  if (typeof native.composited === 'function' && !native.composited()) {
+    console.warn('[shellby] no compositor is running: the crab will sit on a black box. Turn your window manager\'s compositing on, or run one (picom).');
+  }
   try {
     if (process.platform !== 'win32') throw new Error('no Explorer to restart');
     const msg = a.RegisterWindowMessageW('TaskbarCreated');

@@ -342,6 +342,8 @@ test('recordPerch counts per app, rejects junk, and favouriteOf needs a few visi
   perch.recordPerch(s, 'code.exe');
   assert.equal(JSON.stringify(s), before, 'never mutates');
   assert.deepEqual(perch.recordPerch(s, '../../evil'), s, 'not an exe name');
+  assert.deepEqual(perch.recordPerch(s, '__proto__'), s, 'starts with a letter or digit');
+  assert.equal(perch.recordPerch(s, 'gnome-terminal-server').byExe['gnome-terminal-server'], 1, 'Linux and Mac names have no .exe');
   assert.deepEqual(perch.recordPerch(s, 42), s);
   let many = null;
   for (let i = 0; i < 50; i++) many = perch.recordPerch(many, `app${i}.exe`);

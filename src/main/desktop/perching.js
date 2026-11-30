@@ -11,6 +11,7 @@
 // crossing your apps rather than happening behind them.
 const perch = require('./perch');
 const native = require('./native-windows');
+const { setThrough } = require('./mouse-through');
 const { DESKTOP_CLASSES } = require('./desktop-layer');
 const units = require('./units');
 
@@ -157,7 +158,7 @@ function createPerching(d) {
   function applyMouse() {
     const c = d.critter();
     if (!c || c.isDestroyed()) return;
-    c.setIgnoreMouseEvents(through() && !hovering, { forward: true });
+    setThrough(c, through() && !hovering);
   }
   function tellRenderer() {
     d.perchView({ up: !!attached, through: through() });

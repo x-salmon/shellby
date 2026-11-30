@@ -437,7 +437,8 @@ function chooseLedge(segments, { foreground, favourite, fromX }, rand = Math.ran
 /** Perch counts per app, capped so it can't grow forever. A new object. */
 function recordPerch(stats, exe) {
   const by = stats && typeof stats.byExe === 'object' && stats.byExe ? stats.byExe : {};
-  if (typeof exe !== 'string' || !/^[\w .()+-]{1,64}\.exe$/i.test(exe)) return { byExe: { ...by } };
+  // An app's name: Windows' "code.exe", or Linux's and the Mac's "code". Never a path.
+  if (typeof exe !== 'string' || !/^[A-Za-z0-9][\w .()+-]{0,63}$/.test(exe)) return { byExe: { ...by } };
   const next = { ...by, [exe]: (Number(by[exe]) || 0) + 1 };
   const kept = Object.entries(next).sort((a, b) => b[1] - a[1]).slice(0, 30);
   return { byExe: Object.fromEntries(kept) };
@@ -449,7 +450,7 @@ function favouriteOf(stats) {
   return entries.length ? entries.sort((a, b) => b[1] - a[1])[0][0] : null;
 }
 
-/** "Spotify" from "spotify.exe", for the menu. */
+/** "Spotify" from "spotify.exe" (or "spotify"), for the menu. */
 const appName = exe => {
   const base = String(exe || '').replace(/\.exe$/i, '');
   return base ? base[0].toUpperCase() + base.slice(1) : 'this app';

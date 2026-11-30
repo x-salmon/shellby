@@ -61,7 +61,7 @@ test('the facade hands each OS its own layer', () => {
   }
 });
 
-test('until X11 is wired, the Linux window calls say "nothing there" and never throw', () => {
+test('without an X server the Linux window calls say "nothing there" and never throw', () => {
   const L = require('../src/main/desktop/native-linux');
   assert.equal(L.available(), false);
   assert.deepEqual(L.topLevelWindows(), []);

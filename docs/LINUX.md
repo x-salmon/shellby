@@ -28,12 +28,14 @@ include most GNOME apps and browsers. On an X11 desktop everything works.
 |---|---|---|
 | Which OS | `src/main/platform.js`: `IS_WIN`, `IS_MAC`, `IS_LINUX`, `osName()`. A branch whose else is Windows or Mac code is a bug on Linux | Done |
 | X11, always | `linux-display.js` restarts a Wayland run under XWayland | Done |
-| The native layer | `desktop/native-linux.js`, behind native-windows' names (the facade picks it) | Processes and lock screen done; X11 window calls next |
+| The native layer | `desktop/native-linux.js`, behind native-windows' names (the facade picks it). Windows in `x11-windows.js`, over `xcb.js` (libxcb through koffi: a failed request is a null answer, where Xlib's default error handler would end the process) | Done; checked on Xvfb, not yet under a window manager |
 | Processes | `/proc/<pid>/stat` for start times, `/proc/<pid>/exe` for names (dev servers left running from before are found again) | Done |
 | Lock the screen | `loginctl lock-session`, then `xdg-screensaver lock` | Done |
 | Open in VS Code | `code`, `code-insiders`, `cursor`, `codium` on PATH, then snap and flatpak installs, started directly | Done |
 | Folders in another case | Linux disks care about case, so `/A` and `/a` are two folders. Tests ask the disk (`test/helpers/case-blind.js`), not the OS | Done |
-| Desktop layer, perching, click-through | X11 through koffi: `_NET_WM_STATE_BELOW`, `_NET_CLIENT_LIST_STACKING`, an X Shape input region (Electron can't forward clicks on Linux) | Next |
+| Click-through | Electron's `forward` doesn't exist on Linux, so `desktop/mouse-through.js` polls the cursor while a window ignores the mouse and hands the page the moves it would have had | Done; checked on Xvfb |
+| Desktop layer, perching | `_NET_WM_STATE_BELOW` for the desktop, `_NET_RESTACK_WINDOW` and a follow watch above an app's window, `_NET_CLIENT_LIST_STACKING` for what's there | Built; needs checking under a window manager (Mutter, KWin, Openbox) |
+| Units | X reports physical pixels; `desktop/units.js` divides by the one scale factor | Done |
 | Tray, open at login, `shellby://` | SNI `setContextMenu`, `~/.config/autostart`, a desktop entry | To do |
 | Terminal, ssh, the `shellby` command, Health | Linux paths and tools in place of the Windows ones | To do |
 | Panel wording and Windows-only controls | `body.os-linux`, a Linux word table | To do |
@@ -53,4 +55,16 @@ npm run dev:crab
 block the user namespaces it needs, so the dev copy's `chrome-sandbox` needs to be
 setuid root (setup prints the two commands). It also warns when there's no X display.
 Transparent windows need a compositing window manager: on a bare one (i3, Openbox
-without picom) the crab draws on a black box.
+without picom) the crab draws on a black box, and the log says so.
+
+Unit tests never touch your desktop: `npm test` drops `DISPLAY`. The X11 tests run
+on a display you name, an Xvfb of their own:
+
+```bash
+Xvfb :77 & SHELLBY_TEST_DISPLAY=:77 npm test -- test/xcb.test.js
+```
+
+Inside Electron, memory libxcb hands out belongs to Chromium's allocator, so it's
+freed with the process's own `free` (`koffi.load(null)`), never glibc's by name:
+that aborts at once with "free(): invalid size". Plain node can't show the
+difference, so only a run of the real app catches it.
