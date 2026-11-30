@@ -9,7 +9,8 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 
-const STATUS_FILE = path.join(os.tmpdir(), 'shellby-status.txt');
+// The folder Claude Code's shell finds the same way (platform.js sharedTmp).
+const STATUS_FILE = path.join(require('./platform').sharedTmp(), 'shellby-status.txt');
 // The classic Windows console (cmd.exe) can't draw emoji or ▰▱, so Shellby also
 // writes an all-ASCII twin, and the command picks it there.
 const plainFile = file => file.replace(/\.txt$/, '-plain.txt');
@@ -18,7 +19,7 @@ const plainFile = file => file.replace(/\.txt$/, '-plain.txt');
 // Windows Terminal (WT_SESSION) and VS Code (TERM_PROGRAM) get the emoji line;
 // the classic Windows console gets the plain one. A find that can't run at all
 // (some other find.exe first on PATH) trusts the file, as before.
-const COMMAND = 'bash -c \'d="${TEMP:-${TMPDIR:-/tmp}}"; f="$d/shellby-status.txt"; if [ "$OS" = Windows_NT ] && [ -z "$WT_SESSION$TERM_PROGRAM" ]; then f="$d/shellby-status-plain.txt"; fi; [ -f "$f" ] && [ -n "$(find "$f" -mmin -2 2>/dev/null || echo y)" ] && cat "$f"; exit 0\'';
+const COMMAND = 'bash -c \'d="${TEMP:-${TMPDIR:-${XDG_RUNTIME_DIR:-/tmp}}}"; f="$d/shellby-status.txt"; if [ "$OS" = Windows_NT ] && [ -z "$WT_SESSION$TERM_PROGRAM" ]; then f="$d/shellby-status-plain.txt"; fi; [ -f "$f" ] && [ -n "$(find "$f" -mmin -2 2>/dev/null || echo y)" ] && cat "$f"; exit 0\'';
 const MARK = 'shellby-status.txt'; // how we recognise our own statusLine
 
 const C = { reset: '\x1b[0m', dim: '\x1b[2m', gold: '\x1b[38;5;221m', coral: '\x1b[38;5;209m', glass: '\x1b[38;5;116m', amber: '\x1b[38;5;214m', red: '\x1b[38;5;203m' };
@@ -201,7 +202,7 @@ const PLUGIN_ID = 'shellby@shellby';
 // test/statusline.test.js keeps them equal). Claude Code doesn't update plugins
 // from other marketplaces by itself, so an install can sit on a version from
 // before the features this app relies on, its MCP server among them.
-const PLUGIN_VERSION = '1.6.7';
+const PLUGIN_VERSION = '1.6.8';
 const PLUGIN_SOURCE = 'x-salmon/shellby';
 
 const versionParts = v => (typeof v === 'string' && /^\d{1,9}\.\d{1,9}\.\d{1,9}$/.test(v) ? v.split('.').map(Number) : null);

@@ -42,7 +42,7 @@ const ID_RE = /^[A-Za-z0-9._:-]{1,128}$/;
 
 // While listening, Shellby leaves a marker the plugin's hook checks first, so
 // hooks cost nothing when Shellby is closed (see claude-plugin/hooks/notify.sh).
-const markerPath = port => path.join(os.tmpdir(), `shellby-hooks-${port}`);
+const markerPath = port => path.join(require('./platform').sharedTmp(), `shellby-hooks-${port}`);
 
 const clip = (s, n) => String(s ?? '').replace(/[\u0000-\u001f\u007f]+/g, ' ').trim().slice(0, n);
 const projectOf = cwd => clip(String(cwd || '').replace(/[\\/]+$/, '').replace(/^.*[\\/]/, '') || 'Claude Code', 60);

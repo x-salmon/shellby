@@ -59,7 +59,10 @@ const LINUX_KEEP = new Set([
 const SYSTEM_INSTALL = /^\/(usr|opt|snap|var\/lib\/flatpak|app)\//;
 const exeOf = pid => { try { return require('fs').readlinkSync(`/proc/${pid}/exe`); } catch { return ''; } };
 
-/** Is this program one of your own apps (kept when a task ends)? pid: Linux reads where it's installed. */
+/**
+ * Is this program one of your own apps (kept when a task ends)? pid: Linux reads where it's installed.
+ * @param {string} comm @param {number} [pid] @param {{ platform?: string, exe?: (pid: number) => string }} [opts]
+ */
 function isYours(comm, pid = 0, { platform = process.platform, exe = exeOf } = {}) {
   if (platform !== 'linux') return KEEP_APPS.has(appOf(comm));
   const name = path.posix.basename(String(comm || '')).toLowerCase();
@@ -129,7 +132,7 @@ function killPid(pid) {
 
 /**
  * process-job.js's functions over those rules.
- * @param {{ list?: typeof listSync, listLater?: typeof listAsync, kill?: (pid: number) => boolean, pollMs?: number, self?: number }} [impl]
+ * @param {{ list?: typeof listSync, listLater?: typeof listAsync, kill?: (pid: number) => boolean, pollMs?: number, self?: number, platform?: string }} [impl]
  */
 function createJobs({ list = listSync, listLater = listAsync, kill = killPid, pollMs = POLL_MS, self = process.pid, platform = process.platform } = {}) {
   /** @type {Set<Job>} */

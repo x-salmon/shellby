@@ -10,7 +10,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 
-/** How each terminal is told to run a command (the words before it). */
+/** How each terminal is told to run a command (the words before it). @type {ReadonlyArray<[string, string[]]>} */
 const TERMINALS = Object.freeze([
   ['xdg-terminal-exec', []],
   ['x-terminal-emulator', ['-e']],   // Debian and Ubuntu's choice of terminal
@@ -39,15 +39,43 @@ function terminalPlans(file, env = {}) {
 }
 
 /**
+ * A folder only you can reach, for the script. /tmp is shared by every user, and
+ * a folder someone else made there first would let them swap the script for their
+ * own before bash reads it: so $XDG_RUNTIME_DIR (yours alone, by design) when the
+ * session has one, else a new private folder made for this launch.
+ * @param {NodeJS.ProcessEnv} env @param {typeof fs} fsm
+ */
+function privateDir(env, fsm) {
+  const runtime = env.XDG_RUNTIME_DIR;
+  if (runtime && path.isAbsolute(runtime) && fsm.existsSync(runtime)) {
+    const dir = path.join(runtime, 'shellby-terminal');
+    fsm.mkdirSync(dir, { recursive: true, mode: 0o700 });
+    return dir;
+  }
+  return fsm.mkdtempSync(path.join(os.tmpdir(), 'shellby-terminal-'));
+}
+
+/** Refuse a folder that isn't a real one of yours, private to you. @param {string} dir @param {typeof fs} fsm */
+function assertMine(dir, fsm) {
+  const st = fsm.lstatSync(dir);
+  const uid = typeof process.getuid === 'function' ? process.getuid() : st.uid;
+  if (!st.isDirectory() || st.isSymbolicLink() || st.uid !== uid || (st.mode & 0o077) !== 0) {
+    throw new Error(`${dir} isn't a private folder of yours`);
+  }
+}
+
+/**
  * Write the script and open it in the first terminal that starts.
  * -> Promise<{ ok: true, shell } | { ok: false, error }>. Never rejects.
  * @param {string} script
  * @param {{ spawn: Function, env?: NodeJS.ProcessEnv, dir?: string, fsm?: typeof fs }} io
  */
-async function launchLinux(script, { spawn, env = process.env, dir = path.join(os.tmpdir(), 'shellby-terminal'), fsm = fs }) {
+async function launchLinux(script, { spawn, env = process.env, dir = undefined, fsm = fs }) {
   let file;
   try {
-    fsm.mkdirSync(dir, { recursive: true, mode: 0o700 });
+    if (dir) fsm.mkdirSync(dir, { recursive: true, mode: 0o700 });
+    else dir = privateDir(env, fsm);
+    assertMine(dir, fsm);
     file = path.join(dir, `${crypto.randomBytes(8).toString('hex')}.sh`);
     fsm.writeFileSync(file, script, { mode: 0o700, flag: 'wx' });
   } catch (e) {
@@ -71,4 +99,4 @@ async function launchLinux(script, { spawn, env = process.env, dir = path.join(o
 /** The Mac's way or Linux's, for wiring that opens a script either place. */
 const launchScript = (script, io) => (process.platform === 'linux' ? launchLinux(script, io) : require('./handoff-mac').launchMac(script, io));
 
-module.exports = { terminalPlans, launchLinux, launchScript, TERMINALS };
+module.exports = { terminalPlans, launchLinux, launchScript, privateDir, assertMine, TERMINALS };

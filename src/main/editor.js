@@ -232,7 +232,7 @@ function blobAt(root, tree, file) {
  *   ref: { root, before, after, file, status } from changeRef (status: A, M, D…)
  * -> { ok: true, live } | { ok: false, error, notFound? }
  */
-async function open(ref, { env = process.env, spawnImpl = spawn, tmp = os.tmpdir(), editor = undefined } = {}) {
+async function open(ref, { env = process.env, spawnImpl = spawn, tmp = require('./platform').sharedTmp(env), editor = undefined } = {}) {
   const bad = checkRef(ref);
   if (bad || !ref.file) return { ok: false, error: bad || 'Not a file in this change.' };
   const code = editor === undefined ? findEditor(env) : editor;

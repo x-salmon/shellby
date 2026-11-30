@@ -101,7 +101,9 @@ Shellby has to be running.`;
 const out = s => process.stdout.write(`${s}\n`);
 const err = s => process.stderr.write(`${s}\n`);
 
-const markerPath = () => path.join(os.tmpdir(), `shellby-hooks-${PORT}`);
+// Shellby's own folder for it (src/main/platform.js sharedTmp): on Linux the session's runtime folder.
+const tmpDir = () => (process.platform === 'linux' ? [process.env.TMPDIR, process.env.XDG_RUNTIME_DIR].find(p => p && p.startsWith('/')) || '/tmp' : os.tmpdir());
+const markerPath = () => path.join(tmpDir(), `shellby-hooks-${PORT}`);
 
 /**
  * The token Shellby writes into its settings folder. Anything running as this

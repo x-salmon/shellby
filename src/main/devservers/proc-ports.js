@@ -38,7 +38,9 @@ const readText = p => fs.readFileSync(p, 'utf8');
 /** Every listening TCP socket. -> [{ address, port, inode }] */
 function sockets(read = readText) {
   const all = [];
-  for (const [file, v6] of [['/proc/net/tcp', false], ['/proc/net/tcp6', true]]) {
+  /** @type {Array<[string, boolean]>} */
+  const files = [['/proc/net/tcp', false], ['/proc/net/tcp6', true]];
+  for (const [file, v6] of files) {
     try { all.push(...parseProcNet(read(file), v6)); } catch { /* no IPv6 here */ }
   }
   return all;

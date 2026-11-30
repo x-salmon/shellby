@@ -1,4 +1,4 @@
-// The ssh askpass helper on a Mac or Linux (src/main/remote/askpass.js POSIX_SOURCE):
+// The ssh askpass helper on Linux (src/main/remote/askpass.js POSIX_SOURCE):
 // the real bash script, talking to the real server.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');

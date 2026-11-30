@@ -58,3 +58,34 @@ test('with no terminal at all it says so, and leaves no script behind', async ()
     assert.deepEqual(fs.readdirSync(dir), []);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
+
+test('the script never goes in a folder someone else could reach', { skip: process.platform === 'win32' && 'POSIX modes' }, async () => {
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'shellby-term-'));
+  try {
+    const open = path.join(base, 'open');
+    fs.mkdirSync(open, { mode: 0o777 });
+    fs.chmodSync(open, 0o777);
+    const s = fakeSpawn(new Set());
+    const r = await T.launchLinux('x', { spawn: s.spawn, env: {}, dir: open });
+    assert.equal(r.ok, false, 'a folder others can write to is refused');
+    assert.equal(s.calls.length, 0, 'and nothing is started');
+    const link = path.join(base, 'link');
+    const real = path.join(base, 'real');
+    fs.mkdirSync(real, { mode: 0o700 });
+    fs.symlinkSync(real, link);
+    assert.equal((await T.launchLinux('x', { spawn: s.spawn, env: {}, dir: link })).ok, false, 'nor a link to one');
+  } finally { fs.rmSync(base, { recursive: true, force: true }); }
+});
+
+test('by default the folder is the session\'s own runtime folder, or a new private one', { skip: process.platform === 'win32' && 'POSIX modes' }, () => {
+  const runtime = fs.mkdtempSync(path.join(os.tmpdir(), 'shellby-run-'));
+  try {
+    const dir = T.privateDir({ XDG_RUNTIME_DIR: runtime }, fs);
+    assert.equal(dir, path.join(runtime, 'shellby-terminal'));
+    assert.doesNotThrow(() => T.assertMine(dir, fs));
+    const fresh = T.privateDir({}, fs);
+    assert.ok(fresh.startsWith(path.join(os.tmpdir(), 'shellby-terminal-')), 'not a fixed name in /tmp');
+    assert.doesNotThrow(() => T.assertMine(fresh, fs));
+    fs.rmSync(fresh, { recursive: true, force: true });
+  } finally { fs.rmSync(runtime, { recursive: true, force: true }); }
+});

@@ -146,3 +146,12 @@ test('sayMenu relabels a whole menu, submenus too, and never touches the origina
   assert.equal(out[2].submenu[0].label, 'Lock the computer');
   assert.equal(JSON.stringify(menu), before);
 });
+
+test('sharedTmp is the folder Claude Code\'s shell finds too, private to you on Linux', () => {
+  assert.equal(P.sharedTmp({ XDG_RUNTIME_DIR: '/run/user/1000' }, 'linux'), '/run/user/1000');
+  assert.equal(P.sharedTmp({ TMPDIR: '/home/me/tmp', XDG_RUNTIME_DIR: '/run/user/1000' }, 'linux'), '/home/me/tmp', 'TMPDIR first, as the shell has it');
+  assert.equal(P.sharedTmp({ XDG_RUNTIME_DIR: 'relative' }, 'linux'), '/tmp');
+  assert.equal(P.sharedTmp({}, 'darwin'), require('os').tmpdir(), 'a Mac\'s is per user already');
+  const { COMMAND } = require('../src/main/statusline');
+  assert.match(COMMAND, /\$\{TEMP:-\$\{TMPDIR:-\$\{XDG_RUNTIME_DIR:-\/tmp\}\}\}/, 'the status line looks where Shellby writes');
+});

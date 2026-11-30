@@ -66,4 +66,18 @@ function sayMenu(items, platform = process.platform) {
   }));
 }
 
-module.exports = { IS_WIN, IS_MAC, IS_LINUX, parseOsRelease, linuxDistro, osName, say, sayMenu };
+/**
+ * The temp folder Shellby shares with Claude Code's status line and the plugin's
+ * hooks: the same one their shell finds with ${TEMP:-${TMPDIR:-${XDG_RUNTIME_DIR:-/tmp}}}.
+ * Windows and a Mac have one per user already. Linux's /tmp is everyone's, where
+ * a name of Shellby's could be taken first by someone else (a planted link, a
+ * folder of theirs), so it's the session's own runtime folder there, which
+ * every process of yours inherits and only you can reach.
+ */
+function sharedTmp(env = process.env, platform = process.platform) {
+  if (platform !== 'linux') return os.tmpdir();
+  const abs = p => (p && p.startsWith('/') ? p : null);
+  return abs(env.TMPDIR) || abs(env.XDG_RUNTIME_DIR) || '/tmp';
+}
+
+module.exports = { IS_WIN, IS_MAC, IS_LINUX, parseOsRelease, linuxDistro, osName, say, sayMenu, sharedTmp };
