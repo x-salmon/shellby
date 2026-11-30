@@ -185,7 +185,7 @@ function otherComputer() {
   return home;
 }
 
-function makeService({ sshConfig = '', computers = [], folders = [] } = {}) {
+function makeService({ sshConfig = '', computers = [], folders = [], askpass = { env: async () => ({}) } } = {}) {
   const config = fakeConfig({ remoteComputers: computers, remoteFolders: folders });
   const dir = tmp('shellby-remote-profile-');
   let text = sshConfig;
@@ -203,7 +203,7 @@ function makeService({ sshConfig = '', computers = [], folders = [] } = {}) {
   const svc = createRemoteService({
     config, dir, fs, agent,
     spawn: (_file, args, opts) => spawn(process.execPath, [FAKE_SSH, ...args], opts),
-    askpass: { env: async () => ({}) },
+    askpass,
     openTerminal: async t => { terminals.push(t); return { ok: true, shell: 'wt' }; },
     readSshConfig: () => text,
     writeSshConfig: t => { text = t; },
@@ -266,6 +266,22 @@ test('folders there: browsed, added with a stand-in here, and found again by it'
   assert.deepEqual([launch.host, launch.dir], ['sandbox', '~/code/app']);
   assert.deepEqual(svc.removeFolder(added.anchor), { ok: true });
   assert.ok(!fs.existsSync(added.anchor), 'its empty stand-in goes too');
+});
+
+test("a conversation there never waits on a password box nobody can see", async () => {
+  const anchor = tmp('shellby-anchor-');
+  let opened = 0;
+  const askpass = { env: async () => { opened++; return { SSH_ASKPASS: 'askpass.exe', SSH_ASKPASS_REQUIRE: 'force' }; } };
+  const { svc } = makeService({ computers: [{ alias: 'sandbox' }], folders: [{ host: 'sandbox', dir: '~/app', anchor }], askpass });
+  const place = svc.placeOf(anchor);
+  const early = svc.launch(place);
+  assert.deepEqual(early.env, {}, 'the box is not up yet');
+  assert.ok(early.extra.includes('BatchMode=yes'), 'so ssh fails at once instead of asking a hidden console');
+  await svc.warm();
+  const ready = svc.launch(place);
+  assert.equal(ready.env.SSH_ASKPASS_REQUIRE, 'force');
+  assert.ok(!ready.extra.includes('BatchMode=yes'), 'with the box up, ssh may ask');
+  assert.ok(opened >= 1);
 });
 
 test('removing a computer takes its folders with it', async () => {

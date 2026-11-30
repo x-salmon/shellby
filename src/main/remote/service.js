@@ -337,9 +337,16 @@ function createRemoteService(deps) {
     return copy ? { ...copy, copy: true } : null;
   }
 
-  /** How a session in `place` starts its Claude Code (session/index.js remote). */
+  /**
+   * How a session in `place` starts its Claude Code (session/index.js remote).
+   * Its turns wait for warm() first (wiring/sessions.js prepareTurn). Should one
+   * start before the password box is up anyway, ssh is told never to ask: it
+   * would ask a console no one can see and wait there for ever. It fails at
+   * once instead, and the panel says why.
+   */
   function launch(place) {
-    return { exe: sshCommand.exe, argsPrefix: sshCommand.prefix, host: place.host, dir: place.dir, env: askEnv || {}, extra: configArgs };
+    const extra = askEnv ? configArgs : [...configArgs, '-o', 'BatchMode=yes'];
+    return { exe: sshCommand.exe, argsPrefix: sshCommand.prefix, host: place.host, dir: place.dir, env: askEnv || {}, extra };
   }
 
   /**

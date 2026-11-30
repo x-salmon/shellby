@@ -145,6 +145,9 @@ function wireSessions(d) {
         // sets it after this runs): a summary turn that died without a result
         // must not take the next ordinary turn with it.
         tab.freshWanted = false;
+        // On another computer, ssh may need to ask for a password: the box it
+        // asks through has to be up before Claude Code starts (remote/service.js launch).
+        if (d.remoteService?.placeOf(tab.session?.cwd)) await d.remoteService.warm();
         // Another agent's CLI (harness/) gets its copy before its first message: it can't be stopped mid-edit to move.
         if (tab.harness && tab.harness !== 'claude') await d.copyService.copyFirst(tab);
         else await d.copyService.armCopy(tab);
