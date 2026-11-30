@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.102.2: Check the connection
+
+### New
+- When Claude can't be reached, the card now has **Check the connection**. It runs Claude Code's own check (`claude doctor`, Claude Code 2.1.331 or later) and says which host answered and which didn't, so a proxy that's blocking Claude shows up as that instead of "looks to be offline".
+- A reply cut off partway, which a proxy or firewall often does to compressed replies, now offers **Ask for uncompressed replies**. It switches Claude Code to uncompressed replies and sends your message again. To switch back, choose Check the connection and then **Turn compressed replies back on**.
+
+### Fixed
+- Engineer mode's decision card fills a wide panel: the options share the full width instead of bunching up on the left, their "Go with…" buttons line up along the bottom and wrap long names instead of spilling out, and the steps no longer show a stray dot beside each number.
+- A new chat in a folder on another computer now asks for your password or passphrase in the panel, as Check in Settings already did. It used to hang without asking when it started before Shellby's password box was ready.
+
+### Changed
+- **Claude Code 2.1.330's commands.** `/project` (which claude.ai Project your usage counts toward) works in the box. `/access`, `/use-case` and `/motion` say why they need a terminal and offer one. `/loops` is gone from Claude Code, so it's gone from the menu too: `/daemon` still opens Routines.
+- Work mode now takes Shellby off your desktop altogether, floor and all, and keeps him silent. The panel and the tray are still there, and leaving Work mode brings him straight back.
+
 ## 0.102.1: Readable links
 
 ### Fixed
