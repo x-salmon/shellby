@@ -12,7 +12,6 @@
 // what leaves is a species, a hash and test names.
 const http = require('http');
 const fs = require('fs');
-const os = require('os');
 const path = require('path');
 const { EventEmitter } = require('events');
 const { classifyCommand } = require('./progression/xp');

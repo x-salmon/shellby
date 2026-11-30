@@ -19,7 +19,6 @@
 const { execFile, spawn } = require('child_process');
 const crypto = require('crypto');
 const fs = require('fs');
-const os = require('os');
 const path = require('path');
 const { CMD } = require('./system32');
 const { checkRef } = require('./changes');

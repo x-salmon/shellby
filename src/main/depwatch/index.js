@@ -132,7 +132,7 @@ function noticeOf(results) {
 // ------------------------------------------------------------------ reader
 
 /** npm, found the way it always was: node + npm-cli.js (or Volta's npm.exe), and git. -> { file, pre, git } | null */
-function findNpm(env = process.env, { exists = fs.existsSync, platform = process.platform } = {}) {
+function findNpm(env = process.env, { exists = fs.existsSync, platform = process.platform, realpath = p => fs.realpathSync(p) } = {}) {
   const dirs = tools.absoluteDirs(env);
   const exe = platform === 'win32' ? '.exe' : '';
   const gitDir = dirs.find(d => exists(path.join(d, `git${exe}`)));
@@ -144,6 +144,16 @@ function findNpm(env = process.env, { exists = fs.existsSync, platform = process
     // Volta and friends put a real npm.exe on PATH, which finds its own node.
     // An npm.cmd alone isn't enough: it runs `node` by bare name.
     if (platform === 'win32' && exists(path.join(dir, 'npm.exe'))) return { file: path.join(dir, 'npm.exe'), pre: [], git };
+  }
+  // A distribution's npm (Debian and Ubuntu's apt) isn't beside node: follow the npm on
+  // PATH to its npm-cli.js and run that with the node on PATH.
+  if (platform === 'linux') {
+    const node = dirs.map(d => path.join(d, 'node')).find(p => exists(p));
+    const npm = dirs.map(d => path.join(d, 'npm')).find(p => exists(p));
+    /** @type {string | null} */
+    let cli = null;
+    try { if (npm) cli = path.join(path.dirname(realpath(npm)), 'npm-cli.js'); } catch { /* a broken link */ }
+    if (node && cli && exists(cli)) return { file: node, pre: [cli], git };
   }
   return null;
 }

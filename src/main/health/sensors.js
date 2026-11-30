@@ -254,6 +254,15 @@ async function fetchLocalJson(url, { timeoutMs = LHM_TIMEOUT_MS, maxBytes = LHM_
   }
 }
 
+/** A program on PATH, by absolute path, or null (Linux: nvidia-smi comes with the driver). */
+function findOnPath(name, env = process.env) {
+  for (const dir of String(env.PATH || '').split(':').filter(d => d.startsWith('/'))) {
+    const p = path.join(dir, name);
+    try { if (fs.statSync(p).isFile()) return p; } catch { /* not here */ }
+  }
+  return null;
+}
+
 function findNvidiaSmi(env = process.env) {
   const sys = path.join(env.SystemRoot || 'C:\\Windows', 'System32', 'nvidia-smi.exe');
   const legacy = path.join(env.ProgramFiles || 'C:\\Program Files', 'NVIDIA Corporation', 'NVSMI', 'nvidia-smi.exe');
@@ -265,7 +274,7 @@ function findNvidiaSmi(env = process.env) {
  * `lhmPort` may change at runtime via setLhmPort.
  */
 function createSensors({ platform = process.platform } = {}) {
-  const nvidiaSmi = platform === 'win32' ? findNvidiaSmi() : null;
+  const nvidiaSmi = platform === 'win32' ? findNvidiaSmi() : platform === 'linux' ? findOnPath('nvidia-smi') : null;
   // A Mac counts memory in use as Activity Monitor does (mac-memory.js).
   const macMemory = platform === 'darwin' ? require('./mac-memory').createMacMemory() : null;
   let lastCpus = os.cpus();
@@ -321,6 +330,16 @@ function createSensors({ platform = process.platform } = {}) {
       if (platform === 'darwin') {
         const s = await fs.promises.statfs('/').catch(() => null);
         return s ? [{ id: '/', label: 'Macintosh HD', total: s.blocks * s.bsize, free: s.bavail * s.bsize }] : null;
+      }
+      // Linux: the system's disk, and /home when it's a disk of its own.
+      if (platform === 'linux') {
+        const at = async (dir, label) => {
+          const s = await fs.promises.statfs(dir).catch(() => null);
+          return s ? { id: dir, label, total: s.blocks * s.bsize, free: s.bavail * s.bsize, dev: await fs.promises.stat(dir).then(x => x.dev).catch(() => null) } : null;
+        };
+        const [sys, home] = await Promise.all([at('/', 'System'), at('/home', 'Home')]);
+        const list = [sys, home && sys && home.dev !== sys.dev ? home : null].filter(Boolean);
+        return list.length ? list.map(({ dev: _d, ...d }) => d) : null;
       }
       if (platform !== 'win32') return null;
       // The drive list rarely changes; refresh it every 15 minutes.

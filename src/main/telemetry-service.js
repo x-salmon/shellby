@@ -16,7 +16,7 @@ const HEADERS_TIMEOUT_MS = 5000;
 const REQUEST_TIMEOUT_MS = 10000;
 const KEEP_ALIVE_MS = 1000;
 // Managed settings can set telemetry up for an organisation; Claude Code reads them over yours.
-const MANAGED_SETTINGS = path.join(process.env.ProgramFiles || 'C:\\Program Files', 'ClaudeCode', 'managed-settings.json');
+const MANAGED_SETTINGS = require('./platform').managedSettingsPath();
 
 /**
  * deps: { config, configDir(): string, env?: process.env, managedFile?: string, log }

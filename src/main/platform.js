@@ -80,4 +80,11 @@ function sharedTmp(env = process.env, platform = process.platform) {
   return abs(env.TMPDIR) || abs(env.XDG_RUNTIME_DIR) || '/tmp';
 }
 
-module.exports = { IS_WIN, IS_MAC, IS_LINUX, parseOsRelease, linuxDistro, osName, say, sayMenu, sharedTmp };
+/** Where Claude Code reads an organisation's managed settings on each OS (they override yours). */
+function managedSettingsPath(platform = process.platform, env = process.env) {
+  if (platform === 'darwin') return '/Library/Application Support/ClaudeCode/managed-settings.json';
+  if (platform === 'linux') return '/etc/claude-code/managed-settings.json';
+  return require('path').win32.join(env.ProgramFiles || 'C:\\Program Files', 'ClaudeCode', 'managed-settings.json');
+}
+
+module.exports = { IS_WIN, IS_MAC, IS_LINUX, parseOsRelease, linuxDistro, osName, say, sayMenu, sharedTmp, managedSettingsPath };

@@ -155,3 +155,25 @@ test('sharedTmp is the folder Claude Code\'s shell finds too, private to you on 
   const { COMMAND } = require('../src/main/statusline');
   assert.match(COMMAND, /\$\{TEMP:-\$\{TMPDIR:-\$\{XDG_RUNTIME_DIR:-\/tmp\}\}\}/, 'the status line looks where Shellby writes');
 });
+
+test('managed settings are where Claude Code reads them on each OS', () => {
+  assert.equal(P.managedSettingsPath('linux'), '/etc/claude-code/managed-settings.json');
+  assert.equal(P.managedSettingsPath('darwin'), '/Library/Application Support/ClaudeCode/managed-settings.json');
+  assert.equal(P.managedSettingsPath('win32', { ProgramFiles: 'D:\\Programs' }), 'D:\\Programs\\ClaudeCode\\managed-settings.json');
+});
+
+test('Linux finds a distribution\'s npm by following the one on PATH', () => {
+  const { findNpm } = require('../src/main/depwatch/index');
+  const files = new Set(['/usr/bin/node', '/usr/bin/npm', '/usr/share/nodejs/npm/bin/npm-cli.js', '/usr/bin/git']);
+  const got = findNpm({ PATH: '/usr/bin' }, { platform: 'linux', exists: p => files.has(p), realpath: () => '/usr/share/nodejs/npm/bin/npm' });
+  assert.deepEqual(got, { file: '/usr/bin/node', pre: ['/usr/share/nodejs/npm/bin/npm-cli.js'], git: '/usr/bin/git' });
+});
+
+test('Discord from Flathub or Snap is found in its sandbox\'s folder', () => {
+  const { pipePaths } = require('../src/main/discord');
+  const paths = pipePaths('linux', { XDG_RUNTIME_DIR: '/run/user/1000' });
+  assert.equal(paths[0], '/run/user/1000/discord-ipc-0', 'the plain install first');
+  assert.ok(paths.includes('/run/user/1000/app/com.discordapp.Discord/discord-ipc-0'));
+  assert.ok(paths.includes('/run/user/1000/snap.discord/discord-ipc-3'));
+  assert.equal(pipePaths('darwin', { TMPDIR: '/t' }).length, pipePaths('darwin', { TMPDIR: '/t' }).filter(p => p.startsWith('/t/')).length, 'a Mac unchanged');
+});

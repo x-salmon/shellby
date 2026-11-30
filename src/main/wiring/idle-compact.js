@@ -6,7 +6,7 @@ const os = require('os');
 const idle = require('../idle-compact');
 const setup = require('../claude/setup');
 
-const MANAGED_SETTINGS = 'C:\\Program Files\\ClaudeCode\\managed-settings.json';
+const MANAGED_SETTINGS = require('../platform').managedSettingsPath();
 
 // Claude Code's settings for the folders a tab works in, lowest precedence
 // first. A tab in its own copy reads the original checkout's too: the copy

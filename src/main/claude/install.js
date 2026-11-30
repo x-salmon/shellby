@@ -14,7 +14,9 @@ const TAIL_LINES = 3;
 function installCommand(platform = process.platform) {
   if (platform !== 'win32') {
     // Downloaded whole before any of it runs: a connection dropped half way runs nothing.
-    return { exe: '/bin/bash', args: ['-c', `set -e; script="$(curl -fsSL ${INSTALLER_SH_URL})"; bash -c "$script"`] };
+    // curl, or wget where a Linux has no curl. Neither: say so, rather than a bare exit 127.
+    const get = `if command -v curl >/dev/null; then curl -fsSL ${INSTALLER_SH_URL}; elif command -v wget >/dev/null; then wget -qO- ${INSTALLER_SH_URL}; else echo 'Shellby needs curl or wget to download the installer.' >&2; exit 127; fi`;
+    return { exe: '/bin/bash', args: ['-c', `set -e; script="$(${get})"; bash -c "$script"`] };
   }
   return {
     exe: POWERSHELL,

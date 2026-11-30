@@ -107,8 +107,10 @@ test('Claude Code is looked for where a Mac has it, and only in absolute folders
 test('the Mac installer is fetched whole before it runs', () => {
   const c = installCommand('darwin');
   assert.equal(c.exe, '/bin/bash');
-  assert.match(c.args[1], /^set -e; script="\$\(curl/);
-  assert.ok(c.args[1].includes(INSTALLER_SH_URL));
+  // Downloaded into a variable first, then run: a dropped connection runs nothing.
+  assert.match(c.args[1], /^set -e; script="\$\(.*\)"; bash -c "\$script"$/);
+  assert.ok(c.args[1].includes(`curl -fsSL ${INSTALLER_SH_URL}`));
+  assert.ok(c.args[1].includes(`wget -qO- ${INSTALLER_SH_URL}`), 'wget where a Linux has no curl');
 });
 
 test('a dev server on macOS writes its exit marker whatever its command does', () => {
