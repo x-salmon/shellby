@@ -34,7 +34,7 @@ include most GNOME apps and browsers. On an X11 desktop everything works.
 | Open in VS Code | `code`, `code-insiders`, `cursor`, `codium` on PATH, then snap and flatpak installs, started directly | Done |
 | Folders in another case | Linux disks care about case, so `/A` and `/a` are two folders. Tests ask the disk (`test/helpers/case-blind.js`), not the OS | Done |
 | Click-through | Electron's `forward` doesn't exist on Linux, so `desktop/mouse-through.js` polls the cursor while a window ignores the mouse and hands the page the moves it would have had | Done; checked on Xvfb |
-| Desktop layer, perching | `_NET_WM_STATE_BELOW` for the desktop, `_NET_RESTACK_WINDOW` and a follow watch above an app's window, `_NET_CLIENT_LIST_STACKING` for what's there | Built; needs checking under a window manager (Mutter, KWin, Openbox) |
+| Desktop layer, perching, on top | His windows are `focusable: false`, which Electron makes override-redirect on X11: the window manager never manages them and ignores requests about them. So they're stacked directly (`ConfigureWindow`) against each app's frame: just above the desktop's icons (or the very bottom), just above the frame he's perched on, or over every app. A light watch puts him back when the window manager raises something over him, and leaves other apps' menus and tooltips alone | Done; checked under Openbox. GNOME (Mutter, XWayland) and KDE still to try |
 | Units | X reports physical pixels; `desktop/units.js` divides by the one scale factor | Done |
 | Tray, open at login, `shellby://` | SNI `setContextMenu`, `~/.config/autostart`, a desktop entry | To do |
 | Terminal, ssh, the `shellby` command, Health | Linux paths and tools in place of the Windows ones | To do |
@@ -56,6 +56,10 @@ block the user namespaces it needs, so the dev copy's `chrome-sandbox` needs to 
 setuid root (setup prints the two commands). It also warns when there's no X display.
 Transparent windows need a compositing window manager: on a bare one (i3, Openbox
 without picom) the crab draws on a black box, and the log says so.
+
+Override-redirect also means the window manager never moves, constrains or
+focuses his windows, keeps them off the taskbar and on every workspace, and his
+frame-by-frame moves go straight to the X server.
 
 Unit tests never touch your desktop: `npm test` drops `DISPLAY`. The X11 tests run
 on a display you name, an Xvfb of their own:

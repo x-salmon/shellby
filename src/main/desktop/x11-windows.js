@@ -3,12 +3,11 @@
 //
 // A handle is an X window id. Other apps' windows come from the window manager's
 // _NET_CLIENT_LIST_STACKING (or, with none running, the root's children), and
-// are described from their EWMH properties. His own windows go to "the desktop"
-// by asking the window manager to keep them below every other window
-// (_NET_WM_STATE_BELOW), which is the desktop's layer as the Mac has a level for
-// it. While he sits on an app's window he's restacked just above it, and a light
-// watch puts him back there when it's raised (X has owned windows only for
-// dialogs, as macOS has none).
+// are described from their EWMH properties. His own windows are outside the
+// window manager's care (see below) and stacked directly: "the desktop" is just
+// above the desktop's icons (or the very bottom), as the Mac has a level for it.
+// While he sits on an app's window he's stacked just above its frame, and a light
+// watch puts him back there when it's raised (macOS has no owned windows either).
 //
 // Rects are in X's physical pixels, as native-windows'; desktop/units.js converts.
 'use strict';
@@ -181,6 +180,13 @@ const mouseDown = () => X.anyButton(xcb.pointer()?.mask || 0);
 const setCursor = (px, py) => xcb.warpPointer(px, py);
 
 // ---------------------------------------------------------------- his own windows
+//
+// His windows are focusable: false, which Electron makes override-redirect on X11:
+// the window manager never manages them, so it would ignore any request about
+// them. They're stacked directly (ConfigureWindow), which the server does at once,
+// against the windows the manager stacks: each app's frame (the window manager's
+// outer window round it, a child of the root). A window that is managed (not his,
+// usually) is asked for through EWMH instead.
 
 /** @type {Map<number, any>} X window id -> his BrowserWindow */
 const mine = new Map();
@@ -188,6 +194,8 @@ const mine = new Map();
 const owners = new Map();
 /** @type {Map<number, NodeJS.Timeout>} */
 const follows = new Map();
+/** @type {Set<number>} his windows kept over everything ("Stay on top of my apps") */
+const onTop = new Set();
 
 /** native-windows' hwndOf(): his window's X id, remembered so the calls below can find it. */
 function hwndOf(win) {
@@ -195,7 +203,7 @@ function hwndOf(win) {
   const id = buf.length >= 8 ? Number(buf.readBigUInt64LE(0)) : buf.readUInt32LE(0);
   if (id && !mine.has(id)) {
     mine.set(id, win);
-    win.once?.('closed', () => { mine.delete(id); owners.delete(id); stopFollowing(id); });
+    win.once?.('closed', () => { mine.delete(id); owners.delete(id); onTop.delete(id); stopFollowing(id); });
   }
   return id;
 }
@@ -205,24 +213,73 @@ const winOf = h => {
   return w && !w.isDestroyed() ? w : null;
 };
 
+const MAX_DEPTH = 8;
+/** The child of the root a window sits in: an app's frame, or itself when it has none. */
+function topLevelOf(h) {
+  const root = xcb.root();
+  let w = h;
+  for (let i = 0; i < MAX_DEPTH; i++) {
+    const parent = xcb.parentOf(w);
+    if (parent == null) return 0;
+    if (parent === root || parent === 0) return w;
+    w = parent;
+  }
+  return w;
+}
+
+/** The desktop's own window (icons drawn by Nautilus, KDE, Xfce), as a child of the root, or 0. */
+function desktopWindow() {
+  const h = stacking().find(w => typeOf(w) === '_NET_WM_WINDOW_TYPE_DESKTOP');
+  return h ? topLevelOf(h) : 0;
+}
+
+/** Stack his window above (or below) a root child, or to the top (bottom) with none. */
+function place(self, mode, sibling = 0) {
+  if (!xcb.overrideRedirect(self)) {
+    // Managed after all: the window manager decides, so ask it.
+    if (mode === xcb.STACK.BELOW && !sibling) return setState(self, true, '_NET_WM_STATE_BELOW');
+    return restackAbove(self, sibling);
+  }
+  return xcb.restack(self, mode, sibling);
+}
+
+/** Bottom to top, the root's children: where his windows and every frame really are. */
+const order = () => xcb.children();
+
+const TOP = -3;
+
+/**
+ * An app's window shown over him: one the window manager stacks (not someone's
+ * menu or tooltip, which are override-redirect like his and come and go on
+ * their own) that's on screen.
+ */
+function coversHim(w) {
+  if (mine.has(w)) return false;
+  const at = xcb.attributes(w);
+  return !!at && at.viewable && !at.overrideRedirect;
+}
+
+/** Is `self` where it should be: above `target` (a root child), or over every app (TOP)? */
+function inPlace(self, target) {
+  const list = order();
+  const s = list.indexOf(self);
+  if (s === -1) return true; // not there: nothing to fix
+  if (target === TOP) return !list.slice(s + 1).some(coversHim);
+  const t = list.indexOf(target);
+  return t === -1 || s > t;
+}
+
 function stopFollowing(self) {
   clearInterval(follows.get(self));
   follows.delete(self);
 }
 
-/** Is `self` stacked above `owner` (topmost first, so a lower index)? */
-function above(self, owner) {
-  const order = stacking();
-  const s = order.indexOf(self), o = order.indexOf(owner);
-  return s !== -1 && o !== -1 && s < o;
-}
-
-/** Keep him above `owner` when it's clicked to the front. */
-function follow(self, owner) {
+/** Keep him where he was put while the window manager raises others. `target` is a root child, or TOP. */
+function follow(self, target) {
   stopFollowing(self);
   const timer = setInterval(() => {
-    if (!winOf(self) || owners.get(self) !== owner) return stopFollowing(self);
-    if (!above(self, owner)) restackAbove(self, owner);
+    if (!winOf(self)) return stopFollowing(self);
+    if (!inPlace(self, target)) place(self, xcb.STACK.ABOVE, target === TOP ? 0 : target);
   }, FOLLOW_MS);
   timer.unref?.();
   follows.set(self, timer);
@@ -231,22 +288,32 @@ function follow(self, owner) {
 const desktopHost = () => (available() ? DESKTOP : 0);
 const ownerOf = h => owners.get(h) || 0;
 
+/** Down on the desktop's layer: just above its icons when it draws them, else the very bottom. */
+function toDesktop(self) {
+  const icons = desktopWindow();
+  if (icons) {
+    place(self, xcb.STACK.ABOVE, icons);
+    follow(self, icons); // a desktop that restarts comes back over him otherwise
+  } else {
+    stopFollowing(self);
+    place(self, xcb.STACK.BELOW);
+  }
+}
+
 /**
  * native-windows' ownBy(): down on the desktop's layer (below every app), or
  * just above an app's window and kept there. False when there's nowhere to go.
  */
 function ownBy(self, owner) {
   if (!winOf(self) || !owner || !available()) return false;
+  onTop.delete(self);
   if (owner === DESKTOP) {
-    stopFollowing(self);
-    setState(self, true, '_NET_WM_STATE_BELOW');
-    // On every workspace, and out of the taskbar and pager, as the desktop's own windows are.
-    setState(self, true, '_NET_WM_STATE_STICKY', '_NET_WM_STATE_SKIP_PAGER');
+    toDesktop(self);
   } else {
-    if (!isWindow(owner)) return false;
-    setState(self, false, '_NET_WM_STATE_BELOW');
-    restackAbove(self, owner);
-    follow(self, owner);
+    const frame = topLevelOf(owner);
+    if (!frame) return false;
+    place(self, xcb.STACK.ABOVE, frame);
+    follow(self, frame);
   }
   owners.set(self, owner);
   return true;
@@ -254,20 +321,18 @@ function ownBy(self, owner) {
 
 function raiseAbove(self, owner) {
   if (!winOf(self) || !owner || owner === DESKTOP) return false;
-  return restackAbove(self, owner);
+  const frame = topLevelOf(owner);
+  return !!frame && place(self, xcb.STACK.ABOVE, frame);
 }
 
 const ownByDesktop = self => ownBy(self, DESKTOP);
 
 /** In the air: over the ordinary windows, nobody's. Never takes focus. */
 function float(self) {
-  const win = winOf(self);
-  if (!win) return false;
+  if (!winOf(self)) return false;
   stopFollowing(self);
   owners.delete(self);
-  setState(self, false, '_NET_WM_STATE_BELOW');
-  restackAbove(self, 0);
-  return true;
+  return place(self, xcb.STACK.ABOVE);
 }
 
 /**
@@ -276,16 +341,22 @@ function float(self) {
  * the ordinary windows, or one of his own windows to go just under.
  */
 function restack(self, after) {
-  const win = winOf(self);
-  if (!win) return false;
+  if (!winOf(self)) return false;
   if (after === 1) return ownBy(self, DESKTOP);
-  if (after === -2) { setState(self, false, '_NET_WM_STATE_ABOVE'); return true; }
-  if (after === -1) { setState(self, false, '_NET_WM_STATE_BELOW'); return setState(self, true, '_NET_WM_STATE_ABOVE'); }
-  if (after === 0) return restackAbove(self, 0);
+  if (after === -1) {
+    onTop.add(self);
+    owners.delete(self);
+    place(self, xcb.STACK.ABOVE);
+    follow(self, TOP);
+    return true;
+  }
+  if (after === -2) {
+    if (onTop.delete(self)) stopFollowing(self);
+    return true;
+  }
+  if (after === 0) return place(self, xcb.STACK.ABOVE);
   if (!winOf(after)) return false;
-  // Just under `after`: put him above it, then it back above him.
-  restackAbove(self, after);
-  return restackAbove(after, self);
+  return place(self, xcb.STACK.BELOW, after);
 }
 
 /** Is there a compositor? Without one, a transparent window draws on black. */

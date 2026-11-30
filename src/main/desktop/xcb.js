@@ -57,6 +57,9 @@ function load() {
       treeReply: reply('xcb_query_tree_reply'),
       treeChildren: lib.func('void *xcb_query_tree_children(void *r)'),
       treeLength: lib.func('int xcb_query_tree_children_length(void *r)'),
+      attributes: lib.func('SHELLBY_XCB_COOKIE xcb_get_window_attributes(void *c, uint32_t w)'),
+      attributesReply: reply('xcb_get_window_attributes_reply'),
+      configure: lib.func('SHELLBY_XCB_COOKIE xcb_configure_window(void *c, uint32_t w, uint16_t mask, const uint32_t *values)'),
       pointer: lib.func('SHELLBY_XCB_COOKIE xcb_query_pointer(void *c, uint32_t w)'),
       pointerReply: reply('xcb_query_pointer_reply'),
       keymap: lib.func('SHELLBY_XCB_COOKIE xcb_query_keymap(void *c)'),
@@ -156,6 +159,46 @@ function children(win = load()?.root) {
   return ask(a.f.tree(a.conn, win), a.f.treeReply, r => Array.from(koffi.decode(a.f.treeChildren(r), 'uint32_t', a.f.treeLength(r)))) || [];
 }
 
+/** A window's parent (0 for the root), or null when it's gone. */
+function parentOf(win) {
+  const a = load();
+  if (!a || !win) return null;
+  return ask(a.f.tree(a.conn, win), a.f.treeReply, r => koffi.decode(r, 12, 'uint32_t'));
+}
+
+const VIEWABLE = 2; // map_state: mapped, and every parent too
+
+/**
+ * { overrideRedirect, viewable }, or null when it's gone. Override-redirect: outside
+ * the window manager's care. Electron makes a focusable: false window one, which
+ * is every window the crab lives in.
+ */
+function attributes(win) {
+  const a = load();
+  if (!a || !win) return null;
+  return ask(a.f.attributes(a.conn, win), a.f.attributesReply, r => ({
+    overrideRedirect: !!koffi.decode(r, 27, 'uint8_t'),
+    viewable: koffi.decode(r, 26, 'uint8_t') === VIEWABLE,
+  }));
+}
+const overrideRedirect = win => !!attributes(win)?.overrideRedirect;
+
+const CONFIG_SIBLING = 1 << 5, CONFIG_STACK_MODE = 1 << 6;
+const STACK = Object.freeze({ ABOVE: 0, BELOW: 1 });
+
+/**
+ * Restack a window directly: above or below `sibling` (another child of the root),
+ * or to the very top or bottom with none. The server does it at once for an
+ * override-redirect window; a managed one's window manager decides.
+ */
+function restack(win, mode, sibling = 0) {
+  const a = load();
+  if (!a || !win) return false;
+  const values = sibling ? Uint32Array.from([sibling, mode]) : Uint32Array.from([mode]);
+  a.f.configure(a.conn, win, (sibling ? CONFIG_SIBLING : 0) | CONFIG_STACK_MODE, values);
+  return a.f.flush(a.conn) > 0;
+}
+
 /** Where the pointer is, and its button mask: { x, y, mask }, or null. */
 function pointer() {
   const a = load();
@@ -211,6 +254,6 @@ function warpPointer(px, py) {
 const root = () => load()?.root || 0;
 
 module.exports = {
-  available, atom, property, numbers, text, geometry, children, pointer, keymap, keyboardMapping,
-  selectionOwner, sendToRoot, warpPointer, root,
+  available, atom, property, numbers, text, geometry, children, parentOf, attributes, overrideRedirect, restack, STACK,
+  pointer, keymap, keyboardMapping, selectionOwner, sendToRoot, warpPointer, root,
 };
