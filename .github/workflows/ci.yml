@@ -56,6 +56,23 @@ jobs:
       - name: The packaged app starts
         run: node scripts/mac-smoke.js dist/mac-arm64/Shellby.app
 
+  # The Linux version: the unit tests on Linux, where disks care about case and
+  # neither the Windows nor the Mac branch of a two-way check is the right one
+  # (docs/LINUX.md). Packaging and the UI checks join it as the port lands.
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+      - run: npm test
+
   # The UI checks on a Mac: the whole suite, as on Windows, and a red shard
   # blocks a merge the same way (docs/MAC.md).
   e2e-mac:

@@ -3,7 +3,7 @@
 // Kept out of main.js, which only wires it up.
 const { Menu, Tray, app, clipboard, nativeImage, shell } = require('electron');
 const { openSafe } = require('../safe-open');
-const os = require('os');
+const { osName } = require('../platform');
 const path = require('path');
 const confirm = require('../confirm');
 const crashReport = require('../crash-report');
@@ -89,7 +89,7 @@ function wireTray(d) {
       '',
       '### Shellby',
       `- Version: ${app.getVersion()}${app.isPackaged ? '' : ' (dev build)'}`,
-      `- Windows: ${os.release()} (${process.arch})`,
+      `- OS: ${osName()} (${process.arch})`,
       `- Electron: ${process.versions.electron}`,
       `- Claude Code: ${d.claudeStatus?.installed ? `${d.claudeStatus.version || 'found'}${d.claudeStatus.loggedIn ? ', signed in' : ', not signed in'}` : 'not found'}`,
       `- Mode: ${d.config?.get('crabOnly') ? 'just the crab' : d.config?.get('mode') || 'unknown'}${d.config?.get('workMode') && !d.config?.get('crabOnly') ? ', Work mode' : ''}`,

@@ -8,6 +8,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { createViewer, locate, branchOf, writeWatch, MAX_HANDLES } = require('../src/main/viewer');
+const { caseBlind } = require('./helpers/case-blind');
 
 function repo({ commit = true } = {}) {
   const base = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'shellby-viewer-')));
@@ -177,7 +178,8 @@ test('staleFor finds the handles a changed folder belongs to', async () => {
     const main = await v.open({ dir: r.dir });
     const copy = await v.open({ dir: wt });
     assert.deepEqual(v.staleFor(path.join(r.dir, 'src')), [main.id]);
-    assert.deepEqual(v.staleFor(wt.toUpperCase()), [copy.id]);
+    // The copy named in another case is the same folder only on a disk that ignores case.
+    assert.deepEqual(v.staleFor(wt.toUpperCase()), caseBlind(r.base) ? [copy.id] : []);
     assert.deepEqual(v.staleFor(os.homedir()), []);
     assert.deepEqual(v.staleFor(42), []);
   } finally { r.done(); }
@@ -338,7 +340,10 @@ test('the home folder, a folder above it and a whole drive are refused; a repo i
     const HOME = /whole home folder/;
     const said = async dir => { const o = await v.open({ dir }); assert.equal(o.ok, false, dir); return o.error; };
     assert.match(await said(home), HOME);
-    assert.match(await said(home.toUpperCase()), HOME, 'case-blind');
+    // On a disk that ignores case the home folder in capitals is still home. On one that
+    // doesn't (Linux) it's a folder that isn't there, refused for that.
+    if (caseBlind(home)) assert.match(await said(home.toUpperCase()), HOME, 'case-blind');
+    else assert.match(await said(home.toUpperCase()), /gone/, 'another case is another (missing) folder');
     assert.match(await said(path.dirname(home)), HOME, 'a folder above home');
     const drive = path.parse(home).root;
     assert.match(await said(drive), /whole drive/);

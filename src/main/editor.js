@@ -13,7 +13,9 @@
 // open() never throws.
 //
 // On a Mac the launcher is a shell script inside the app (Contents/Resources/
-// app/bin/code), started directly with its arguments as a list: no shell reads them.
+// app/bin/code), and on Linux one the package put on PATH (or in /snap/bin, or a
+// flatpak export). Either way it's started directly with its arguments as a list:
+// no shell reads them.
 const { execFile, spawn } = require('child_process');
 const crypto = require('crypto');
 const fs = require('fs');
@@ -22,11 +24,13 @@ const path = require('path');
 const { CMD } = require('./system32');
 const { checkRef } = require('./changes');
 
-const MAC = process.platform === 'darwin';
+// Off Windows the launcher is started directly, with no shell in between.
+const DIRECT = process.platform !== 'win32';
 const TEMP_NAME = 'shellby-vsdiff';
-const NOT_FOUND = MAC
-  ? "Shellby couldn't find VS Code on this Mac. Put it in your Applications folder, then try again."
-  : "Shellby couldn't find VS Code on this PC. Install it (or tick \"Add to PATH\" when you do), then try again.";
+const NOT_FOUND = {
+  darwin: "Shellby couldn't find VS Code on this Mac. Put it in your Applications folder, then try again.",
+  linux: "Shellby couldn't find VS Code on this computer. Install it so `code` is on your PATH, then try again.",
+}[process.platform] || "Shellby couldn't find VS Code on this PC. Install it (or tick \"Add to PATH\" when you do), then try again.";
 const MAX_BLOB = 50 * 1024 * 1024;
 const MAX_TEMP_AGE_MS = 24 * 60 * 60 * 1000;
 const MAX_NAME = 80;
@@ -38,6 +42,26 @@ const UNSAFE_PATH_RE = /["%!^\r\n\0]/;
 const MAC_APPS = [
   ['Visual Studio Code.app', 'code'], ['Visual Studio Code - Insiders.app', 'code-insiders'], ['Cursor.app', 'cursor'],
 ];
+
+// On Linux: the launchers' names, and where packages put them when PATH (a
+// launch from the desktop's menu has a short one) doesn't say.
+const LINUX_BINS = ['code', 'code-insiders', 'cursor', 'codium'];
+const linuxInstalls = home => [
+  '/usr/share/code/bin/code', '/snap/bin/code', '/snap/bin/code-insiders',
+  '/var/lib/flatpak/exports/bin/com.visualstudio.code',
+  home && path.posix.join(home, '.local', 'share', 'flatpak', 'exports', 'bin', 'com.visualstudio.code'),
+  '/var/lib/flatpak/exports/bin/com.vscodium.codium',
+].filter(Boolean);
+
+/** Each absolute PATH folder that exists, joined with each name. Pure but for dirExists. */
+function posixOnPath(env, names, dirExists) {
+  const dirs = String(env.PATH || '').split(':').filter(d => d.startsWith('/') && dirExists(d));
+  return dirs.flatMap(dir => names.map(n => path.posix.join(dir, n)));
+}
+
+// Windows and macOS disks ignore case by default; Linux ones don't, so there two
+// folders that differ only in case are two folders.
+const foldCase = p => (process.platform === 'linux' ? p : p.toLowerCase());
 
 const isDir = p => { try { return fs.statSync(p).isDirectory(); } catch { return false; } };
 const isFile = p => { try { return fs.statSync(p).isFile(); } catch { return false; } };
@@ -54,10 +78,12 @@ function editorCandidates(env = process.env, dirExists = isDir, platform = proce
     for (const base of ['/Applications', home && path.posix.join(home, 'Applications')].filter(Boolean)) {
       for (const [app, bin] of MAC_APPS) out.push(path.posix.join(base, app, 'Contents', 'Resources', 'app', 'bin', bin));
     }
-    for (const dir of String(env.PATH || '').split(':').filter(d => d.startsWith('/') && dirExists(d))) {
-      for (const [, bin] of MAC_APPS) out.push(path.posix.join(dir, bin));
-    }
+    out.push(...posixOnPath(env, MAC_APPS.map(([, bin]) => bin), dirExists));
     return [...new Set(out)];
+  }
+  if (platform === 'linux') {
+    // PATH first here: it's where a package puts the launcher it means you to use.
+    return [...new Set([...posixOnPath(env, LINUX_BINS, dirExists), ...linuxInstalls(env.HOME || '')])];
   }
   const add = p => { if (p && path.isAbsolute(p) && !out.some(o => o.toLowerCase() === p.toLowerCase())) out.push(p); };
   const local = env.LOCALAPPDATA;
@@ -77,8 +103,8 @@ function editorCandidates(env = process.env, dirExists = isDir, platform = proce
 }
 
 /** The first launcher that exists and can go on a command line, or null. */
-function findEditor(env = process.env, exists = isFile, dirExists = isDir) {
-  return editorCandidates(env, dirExists).find(p => !UNSAFE_PATH_RE.test(p) && exists(p)) || null;
+function findEditor(env = process.env, exists = isFile, dirExists = isDir, platform = process.platform) {
+  return editorCandidates(env, dirExists, platform).find(p => !UNSAFE_PATH_RE.test(p) && exists(p)) || null;
 }
 
 /**
@@ -91,8 +117,8 @@ function liveFile(root, file, after) {
     if (UNSAFE_PATH_RE.test(real)) return null;
     const st = fs.lstatSync(real);
     if (!st.isFile() || st.isSymbolicLink() || st.size !== after.length) return null;
-    const top = fs.realpathSync.native(root).toLowerCase() + path.sep;
-    if (!fs.realpathSync.native(real).toLowerCase().startsWith(top)) return null;
+    const top = foldCase(fs.realpathSync.native(root)) + path.sep;
+    if (!foldCase(fs.realpathSync.native(real)).startsWith(top)) return null;
     return fs.readFileSync(real).equals(after) ? real : null;
   } catch { return null; }
 }
@@ -131,7 +157,7 @@ function openFolder(dir, { env = process.env, spawnImpl = spawn, editor = undefi
   const line = folderCommandLine(code, dir);
   if (!line) return { ok: false, error: 'That path has characters Shellby won\'t hand to the command line.' };
   try {
-    const child = MAC
+    const child = DIRECT
       ? spawnImpl(code, [dir], { cwd: dir, detached: true, stdio: 'ignore', env: { ...env, ELECTRON_RUN_AS_NODE: undefined } })
       : spawnImpl(CMD, ['/d', '/s', '/c', line], {
         cwd: dir, windowsHide: true, windowsVerbatimArguments: true, detached: true, stdio: 'ignore',
@@ -165,7 +191,7 @@ function openFileAt(dir, file, line, { env = process.env, spawnImpl = spawn, edi
   const cmd = fileCommandLine(code, dir, file, line);
   if (!cmd) return { ok: false, error: 'That path has characters Shellby won\'t hand to the command line.' };
   try {
-    const child = MAC
+    const child = DIRECT
       ? spawnImpl(code, [dir, '-g', `${file}:${line}`], { cwd: dir, detached: true, stdio: 'ignore', env: { ...env, ELECTRON_RUN_AS_NODE: undefined } })
       : spawnImpl(CMD, ['/d', '/s', '/c', cmd], {
         cwd: dir, windowsHide: true, windowsVerbatimArguments: true, detached: true, stdio: 'ignore',
@@ -235,7 +261,7 @@ async function open(ref, { env = process.env, spawnImpl = spawn, tmp = os.tmpdir
   const line = diffCommandLine(code, left, right);
   if (!line) return { ok: false, error: 'That path has characters Shellby won\'t hand to the command line.' };
   try {
-    const child = MAC
+    const child = DIRECT
       ? spawnImpl(code, ['--diff', left, right], { cwd: dir, detached: true, stdio: 'ignore', env: { ...env, ELECTRON_RUN_AS_NODE: undefined } })
       : spawnImpl(CMD, ['/d', '/s', '/c', line], {
         cwd: dir, windowsHide: true, windowsVerbatimArguments: true, detached: true, stdio: 'ignore',

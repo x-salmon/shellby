@@ -397,8 +397,9 @@ function regQwords(path, names) {
   }, null);
 }
 
-// macOS has its own, behind the same names (native-mac.js).
-module.exports = process.platform === 'darwin' ? require('./native-mac') : {
+// macOS and Linux have their own, behind the same names (native-mac.js, native-linux.js).
+const ELSEWHERE = { darwin: './native-mac', linux: './native-linux' }[process.platform];
+module.exports = ELSEWHERE ? require(ELSEWHERE) : {
   regQwords,
   load, available, hwndOf, topLevelWindows, describe, quick, foreground, frontWindow, isWindow, keyDown, mouseDown, setCursor, isVisible, ownerOf,
   QUNS, notificationState, desktopHost, ownBy, ownByDesktop, raiseAbove, float, focus, minimize, restore, close, move, dpiAware,

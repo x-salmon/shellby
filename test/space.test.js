@@ -186,7 +186,9 @@ test('the probe reports nothing rather than failing when the tools are absent', 
   assert.equal(snap.vmMemory, null);
   assert.deepEqual(snap.images, []);
   assert.deepEqual(snap.caches, []);
-  assert.equal(snap.reclaimable, 0);
+  // Docker is asked for real (through PATH): on a machine that has it, what it can free is
+  // the only thing reclaimable here.
+  assert.equal(snap.reclaimable, snap.docker?.reclaimable || 0);
 });
 
 test('readWsl on this machine answers without throwing', async () => {

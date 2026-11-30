@@ -6,6 +6,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { readInside, sameDir, isUnder, MAX_BYTES } = require('../src/main/viewer');
+const { caseBlind } = require('./helpers/case-blind');
 
 function folder() {
   const base = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'shellby-viewer-read-')));
@@ -43,7 +44,8 @@ test('refuses .., an absolute path outside, and a junction that leads out', asyn
 test('the folder named any way: different case, or not yet resolved', async () => {
   const f = folder();
   try {
-    assert.equal((await readInside(f.root.toUpperCase(), 'A.TXT')).ok, true);
+    // Another case names the same folder only on a disk that ignores case (not Linux's).
+    assert.equal((await readInside(f.root.toUpperCase(), 'A.TXT')).ok, caseBlind(f.base));
     // On CI the temp folder is an 8.3 short name (RUNNER~1); the unresolved form must still work.
     const unresolved = path.join(os.tmpdir(), path.relative(fs.realpathSync.native(os.tmpdir()), f.root));
     assert.equal((await readInside(unresolved, 'a.txt')).ok, true);
@@ -95,7 +97,7 @@ test('missing, gone, too big and binary say so instead of reading', async () => 
 test('sameDir and isUnder compare resolved paths', () => {
   const f = folder();
   try {
-    assert.equal(sameDir(f.root, f.root.toUpperCase()), true);
+    assert.equal(sameDir(f.root, f.root.toUpperCase()), caseBlind(f.base));
     assert.equal(sameDir(f.root, path.join(f.root, 'src')), false);
     assert.equal(isUnder(f.root, path.join(f.root, 'src', 'b.js')), true);
     assert.equal(isUnder(f.root, f.root), false);

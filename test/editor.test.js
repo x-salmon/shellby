@@ -10,11 +10,11 @@ const path = require('path');
 const E = require('../src/main/editor');
 const { snapshot } = require('../src/main/changes');
 
-// An absolute path on this OS: C:\<parts> on Windows, /<parts> on a Mac.
+// An absolute path on this OS: C:\<parts> on Windows, /<parts> elsewhere.
 const abs = (...parts) => path.resolve(path.sep, ...parts);
 const WIN = process.platform === 'win32';
 const WIN_ONLY = !WIN && 'Windows-only: cmd.exe, code.cmd and drive-letter paths';
-// The two sides open() handed the editor: read off cmd's line on Windows, off the argument list on a Mac.
+// The two sides open() handed the editor: read off cmd's line on Windows, off the argument list elsewhere.
 const diffSides = call => (WIN ? call.args[3].match(/--diff "([^"]+)" "([^"]+)"/).slice(1) : call.args.slice(1));
 const CODE = abs('VS Code', 'bin', WIN ? 'code.cmd' : 'code');
 
@@ -43,6 +43,25 @@ test('editorCandidates on a Mac tries the Applications folders first, then PATH 
   assert.ok(list.includes('/opt/bin/code-insiders'));
   assert.ok(!list.some(p => p.startsWith('relative') || p.startsWith('/gone')), 'a relative or missing PATH entry is never searched');
   assert.equal(new Set(list).size, list.length);
+});
+
+test('editorCandidates on Linux tries PATH folders that exist, then where snap and flatpak put it', () => {
+  const env = { HOME: '/home/me', PATH: '/usr/bin:relative/bin:/gone:/home/me/.local/bin' };
+  const list = E.editorCandidates(env, dir => dir !== '/gone', 'linux');
+  assert.equal(list[0], '/usr/bin/code');
+  assert.ok(list.includes('/usr/bin/codium'));
+  assert.ok(list.includes('/home/me/.local/bin/cursor'));
+  assert.ok(list.indexOf('/snap/bin/code') > list.indexOf('/home/me/.local/bin/codium'), 'PATH before the fixed installs');
+  assert.ok(list.includes('/home/me/.local/share/flatpak/exports/bin/com.visualstudio.code'));
+  assert.ok(!list.some(p => p.startsWith('relative') || p.startsWith('/gone')), 'a relative or missing PATH entry is never searched');
+  assert.ok(!list.some(p => p.endsWith('.cmd') || p.includes('.app/')), 'no Windows or Mac launchers');
+  assert.equal(new Set(list).size, list.length);
+});
+
+test('findEditor on Linux takes the first launcher that exists', () => {
+  const env = { HOME: '/home/me', PATH: '/usr/bin' };
+  assert.equal(E.findEditor(env, p => p === '/snap/bin/code', () => true, 'linux'), '/snap/bin/code');
+  assert.equal(E.findEditor(env, () => false, () => true, 'linux'), null);
 });
 
 test('findEditor on a Mac takes the first launcher that exists', { skip: process.platform !== 'darwin' && 'Mac-only: findEditor reads this OS' }, () => {
@@ -150,7 +169,7 @@ test('open writes both sides and diffs against the real file when it is unchange
       assert.match(s.calls[0].exe, /cmd\.exe$/i);
       assert.deepEqual(s.calls[0].args.slice(0, 3), ['/d', '/s', '/c']);
     } else {
-      assert.equal(s.calls[0].exe, CODE, 'a Mac starts the launcher itself, no shell');
+      assert.equal(s.calls[0].exe, CODE, 'off Windows the launcher starts itself, no shell');
       assert.equal(s.calls[0].args[0], '--diff');
     }
     const [left, right] = diffSides(s.calls[0]);
@@ -228,7 +247,7 @@ test('openFolder starts the editor on the folder, detached, from that folder', (
       assert.equal(s.calls[0].args[3], `""${CODE}" "${dir}""`);
       assert.equal(s.calls[0].opts.windowsHide, true);
     } else {
-      assert.equal(s.calls[0].exe, CODE, 'a Mac starts the launcher itself, no shell');
+      assert.equal(s.calls[0].exe, CODE, 'off Windows the launcher starts itself, no shell');
       assert.deepEqual(s.calls[0].args, [dir]);
     }
     assert.equal(s.calls[0].opts.cwd, dir);

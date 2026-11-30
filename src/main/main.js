@@ -1,4 +1,7 @@
 const { app, ipcMain: electronIpcMain, screen, session: electronSession, powerMonitor } = require('electron');
+// Linux under Wayland: start again as an X11 app (XWayland), before anything else, the
+// single-instance lock above all. The packaged launcher already passes the switch.
+require('./linux-display').relaunchUnderX11();
 // e2e runs only: every window off screen, never focused over your app. First, so every
 // module that takes BrowserWindow from require('electron') gets the one that does it.
 if (require('./test-desktop').keepsOffScreen(process.env, app.isPackaged)) require('./offscreen-windows').keepOffScreen(require('electron'));
