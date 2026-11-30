@@ -10,9 +10,14 @@
 // until someone sets a number by hand. No field at all means everyone, which is
 // how a finished rollout ends and what every older release already says.
 //
-//   node scripts/rollout.js start <latest.yml>   the release workflow, before publishing
-//   node scripts/rollout.js set <percent> [tag]  by hand: 0 halts, 100 finishes
-//   node scripts/rollout.js step                 every 15 minutes: the next stage, if it's due
+//   node scripts/rollout.js start <latest.yml>...  the release workflow, before publishing
+//   node scripts/rollout.js set <percent> [tag]    by hand: 0 halts, 100 finishes
+//   node scripts/rollout.js step                   every 15 minutes: the next stage, if it's due
+//
+// A release has an update file per platform: latest.yml (Windows), latest-mac.yml,
+// latest-linux.yml, latest-linux-arm64.yml. set and step act on every one there,
+// so a halt stops them all; one with no stagingPercentage (a Mac release that
+// wasn't started staged) stays at everyone.
 //
 // The pure parts are tested in test/rollout.test.js. set and step need gh.
 const { execFileSync } = require('child_process');
@@ -50,14 +55,17 @@ function nextPercent(current, hours) {
 
 const gh = args => execFileSync('gh', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] });
 
-function readRemote(tag) {
-  return gh(['release', 'download', tag, '--pattern', 'latest.yml', '--output', '-']);
+/** The update files among a release's assets: latest.yml and latest-<platform>.yml. Pure. */
+const updateFiles = names => names.filter(n => /^latest(-[a-z0-9-]+)?\.yml$/.test(n)).sort();
+
+function readRemote(tag, name = 'latest.yml') {
+  return gh(['release', 'download', tag, '--pattern', name, '--output', '-']);
 }
 
-function upload(tag, text) {
+function upload(tag, text, name = 'latest.yml') {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'shellby-rollout-'));
   try {
-    const file = path.join(dir, 'latest.yml');
+    const file = path.join(dir, name);
     fs.writeFileSync(file, text);
     gh(['release', 'upload', tag, file, '--clobber']);
   } finally {
@@ -86,17 +94,22 @@ function replaceSafely(io, text, previous, tries = UPLOAD_TRIES) {
   throw new Error(`latest.yml put back as it was, the change didn't land: ${last.message}`);
 }
 
-function writeRemote(tag, text, previous) {
-  replaceSafely({ put: t => upload(tag, t), get: () => readRemote(tag) }, text, previous);
+function writeRemote(tag, text, previous, name = 'latest.yml') {
+  replaceSafely({ put: t => upload(tag, t, name), get: () => readRemote(tag, name) }, text, previous);
 }
 
 function latestRelease() {
   return JSON.parse(gh(['release', 'view', '--json', 'tagName,publishedAt']));
 }
 
-function start(file) {
-  fs.writeFileSync(file, withPercent(fs.readFileSync(file, 'utf8'), STAGES[0].percent));
-  console.log(`${file}: rollout starts at ${STAGES[0].percent}%`);
+/** The update files on a release. */
+const remoteFiles = tag => updateFiles(JSON.parse(gh(['release', 'view', tag, '--json', 'assets'])).assets.map(a => a.name));
+
+function start(...files) {
+  for (const file of files) {
+    fs.writeFileSync(file, withPercent(fs.readFileSync(file, 'utf8'), STAGES[0].percent));
+    console.log(`${file}: rollout starts at ${STAGES[0].percent}%`);
+  }
 }
 
 /** A percent as typed. Strict, because Number(' ') is 0, and 0 halts a release. */
@@ -108,27 +121,32 @@ function parsePercent(text) {
 function set(percentText, tagArg) {
   const percent = parsePercent(percentText);
   const tag = tagArg || latestRelease().tagName;
-  const text = readRemote(tag);
-  writeRemote(tag, withPercent(text, percent), text);
-  console.log(`${tag}: rollout set to ${percent}%`);
+  for (const name of remoteFiles(tag)) {
+    const text = readRemote(tag, name);
+    writeRemote(tag, withPercent(text, percent), text, name);
+    console.log(`${tag} ${name}: rollout set to ${percent}%`);
+  }
 }
 
 function step() {
   const { tagName, publishedAt } = latestRelease();
-  const text = readRemote(tagName);
-  const current = percentOf(text);
   const hours = (Date.now() - new Date(publishedAt).getTime()) / HOUR;
-  const next = nextPercent(current, hours);
-  if (next === null) return console.log(`${tagName}: staying at ${current === null ? '100' : current}% (${hours.toFixed(1)} h old)`);
-  writeRemote(tagName, withPercent(text, next), text);
-  console.log(`${tagName}: rollout moved from ${current}% to ${next}%`);
+  for (const name of remoteFiles(tagName)) {
+    const text = readRemote(tagName, name);
+    const current = percentOf(text);
+    const next = nextPercent(current, hours);
+    if (next === null) { console.log(`${tagName} ${name}: staying at ${current === null ? '100' : current}% (${hours.toFixed(1)} h old)`); continue; }
+    writeRemote(tagName, withPercent(text, next), text, name);
+    console.log(`${tagName} ${name}: rollout moved from ${current}% to ${next}%`);
+  }
 }
 
-function main([command, a, b]) {
-  if (command === 'start' && a) return start(a);
+function main([command, ...rest]) {
+  const [a, b] = rest;
+  if (command === 'start' && a) return start(...rest);
   if (command === 'set' && a) return set(a, b);
   if (command === 'step') return step();
-  throw new Error('Use: rollout.js start <latest.yml> | set <percent> [tag] | step');
+  throw new Error('Use: rollout.js start <latest.yml>... | set <percent> [tag] | step');
 }
 
 if (require.main === module) {
@@ -140,4 +158,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { STAGES, percentOf, withPercent, dueAt, nextPercent, parsePercent, replaceSafely };
+module.exports = { STAGES, percentOf, withPercent, dueAt, nextPercent, parsePercent, replaceSafely, updateFiles };

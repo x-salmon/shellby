@@ -1,7 +1,7 @@
 const { app, ipcMain: electronIpcMain, screen, session: electronSession, powerMonitor } = require('electron');
-// Linux under Wayland: start again as an X11 app (XWayland), before anything else, the
-// single-instance lock above all. The packaged launcher already passes the switch.
-require('./linux-display').relaunchUnderX11();
+// Linux: start again with what Chromium must be told up front (X11 under Wayland; no sandbox
+// for an AppImage where the kernel blocks it), before anything else, the single-instance lock above all.
+require('./linux-display').relaunchForLinux();
 // e2e runs only: every window off screen, never focused over your app. First, so every
 // module that takes BrowserWindow from require('electron') gets the one that does it.
 if (require('./test-desktop').keepsOffScreen(process.env, app.isPackaged)) require('./offscreen-windows').keepOffScreen(require('electron'));
@@ -358,6 +358,7 @@ if (!PRIMARY) app.exit(0);
 // A second launch bowing out doesn't write it: this line is where the crash
 // report's "the run before" begins (crash-report.js previousLogTail).
 else log.info(`Shellby ${app.getVersion()} starting`, `${process.platform} ${os.release()}, electron ${process.versions.electron}`);
+if (PRIMARY && require('./linux-display').sandboxOff()) log.warn('running without the renderer sandbox', require('./linux-display').sandboxOff());
 // Sentry, held back by the user's answer, from the first moment (wiring/crash.js).
 // Not share(): lastRun and sentry are already on shared, as null until now.
 Object.assign(shared, startCrashReports(PRIMARY));

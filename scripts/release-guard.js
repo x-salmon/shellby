@@ -61,10 +61,11 @@ function checkExistingRelease(release, tag) {
 }
 
 /**
- * The files a release needs for download and for auto-update. mac: whether the
- * Mac build made it (release.yml's mac job): a failed one doesn't hold Windows back.
+ * The files a release needs for download and for auto-update. mac, linux: whether
+ * those builds made it (release.yml's mac and linux jobs): a failed one doesn't
+ * hold Windows back.
  */
-function requiredAssets(version, { mac = true } = {}) {
+function requiredAssets(version, { mac = true, linux = true } = {}) {
   return [
     'latest.yml',
     `Shellby-Setup-${version}.exe`,
@@ -80,13 +81,23 @@ function requiredAssets(version, { mac = true } = {}) {
       `Shellby-${version}-arm64.zip`,
       `Shellby-${version}-x64.zip`,
     ] : []),
+    // Linux's (release.yml's linux jobs): an AppImage (which updates itself) and a .deb each.
+    ...(linux ? [
+      'latest-linux.yml',
+      'latest-linux-arm64.yml',
+      `Shellby-${version}-x86_64.AppImage`,
+      `Shellby-${version}-arm64.AppImage`,
+      `Shellby-${version}-amd64.deb`,
+      `Shellby-${version}-arm64.deb`,
+      'SHA256SUMS-linux.txt',
+    ] : []),
   ];
 }
 
 /** Before publishing: every required file is attached. */
-function checkAssets(names, version, { mac = true } = {}) {
+function checkAssets(names, version, { mac = true, linux = true } = {}) {
   const have = new Set(names || []);
-  const missing = requiredAssets(version, { mac }).filter(n => !have.has(n));
+  const missing = requiredAssets(version, { mac, linux }).filter(n => !have.has(n));
   return missing.length ? `The draft release is missing ${missing.join(', ')}. Not publishing.` : null;
 }
 
@@ -424,7 +435,7 @@ async function main(step, args) {
     if (!release) problems.push(`There's no release ${tag} to publish.`);
     else if (!release.isDraft) problems.push(`Release ${tag} was published by something else mid-run. Not touching it.`);
     else {
-      const assetProblem = checkAssets(release.assets.map(a => a.name), version, { mac: process.env.MAC_BUILT !== 'false' });
+      const assetProblem = checkAssets(release.assets.map(a => a.name), version, { mac: process.env.MAC_BUILT !== 'false', linux: process.env.LINUX_BUILT !== 'false' });
       problems.push(assetProblem || checkLatestYml(run('gh', ['release', 'download', tag, '--pattern', 'latest.yml', '--output', '-']), version));
     }
   } else {

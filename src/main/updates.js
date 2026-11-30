@@ -69,12 +69,15 @@ const underRoot = (exe, root) => !!root
   && exe.startsWith(`${win32.normalize(root).toLowerCase().replace(/\\+$/, '')}\\apps\\shellby\\`);
 
 /**
- * Who installed this copy, when it isn't our own installer: 'scoop' or null.
+ * Who installed this copy, when it isn't our own installer: 'scoop', 'package' or null.
  * Scoop unpacks the app under <root>\apps\shellby\ and updates it with
  * `scoop update`; electron-updater would install a second copy beside it.
+ * On Linux electron-updater can only replace an AppImage ($APPIMAGE says this is
+ * one): any other copy is a distribution's package's, or one you unpacked.
  */
-function installedBy(execPath, env = process.env) {
+function installedBy(execPath, env = process.env, platform = process.platform) {
   if (!execPath) return null;
+  if (platform === 'linux') return env.APPIMAGE ? null : 'package';
   const exe = win32.normalize(String(execPath)).toLowerCase();
   if (SCOOP_APP.test(exe) || underRoot(exe, env.SCOOP) || underRoot(exe, env.SCOOP_GLOBAL)) return 'scoop';
   return null;
@@ -82,7 +85,7 @@ function installedBy(execPath, env = process.env) {
 
 /**
  * States: `off` (a dev run, no updater at all) · `scoop` (Scoop updates this
- * copy, so we never ask) · `idle` (not asked yet) ·
+ * copy, so we never ask) · `package` (on Linux, not an AppImage: the same) · `idle` (not asked yet) ·
  * `checking` · `current` (nothing newer) · `downloading` · `ready` (downloaded,
  * waiting for a restart) · `error` (until the next check). `rechecking` rides
  * along with `ready`: a look for anything newer, behind the install button.
@@ -283,7 +286,7 @@ class Updates extends EventEmitter {
 
 /** One line for the tray menu, which has no room for a status line and a button. */
 function trayLabel(view) {
-  if (!view || view.state === 'off' || view.state === 'scoop') return null;
+  if (!view || view.state === 'off' || view.state === 'scoop' || view.state === 'package') return null;
   if (view.state === 'ready') return `Update to ${view.version || 'the new version'} and restart`;
   if (view.state === 'downloading') return `Downloading update… ${view.percent}%`;
   if (view.state === 'checking') return 'Checking for updates…';

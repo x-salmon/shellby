@@ -1,7 +1,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { EventEmitter } = require('events');
-const { Updates, trayLabel, installedBy, plainError, reopenAfterUpdate, isNewer, RETRY_AFTER, EVERY, REOPEN_WAIT_MS } = require('../src/main/updates');
+const { Updates, trayLabel, installedBy: installedByOn, plainError, reopenAfterUpdate, isNewer, RETRY_AFTER, EVERY, REOPEN_WAIT_MS } = require('../src/main/updates');
 
 // Stands in for electron-updater: emits what it's told to, records the rest.
 class FakeUpdater extends EventEmitter {
@@ -370,6 +370,7 @@ test('pressing check twice only asks once', async () => {
 
 test('a Scoop install is spotted by its path, under the default root or a custom one', () => {
   const p = String.raw;
+  const installedBy = (exe, env) => installedByOn(exe, env, 'win32');
   assert.equal(installedBy(p`C:\Users\a\scoop\apps\shellby\current\Shellby.exe`, {}), 'scoop');
   assert.equal(installedBy(p`C:\Users\a\scoop\apps\shellby\0.66.0\Shellby.exe`, {}), 'scoop');
   assert.equal(installedBy(p`D:\tools\apps\shellby\current\Shellby.exe`, { SCOOP: 'D:\\tools\\' }), 'scoop');
@@ -403,4 +404,12 @@ test('after "Update and restart", only the version being installed opens the pan
   assert.deepEqual(reopenAfterUpdate({ ...flag, at: now - REOPEN_WAIT_MS }, '0.89.0', now), { open: false, clear: true }, 'an install that never arrived is forgotten');
   assert.deepEqual(reopenAfterUpdate(true, '0.91.0', now), { open: true, clear: true }, 'the flag older versions wrote still works');
   assert.deepEqual(reopenAfterUpdate({ version: null, at: now }, '0.91.0', now), { open: true, clear: true }, 'one with no version named');
+});
+
+test('on Linux only an AppImage updates itself; any other copy is a package\'s', () => {
+  assert.equal(installedByOn('/tmp/.mount_ShellbXYZ/shellby', { APPIMAGE: '/home/me/Shellby-1.0.0-x86_64.AppImage' }, 'linux'), null);
+  assert.equal(installedByOn('/opt/Shellby/shellby', {}, 'linux'), 'package');
+  const u = new Updates({ updater: { on() {} }, managedBy: 'package' });
+  assert.equal(u.state, 'package');
+  assert.equal(u.updater, null, 'never asks GitHub, never installs');
 });

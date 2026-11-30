@@ -174,6 +174,10 @@
     $('ambientSelect').value = ['off', 'surf', 'tidepool'].includes(state.settings.ambient) ? state.settings.ambient : 'off';
     $('soundVolumeSelect').value = [25, 60, 100].includes(state.settings.soundVolume) ? String(state.settings.soundVolume) : '60';
     $('crashReportsRow').hidden = !state.settings.crashReportsAvailable;
+    // Linux: an AppImage on a kernel that blocks Chromium's sandbox runs without it (linux-display.js).
+    const sandboxNote = $('sandboxOffNote');
+    sandboxNote.hidden = !state.settings.sandboxOff;
+    sandboxNote.textContent = state.settings.sandboxOff ? `Running without Chromium's sandbox. ${state.settings.sandboxOff}` : '';
     $('crashReportsSelect').value = ['ask', 'always', 'never'].includes(state.settings.crashReports) ? state.settings.crashReports : 'ask';
     // His temperament, picked once from your install and kept (src/main/voice.js).
     const t = state.life?.temperament;

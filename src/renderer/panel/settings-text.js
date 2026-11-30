@@ -95,6 +95,7 @@
     idle: () => 'Shellby updates himself from GitHub Releases.',
     off: () => 'Updates run in the installed app.',
     scoop: () => 'Scoop keeps Shellby up to date: run scoop update shellby.',
+    package: () => "This copy isn't an AppImage, so it doesn't update itself: get the new one from your package manager or the downloads page.",
   };
   const UPDATE_BUTTON = { checking: () => 'Checking…', downloading: u => `${u.percent}%`, ready: () => 'Restart and update' };
   const updateStatus = (u, relTime) => (UPDATE_STATUS[u.state] || UPDATE_STATUS.idle)(u, relTime);

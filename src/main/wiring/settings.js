@@ -13,7 +13,7 @@ function wireSettings(d) {
   function panelSettings() {
     const { spendLedger: _ledger, cacheDays: _c, cacheBreaks: _cb, setupWeights: _s, leanUsed: _u, pluginCosts: _p, mcpSeen: _m, pluginEnabledAt: _e, turnCosts: _t, readNudges: _rn, telemetryDays: _td, phoneTasksSecret: _pt, usageByHost: _ub, hubPeers: _hp, hubSeen: _hs, ...rest } = workmode.effective(d.config.data);
     // otherUsage: computers signed in to another Claude account, and how full their plans are (wiring/sessions.js).
-    return { ...rest, dockOrder: workmode.behaviour(d.config.data).dock, crashReportsAvailable: !!d.sentry, otherUsage: d.otherUsage?.() || [] }; // no DSN in this build: the Settings row stays hidden
+    return { ...rest, dockOrder: workmode.behaviour(d.config.data).dock, crashReportsAvailable: !!d.sentry, otherUsage: d.otherUsage?.() || [], sandboxOff: require('../linux-display').sandboxOff() }; // no DSN in this build: the Settings row stays hidden
   }
 
   // -> whether the new hotkey is registered (no hotkey at all counts as yes).

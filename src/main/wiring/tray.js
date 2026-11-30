@@ -89,7 +89,7 @@ function wireTray(d) {
       '',
       '### Shellby',
       `- Version: ${app.getVersion()}${app.isPackaged ? '' : ' (dev build)'}`,
-      `- OS: ${osName()} (${process.arch})`,
+      `- OS: ${osName()} (${process.arch})${require('../linux-display').sandboxOff() ? ', no renderer sandbox' : ''}`,
       `- Electron: ${process.versions.electron}`,
       `- Claude Code: ${d.claudeStatus?.installed ? `${d.claudeStatus.version || 'found'}${d.claudeStatus.loggedIn ? ', signed in' : ', not signed in'}` : 'not found'}`,
       `- Mode: ${d.config?.get('crabOnly') ? 'just the crab' : d.config?.get('mode') || 'unknown'}${d.config?.get('workMode') && !d.config?.get('crabOnly') ? ', Work mode' : ''}`,

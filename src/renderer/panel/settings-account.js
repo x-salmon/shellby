@@ -190,7 +190,7 @@
     const btn = $('updateBtn');
     // A dev run (npm start) has no updater at all, and Scoop does its own;
     // a button there would lie.
-    btn.hidden = u.state === 'off' || u.state === 'scoop';
+    btn.hidden = u.state === 'off' || u.state === 'scoop' || u.state === 'package';
     btn.textContent = T.updateButton(u);
     btn.classList.toggle('primary', ready);
     btn.classList.toggle('ghost', !ready);

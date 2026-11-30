@@ -84,10 +84,84 @@ jobs:
           cat SHA256SUMS-mac.txt
           gh release upload "$GITHUB_REF_NAME" SHA256SUMS-mac.txt --clobber
 
-  release:
+  # The Linux build: an AppImage (which updates itself) and a .deb (whose AppArmor
+  # profile keeps Chromium's sandbox on Ubuntu), for x64 and arm64, onto the
+  # draft with latest-linux.yml and latest-linux-arm64.yml, started staged like
+  # Windows'. After the Mac job, so the two never race to create the draft.
+  linux:
     needs: mac
-    # Windows goes out whether or not the Mac build made it; the guard then
-    # doesn't ask for the Mac files (MAC_BUILT below), and the run is still red.
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+      - name: Check the tag matches package.json
+        shell: bash
+        run: |
+          v="$(node -p "require('./package.json').version")"
+          [ "v$v" = "$GITHUB_REF_NAME" ] || { echo "::error::Tag $GITHUB_REF_NAME isn't v$v"; exit 1; }
+      - run: npm ci
+      # npm installs koffi's native part for this runner's chip only: the arm64
+      # build needs the other one beside it.
+      - name: Add koffi for arm64
+        shell: bash
+        run: |
+          v="$(node -p "require('./node_modules/koffi/package.json').version")"
+          npm pack "@koromix/koffi-linux-arm64@$v" --silent
+          mkdir -p node_modules/@koromix/koffi-linux-arm64
+          tar -xzf koromix-koffi-linux-arm64-*.tgz -C node_modules/@koromix/koffi-linux-arm64 --strip-components=1
+          rm koromix-koffi-linux-arm64-*.tgz
+      # The Mac job makes the draft; if it failed before that, this one does.
+      - name: Create draft release
+        shell: bash
+        run: |
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || \
+            gh release create "$GITHUB_REF_NAME" --draft --title "Shellby ${GITHUB_REF_NAME#v}" --notes-file .github/release-notes.md
+      - name: Build and upload
+        run: npx electron-builder --linux --x64 --arm64 --publish always
+      - name: Start the rollout
+        shell: bash
+        run: |
+          node scripts/rollout.js start dist/latest-linux.yml dist/latest-linux-arm64.yml
+          gh release upload "$GITHUB_REF_NAME" dist/latest-linux.yml dist/latest-linux-arm64.yml --clobber
+      - name: Upload Linux checksums
+        shell: bash
+        run: |
+          cd dist
+          sha256sum Shellby-*.AppImage Shellby-*.deb > SHA256SUMS-linux.txt
+          cat SHA256SUMS-linux.txt
+          gh release upload "$GITHUB_REF_NAME" SHA256SUMS-linux.txt --clobber
+      # Linux has no OS code signing: checksums, and provenance from this run's
+      # identity (`gh attestation verify <AppImage> -R x-salmon/shellby`).
+      - name: Attest build provenance
+        id: attest
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            dist/Shellby-*.AppImage
+            dist/Shellby-*.deb
+      - name: Upload the provenance
+        shell: bash
+        env:
+          BUNDLE: ${{ steps.attest.outputs.bundle-path }}
+        run: |
+          f="dist/Shellby-${GITHUB_REF_NAME#v}-linux.intoto.jsonl"
+          cp "$BUNDLE" "$f"
+          gh release upload "$GITHUB_REF_NAME" "$f" --clobber
+
+  release:
+    needs: [mac, linux]
+    # Windows goes out whether or not the Mac and Linux builds made it; the guard
+    # then doesn't ask for their files (MAC_BUILT, LINUX_BUILT below), and the run is still red.
     if: ${{ !cancelled() }}
     runs-on: windows-latest
     permissions:
@@ -326,6 +400,7 @@ jobs:
       - name: Check the draft before publishing
         env:
           MAC_BUILT: ${{ needs.mac.result == 'success' }}
+          LINUX_BUILT: ${{ needs.linux.result == 'success' }}
         run: node scripts/release-guard.js verify
       - name: Publish release
         shell: bash

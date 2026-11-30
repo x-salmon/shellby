@@ -124,3 +124,10 @@ test('the release starts the rollout before the draft is checked and published',
   assert.ok(rollout > yml.indexOf('Upload the signed files'), 'after SignPath rewrites latest.yml');
   assert.ok(rollout < yml.indexOf('release-guard.js verify'), 'before the guard reads the draft');
 });
+
+test('every platform\'s update file is rolled out, and nothing else on the release', () => {
+  const { updateFiles } = require('../scripts/rollout');
+  const assets = ['Shellby-Setup-1.0.0.exe', 'latest.yml', 'latest-mac.yml', 'latest-linux.yml', 'latest-linux-arm64.yml', 'Shellby-1.0.0-x86_64.AppImage', 'SHA256SUMS.txt', 'latest.yml.blockmap'];
+  assert.deepEqual(updateFiles(assets), ['latest-linux-arm64.yml', 'latest-linux.yml', 'latest-mac.yml', 'latest.yml']);
+  assert.deepEqual(updateFiles([]), []);
+});
