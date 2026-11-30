@@ -25,6 +25,12 @@ function wireSettings(d) {
 
   function applyLoginItem(open) {
     if (!app.isPackaged) return; // dev runs would register electron.exe itself
+    // Linux has no login items: an autostart entry instead (linux-desktop.js).
+    if (process.platform === 'linux') {
+      const ok = require('../linux-desktop').setOpenAtLogin(!!open, { icon: path.join(d.ROOT, 'assets', 'icon.png') });
+      if (!ok) d.log.warn("couldn't change the autostart entry");
+      return;
+    }
     app.setLoginItemSettings({ openAtLogin: !!open });
   }
 

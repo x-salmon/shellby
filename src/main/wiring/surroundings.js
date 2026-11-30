@@ -259,7 +259,9 @@ function wireSurroundings(d) {
       cursor: () => screen.getCursorScreenPoint(),
       throws: () => d.wardrobe?.stats.timesThrown || 0,
       firstDay: () => { const days = d.wardrobe?.stats.activeDays || []; return days.length ? new Date(`${days[0]}T12:00:00`).getTime() : null; },
-      readMic: watchesDesktop(process.env, app.isPackaged) ? readMic : null, // a test run ignores whoever has the mic (test-desktop.js)
+      // Windows' list only (a test run ignores whoever has the mic, test-desktop.js): elsewhere
+      // there's nothing to read, and asking every 20 seconds would only spawn a failing reg.exe.
+      readMic: process.platform === 'win32' && watchesDesktop(process.env, app.isPackaged) ? readMic : null,
       ownExes: () => [process.execPath],
       bootAt: () => Date.now() - os.uptime() * 1000, // mic sessions older than this are stale (surroundings.js)
       ownPids: () => [process.pid],

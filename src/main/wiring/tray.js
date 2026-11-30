@@ -269,6 +269,7 @@ function wireTray(d) {
       });
       return;
     }
+    if (process.platform === 'linux') return linuxMenu();
     d.tray.on('click', () => { d.reachedForShellby(); d.showPanel(); });
     d.tray.on('right-click', () => {
       d.reachedForShellby(); // its menu's items open the panel too
@@ -277,6 +278,22 @@ function wireTray(d) {
         .catch(e => d.log.warn("couldn't open the tray menu", e?.message));
     });
   }
+
+  // Linux trays (StatusNotifierItem) never say they were clicked, and can't be
+  // made to pop a menu up: the menu is set beforehand, with the panel first, and
+  // rebuilt now and then (and on refreshMenu) so what it says stays current.
+  const LINUX_MENU_MS = 15000;
+  function linuxMenu() {
+    const show = { label: 'Show Shellby', click: () => { d.reachedForShellby(); d.showPanel(); } };
+    const set = () => buildMenu()
+      .then(menu => { if (d.tray && !d.tray.isDestroyed()) d.tray.setContextMenu(Menu.buildFromTemplate([show, { type: 'separator' }, ...menu.items])); })
+      .catch(e => d.log.warn("couldn't build the tray menu", e?.message));
+    set();
+    setInterval(set, LINUX_MENU_MS).unref?.();
+    linuxRefresh = set;
+  }
+  let linuxRefresh = () => Promise.resolve();
+  const refreshMenu = () => linuxRefresh();
 
   async function quit() {
     // Dev servers keep running unless you chose otherwise; the first time, he says so.
@@ -362,7 +379,7 @@ function wireTray(d) {
   }
 
   return {
-    askForIdea, askToSend, buildMenu, createTray, drainCrashQueue, reportProblem, reportUncleanExit, suggestIdea,
+    askForIdea, askToSend, buildMenu, refreshMenu, createTray, drainCrashQueue, reportProblem, reportUncleanExit, suggestIdea,
     setupUpdates, updateView, panelBooted, quit,
   };
 }

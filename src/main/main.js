@@ -364,7 +364,14 @@ Object.assign(shared, startCrashReports(PRIMARY));
 
 // shellby:// links ("Add to Shellby" on the community gallery). Dev runs only
 // register when asked, so they don't hijack the links from an installed Shellby.
-if (!CAPTURE) {
+if (!CAPTURE && process.platform === 'linux') {
+  // Linux: links go by the desktop entry, which an AppImage writes for itself.
+  app.setDesktopName(require('./linux-desktop').FILE);
+  if (app.isPackaged) {
+    const launcher = require('./linux-desktop').installLauncher({ iconSource: path.join(ROOT, 'assets', 'icon.png') });
+    if (launcher === 'written' || launcher === 'failed') log.info('desktop entry', launcher);
+  }
+} else if (!CAPTURE) {
   if (app.isPackaged) app.setAsDefaultProtocolClient(PROTOCOL);
   else if (process.env.SHELLBY_REGISTER_PROTOCOL === '1') app.setAsDefaultProtocolClient(PROTOCOL, process.execPath, [path.resolve(ROOT)]);
 }
@@ -518,6 +525,16 @@ app.whenReady().then(() => {
       if (ending) clearTimeout(ending);
       ending = setTimeout(() => { ending = null; crashReport.markEnding(LOG_DIR, false); }, crashReport.ENDING_GRACE_MS);
     });
+  }
+  // Linux: the screen locking and the session ending come from logind (linux-session.js),
+  // said the way Electron says them elsewhere, so the listeners above and in
+  // away-service and windows hear them too.
+  if (process.platform === 'linux' && !CAPTURE) {
+    const stopSession = require('./linux-session').watchSession({
+      powerMonitor, log,
+      onShutdown: () => { shared.stillGate?.flush(); crashReport.markEnding(LOG_DIR); },
+    });
+    app.on('will-quit', stopSession);
   }
   reportUncleanExit();
   // Answers given before a restart still apply: walk the queue once so what was

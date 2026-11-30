@@ -394,6 +394,8 @@ function wireTimetrack(d) {
       keep(n);
       n.show();
     };
+    // The themed look is Windows' toast XML: elsewhere it posts an empty notification.
+    if (process.platform !== 'win32') return plain();
     if (toastArt === undefined) toastArt = toast.prepareArt(path.join(d.ROOT, 'assets', 'toast'), path.join(app.getPath('userData'), 'toast-art'));
     if (!toastArt) return plain();
     const n = new Notification({ toastXml: toast.xml({ title: title.slice(0, 80), body, tone, action: onClick ? action : null, artDir: toastArt }) });

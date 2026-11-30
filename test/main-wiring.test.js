@@ -16,7 +16,7 @@ const userData = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 's
 const electron = installFakeElectron({ userData });
 const noop = () => {};
 Object.assign(electron.app, {
-  on: noop, once: noop, quit: noop, exit: noop, setPath: noop, setAppUserModelId: noop, setAsDefaultProtocolClient: noop,
+  on: noop, once: noop, quit: noop, exit: noop, setPath: noop, setAppUserModelId: noop, setAsDefaultProtocolClient: noop, setDesktopName: noop,
   requestSingleInstanceLock: () => true, getVersion: () => '0.0.0', whenReady: () => new Promise(noop),
 });
 electron.powerMonitor = { on: noop };

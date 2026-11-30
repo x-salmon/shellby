@@ -36,11 +36,26 @@ include most GNOME apps and browsers. On an X11 desktop everything works.
 | Click-through | Electron's `forward` doesn't exist on Linux, so `desktop/mouse-through.js` polls the cursor while a window ignores the mouse and hands the page the moves it would have had | Done; checked on Xvfb |
 | Desktop layer, perching, on top | His windows are `focusable: false`, which Electron makes override-redirect on X11: the window manager never manages them and ignores requests about them. So they're stacked directly (`ConfigureWindow`) against each app's frame: just above the desktop's icons (or the very bottom), just above the frame he's perched on, or over every app. A light watch puts him back when the window manager raises something over him, and leaves other apps' menus and tooltips alone | Done; checked under Openbox. GNOME (Mutter, XWayland) and KDE still to try |
 | Units | X reports physical pixels; `desktop/units.js` divides by the one scale factor | Done |
-| Tray, open at login, `shellby://` | SNI `setContextMenu`, `~/.config/autostart`, a desktop entry | To do |
+| Tray | Linux trays (StatusNotifierItem) don't say they were clicked: the menu is set beforehand, "Show Shellby" first, and rebuilt every 15 s. Stock GNOME shows none without the AppIndicator extension | Done |
+| Open at login | `~/.config/autostart/shellby.desktop`, pointing at the AppImage | Done |
+| `shellby://`, the app menu | An AppImage writes its own `~/.local/share/applications/shellby.desktop` (and icon), rewritten when it moves, and claims the link with `xdg-mime` | Done |
+| Screen locked, session ending | Electron says neither on Linux: `linux-session.js` listens to logind (`gdbus monitor`) and says `lock-screen` / `unlock-screen` on powerMonitor, and marks a shutdown as no crash | Done; parsing checked against real gdbus output |
+| Secrets | `safeStorage` uses the keyring (libsecret, KWallet). With none, Electron 45 says encryption isn't available, so nothing is saved in plain text and the panel says why | Checked: no code needed |
+| Notifications | Plain ones: the themed look is Windows' toast XML | Done |
 | Terminal, ssh, the `shellby` command, Health | Linux paths and tools in place of the Windows ones | To do |
 | Panel wording and Windows-only controls | `body.os-linux`, a Linux word table | To do |
 | Packaging, updates, releases | AppImage, `latest-linux*.yml`, release-guard | To do |
 | CI | `linux`: the unit tests. Packaging and `e2e-linux` (under Xvfb) to come | Started |
+
+## Not on Linux (yet)
+
+Hidden rather than shown broken (`.win-only`, hidden by `body.os-linux`):
+
+- **Holding up a shutdown** while work is at risk. Linux asks for an inhibitor
+  *before* a shutdown (logind), where Windows asks each app at the time.
+- **Temperatures and fans, startup apps** in Health, **OpenRGB**, **Developer clutter**.
+- **Push-to-talk** dictation (no system recognizer), **Typing along**.
+- **Who has the microphone**: Windows' registry list; PipeWire could say.
 
 ## Developing on Linux
 
