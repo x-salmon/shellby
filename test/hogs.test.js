@@ -8,8 +8,8 @@ const { parseApproved, parseStartup, describeLocation, approvalScope, switchFor,
 const { HealthService } = require('../src/main/health/service');
 
 const MB = 1024 ** 2;
-// What a protected process is told: "Windows needs that one...", or macOS's on a Mac.
-const NEEDS = new RegExp(`${process.platform === 'darwin' ? 'macOS' : 'Windows'} needs`);
+// What a protected process is told: "Windows needs that one...", or macOS's or Linux's there.
+const NEEDS = new RegExp(`${{ darwin: 'macOS', linux: 'Linux' }[process.platform] || 'Windows'} needs`);
 
 // ------------------------------------------------------------------ processes
 
@@ -636,4 +636,12 @@ test("endGroup leaves a PID that became Shellby's own while the question was ope
   const r = await svc.endGroup('python');
   assert.equal(r.ended, 39);
   assert.equal(p.ended.includes(5015), false);
+});
+
+test('Linux\'s own session processes are protected, and the reader is ps there', async () => {
+  const { protectedReason, createProcessReader } = require('../src/main/health/hogs');
+  for (const name of ['gnome-shell', 'Xwayland', 'pipewire', 'systemd']) assert.match(protectedReason({ pid: 999999, name }, [1]), NEEDS, name);
+  if (process.platform !== 'linux') return;
+  const procs = await createProcessReader({ platform: 'linux' }).read();
+  assert.ok(Array.isArray(procs) && procs.some(p => p.pid === process.pid), 'this test runner is in the list');
 });

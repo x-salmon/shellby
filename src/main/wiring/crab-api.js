@@ -243,10 +243,11 @@ function wireCrabApi(d) {
   const cliTokenPath = () => clipath.tokenPath(app.getPath('userData'));
   // An isolated dev/test run keeps its copy of the command inside its own profile:
   // e2e-integrations installs and removes it, and must not delete the real one.
-  // A Mac's: ~/Library/Application Support/Shellby/bin.
+  // A Mac's: ~/Library/Application Support/Shellby/bin. Linux's: ~/.local/share/Shellby/bin.
   const cliBinDir = () => clipath.binDir(d.ISOLATED ? app.getPath('userData')
     : process.platform === 'darwin' ? app.getPath('appData')
-      : process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local'));
+      : process.platform === 'linux' ? require('../linux-desktop').xdgDirs().data
+        : process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local'));
 
   function cliSettings() {
     const raw = d.config.get('cli');
@@ -312,9 +313,11 @@ function wireCrabApi(d) {
       fs.mkdirSync(dir, { recursive: true });
       fs.copyFileSync(path.join(__dirname, '..', '..', 'cli', 'shellby.js'), path.join(dir, 'shellby.js'));
       fs.writeFileSync(path.join(dir, 'cli-version.json'), JSON.stringify({ version: app.getVersion() }));
-      fs.writeFileSync(path.join(dir, 'shellby.cmd'), clipath.cmdShim());
+      if (process.platform === 'win32') {
+        fs.writeFileSync(path.join(dir, 'shellby.cmd'), clipath.cmdShim());
+        fs.writeFileSync(path.join(dir, 'shellby.ps1'), clipath.ps1Shim());
+      }
       fs.writeFileSync(path.join(dir, 'shellby'), clipath.shShim(), { mode: 0o755 });
-      fs.writeFileSync(path.join(dir, 'shellby.ps1'), clipath.ps1Shim());
       if (!readCliToken()) fs.writeFileSync(cliTokenPath(), clipath.newToken(), { mode: 0o600 });
       const onPath = await addToUserPath(dir);
       d.config.set({ cli: { installed: true } });
@@ -360,7 +363,11 @@ function wireCrabApi(d) {
 
   // A Mac's shell profiles that get the line: ~/.zprofile always (zsh is the
   // Mac's shell), ~/.bash_profile only if it's already there.
-  const profiles = () => [path.join(os.homedir(), '.zprofile'), path.join(os.homedir(), '.bash_profile')]
+  // Linux: ~/.profile always (what a desktop session reads at login), and the others
+  // only if you have them (bash reads ~/.bash_profile instead of ~/.profile when there is one).
+  const profiles = () => (process.platform === 'linux'
+    ? [path.join(os.homedir(), '.profile'), path.join(os.homedir(), '.bash_profile'), path.join(os.homedir(), '.zprofile')]
+    : [path.join(os.homedir(), '.zprofile'), path.join(os.homedir(), '.bash_profile')])
     .filter((f, i) => i === 0 || fs.existsSync(f));
   /** A profile's text: '' when there's none, and a throw for any other trouble, so it's never overwritten blind. */
   const readText = f => {
@@ -392,7 +399,7 @@ function wireCrabApi(d) {
     // A dev or test run has its own profile; it must not edit the PATH the real
     // installed Shellby (and the person using this PC) depends on.
     if (d.ISOLATED) return false;
-    if (process.platform === 'darwin') return editProfiles(t => clipath.profileWith(t, dir));
+    if (process.platform === 'darwin' || process.platform === 'linux') return editProfiles(t => clipath.profileWith(t, dir));
     if (process.platform !== 'win32') return false;
     const current = await userPath();
     if (clipath.isOnPath(current, dir)) return true;
@@ -401,7 +408,7 @@ function wireCrabApi(d) {
 
   async function removeFromUserPath(dir) {
     if (d.ISOLATED) return false;
-    if (process.platform === 'darwin') return editProfiles(clipath.profileWithout);
+    if (process.platform === 'darwin' || process.platform === 'linux') return editProfiles(clipath.profileWithout);
     if (process.platform !== 'win32') return false;
     const current = await userPath();
     if (!clipath.isOnPath(current, dir)) return true;
@@ -410,7 +417,7 @@ function wireCrabApi(d) {
 
   function cliView() {
     // The command reaches him over the sessions port; with that off it can't.
-    return { ...cliSettings(), dir: cliBinDir(), available: process.platform === 'win32' || process.platform === 'darwin', listening: !!d.config.get('externalSessions') };
+    return { ...cliSettings(), dir: cliBinDir(), available: ['win32', 'darwin', 'linux'].includes(process.platform), listening: !!d.config.get('externalSessions') };
   }
 
   return { cliBinDir, cliView, createCrabApi, crabTool, getSelfAware, installCli, removeCli, sayText };

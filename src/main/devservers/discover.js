@@ -131,7 +131,8 @@ function found(listing, { roots = [], ownPids = new Set() } = {}) {
     if (have) { have.port = Math.min(have.port, l.port); continue; }
     const chain = chainOf(listing.procs, l.pid);
     const self = chain[0];
-    if (!self || !DEV_PROGRAMS.has(self.name)) continue;
+    // Windows names a program node.exe; Linux, node.
+    if (!self || !(DEV_PROGRAMS.has(self.name) || DEV_PROGRAMS.has(`${self.name}.exe`))) continue;
     if (chain.some(p => ownPids.has(p.pid))) continue;
     const r = rootOf(chain, want);
     if (!r) continue;

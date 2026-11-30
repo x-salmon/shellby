@@ -168,7 +168,7 @@ function launchPlans(/** @type {{ exe: string, cwd: string, sessionId?: string |
   if (prompt === null && !args && !isSessionId(sessionId)) return { ok: false, error: "That conversation's id doesn't look like Claude Code's, so Shellby won't put it on a command line." };
   if (!safePath(exe)) return { ok: false, error: 'Shellby can’t find Claude Code to run in the terminal.' };
   if (!safePath(cwd)) return { ok: false, error: "That conversation's folder has a name Shellby can't safely open a terminal in." };
-  // A Mac's Terminal, with the same arguments: handoff-mac.js.
+  // A Mac's Terminal or a Linux terminal, with the same arguments: a script (handoff-mac.js).
   if (!IS_WINDOWS) {
     const cli = args || (prompt ? [prompt] : ['--resume', /** @type {string} */ (sessionId)]);
     return { ok: true, mac: require('./handoff-mac').terminalScript({ exe, cwd, args: cli, scrub }), plans: [] };

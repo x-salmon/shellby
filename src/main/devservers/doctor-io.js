@@ -37,12 +37,16 @@ function readSmall(root, name, max = MAX_ENV_BYTES) {
  * }} [opts]
  */
 function whoHasPort(port, { info, image, run = execFile, platform = process.platform } = {}) {
+  /** @param {number[]} pids */
+  const describe = pids => pids.slice(0, 5).map(pid => {
+    const name = image?.(pid)?.name || '';
+    return { pid, name, createdAt: info?.(pid)?.createdAt || null, canStop: doctor.canStop(pid, name) };
+  });
   return new Promise(resolve => {
     if (!Number.isInteger(port) || port < 1 || port > 65535) return resolve([]);
-    const done = pids => resolve(pids.slice(0, 5).map(pid => {
-      const name = image?.(pid)?.name || '';
-      return { pid, name, createdAt: info?.(pid)?.createdAt || null, canStop: doctor.canStop(pid, name) };
-    }));
+    const done = pids => resolve(describe(pids));
+    // Linux reads its own /proc; there's no netstat.exe to ask.
+    if (platform === 'linux') return done(require('./proc-ports').pidsOnPort(port));
     if (platform === 'darwin') {
       // lsof exits 1 when nothing listens there: no answer, so no one.
       run(LSOF, ['-nP', `-iTCP:${port}`, '-sTCP:LISTEN', '-Fp'], { timeout: 8000, maxBuffer: 1024 * 1024 }, (err, out) =>

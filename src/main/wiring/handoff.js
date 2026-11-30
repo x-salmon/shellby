@@ -8,7 +8,7 @@ const handoff = require('../handoff');
 const worktrees = require('../worktrees');
 const { terminalEnv, billingScrub } = require('../claude/cli');
 const { POWERSHELL, CMD, windowsTerminal } = require('../system32');
-const { launchMac } = require('../handoff-mac');
+const { launchScript } = require('../terminal-linux');
 
 const isDir = p => { try { return fs.statSync(p).isDirectory(); } catch { return false; } };
 
@@ -27,9 +27,10 @@ function wireHandoff(d) {
     return null;
   }
 
-  // A Mac's plan is a script for Terminal (handoff-mac.js); Windows' a list of ways to try.
+  // A Mac's or Linux's plan is a script for the terminal (handoff-mac.js, terminal-linux.js);
+  // Windows' a list of ways to try.
   /** @type {(r: any) => Promise<any>} */
-  const start = r => (r.mac ? launchMac(r.mac, { spawn }) : handoff.launch(r.plans, spawn));
+  const start = r => (r.mac ? launchScript(r.mac, { spawn }) : handoff.launch(r.plans, spawn));
 
   /** @returns {Promise<any>} { ok, shell } or { ok: false, error } */
   async function openTerminal({ cwd, sessionId }) {

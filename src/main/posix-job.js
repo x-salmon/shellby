@@ -46,7 +46,25 @@ function parsePs(text) {
 
 /** The app bundle a program belongs to, in lower case ('' when none): /Applications/Arc.app/... -> arc. */
 const appOf = comm => (/\/([^/]+)\.app\//i.exec(comm)?.[1] || '').toLowerCase();
-const isYours = comm => KEEP_APPS.has(appOf(comm));
+
+// Linux: ps names a program by its first 15 characters, with no path or bundle. A
+// name alone isn't enough (a test's headless browser is "chrome" too), so a program
+// is yours only when it's one of these and installed for the system, not one a
+// project downloaded (under ~/.cache, node_modules).
+const LINUX_KEEP = new Set([
+  'firefox', 'firefox-bin', 'firefox-esr', 'chrome', 'google-chrome', 'chromium', 'chromium-browse', 'brave', 'msedge',
+  'opera', 'vivaldi-bin', 'code', 'code-insiders', 'cursor', 'codium', 'nautilus', 'dolphin', 'thunar',
+  'gnome-terminal-', 'ptyxis', 'konsole', 'kgx', 'xfce4-terminal', 'kitty', 'alacritty', 'wezterm-gui', 'foot', 'xterm', 'tilix', 'ghostty',
+]);
+const SYSTEM_INSTALL = /^\/(usr|opt|snap|var\/lib\/flatpak|app)\//;
+const exeOf = pid => { try { return require('fs').readlinkSync(`/proc/${pid}/exe`); } catch { return ''; } };
+
+/** Is this program one of your own apps (kept when a task ends)? pid: Linux reads where it's installed. */
+function isYours(comm, pid = 0, { platform = process.platform, exe = exeOf } = {}) {
+  if (platform !== 'linux') return KEEP_APPS.has(appOf(comm));
+  const name = path.posix.basename(String(comm || '')).toLowerCase();
+  return LINUX_KEEP.has(name) && SYSTEM_INSTALL.test(exe(pid));
+}
 
 /**
  * The members of a job now. seen: pid -> start time, as of the last look; root:
@@ -113,7 +131,7 @@ function killPid(pid) {
  * process-job.js's functions over those rules.
  * @param {{ list?: typeof listSync, listLater?: typeof listAsync, kill?: (pid: number) => boolean, pollMs?: number, self?: number }} [impl]
  */
-function createJobs({ list = listSync, listLater = listAsync, kill = killPid, pollMs = POLL_MS, self = process.pid } = {}) {
+function createJobs({ list = listSync, listLater = listAsync, kill = killPid, pollMs = POLL_MS, self = process.pid, platform = process.platform } = {}) {
   /** @type {Set<Job>} */
   const open = new Set();
   /** @type {NodeJS.Timeout | null} */
@@ -165,7 +183,7 @@ function createJobs({ list = listSync, listLater = listAsync, kill = killPid, po
     for (const pid of grow(job.seen, job.handle, now, self, job.ever).keys()) {
       const comm = now.get(pid)?.comm || '';
       const name = path.posix.basename(comm) || String(pid);
-      if (isYours(comm)) kept.push(name);
+      if (isYours(comm, pid, { platform })) kept.push(name);
       else if (kill(pid)) ended.push(name);
     }
     job.handle = 0;
@@ -189,4 +207,4 @@ function createJobs({ list = listSync, listLater = listAsync, kill = killPid, po
   return { adopt, sweep, sweepAll, members, namedMembers, ownedPids };
 }
 
-module.exports = { parsePs, grow, treeOf, appOf, isYours, createJobs, listSync, listAsync, killPid, KEEP_APPS };
+module.exports = { parsePs, grow, treeOf, appOf, isYours, createJobs, listSync, listAsync, killPid, KEEP_APPS, LINUX_KEEP };

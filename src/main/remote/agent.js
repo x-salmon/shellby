@@ -13,12 +13,19 @@ const os = require('os');
 const path = require('path');
 const { SYSTEM32, POWERSHELL, CMD } = require('../system32');
 
-// A Mac has OpenSSH built in, and an agent macOS runs for you (keys can live in the keychain).
+// A Mac and Linux have OpenSSH in /usr/bin. macOS runs an agent for you (keys can live in
+// the keychain); on Linux your desktop session does (GNOME's, KDE's), named by SSH_AUTH_SOCK.
 const MAC = process.platform === 'darwin';
-const OPENSSH = MAC ? '/usr/bin' : path.join(SYSTEM32, 'OpenSSH');
-const SSH = path.join(OPENSSH, MAC ? 'ssh' : 'ssh.exe');
-const SSH_ADD = path.join(OPENSSH, MAC ? 'ssh-add' : 'ssh-add.exe');
-const SSH_KEYGEN = path.join(OPENSSH, MAC ? 'ssh-keygen' : 'ssh-keygen.exe');
+const LINUX = process.platform === 'linux';
+const POSIX = MAC || LINUX;
+const OPENSSH = POSIX ? '/usr/bin' : path.join(SYSTEM32, 'OpenSSH');
+const SSH = path.join(OPENSSH, POSIX ? 'ssh' : 'ssh.exe');
+const SSH_ADD = path.join(OPENSSH, POSIX ? 'ssh-add' : 'ssh-add.exe');
+const SSH_KEYGEN = path.join(OPENSSH, POSIX ? 'ssh-keygen' : 'ssh-keygen.exe');
+const NO_LINUX_AGENT = "The ssh agent isn't running in this session. Most desktops start one (GNOME, KDE); otherwise start one at login (`eval $(ssh-agent)` in your profile), then restart Shellby.";
+
+/** Linux: the session's agent, if SSH_AUTH_SOCK names a socket that's there. */
+const linuxAgentUp = (env = process.env, exists = require('fs').existsSync) => !!env.SSH_AUTH_SOCK && exists(env.SSH_AUTH_SOCK);
 const SC = path.join(SYSTEM32, 'sc.exe');
 // What UAC's "No" comes back as.
 const CANCELLED = 1223;
@@ -69,6 +76,7 @@ function createAgent({ run, home = os.homedir(), askEnv = async () => ({}) }) {
 
   async function service() {
     if (MAC) return { installed: true, state: 'running', startType: 'auto' }; // launchd starts it on demand
+    if (LINUX) return { installed: true, state: linuxAgentUp() ? 'running' : 'stopped', startType: 'auto' }; // the session's, not ours to start
     const [q, c] = await Promise.all([run(SC, ['query', 'ssh-agent']), run(SC, ['qc', 'ssh-agent'])]);
     return parseService(q.stdout, c.stdout);
   }
@@ -76,6 +84,7 @@ function createAgent({ run, home = os.homedir(), askEnv = async () => ({}) }) {
   /** One Windows prompt, then the service is on and set to start with Windows. -> { ok, cancelled?, error? } */
   async function enable() {
     if (MAC) return { ok: true };
+    if (LINUX) return linuxAgentUp() ? { ok: true } : { ok: false, error: NO_LINUX_AGENT };
     const r = await run(POWERSHELL, ['-NoLogo', '-NoProfile', '-NonInteractive', '-EncodedCommand', encode(enableScript())], { timeout: 120000 });
     if (r.code === CANCELLED) return { ok: false, cancelled: true, error: 'Windows asked, and it was turned down. Nothing changed.' };
     const s = await service();
@@ -121,7 +130,7 @@ function createAgent({ run, home = os.homedir(), askEnv = async () => ({}) }) {
     const r = await run(SSH_ADD, MAC ? ['--apple-use-keychain', file] : [file], { env: await askEnv(), timeout: 600000 });
     if (r.code === 0) return { ok: true };
     const said = `${r.stderr}${r.stdout}`;
-    if (/agent/i.test(said) && /connect|communicat/i.test(said)) return { ok: false, error: MAC ? "The ssh agent isn't running." : "Windows' ssh agent isn't running." };
+    if (/agent/i.test(said) && /connect|communicat/i.test(said)) return { ok: false, error: LINUX ? NO_LINUX_AGENT : MAC ? "The ssh agent isn't running." : "Windows' ssh agent isn't running." };
     if (/bad passphrase|incorrect passphrase/i.test(said)) return { ok: false, error: "That passphrase didn't unlock the key." };
     return { ok: false, cancelled: true, error: 'The key was left locked.' };
   }

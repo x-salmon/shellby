@@ -51,7 +51,7 @@ test('Shellby is never swept, even sharing a group with a child', () => {
 test('sweep ends the job, keeps your own apps, and does nothing the second time', () => {
   const killed = [];
   const all = rows(row(SELF, 1), row(100, SELF), row(101, 100, 101, T, '/Applications/Safari.app/Contents/MacOS/Safari'), row(102, 100));
-  const jobs = createJobs({ list: () => all, listLater: cb => cb(all), kill: p => { killed.push(p); return true; }, self: SELF });
+  const jobs = createJobs({ list: () => all, listLater: cb => cb(all), kill: p => { killed.push(p); return true; }, self: SELF, platform: 'darwin' });
   const job = jobs.adopt(100);
   assert.deepEqual(jobs.namedMembers(job).map(m => m.name), ['node', 'Safari', 'node']);
   assert.deepEqual([...jobs.ownedPids()], [100, 101, 102]);
@@ -76,8 +76,8 @@ test('sweepAll leaves a dev server meant to outlive Shellby', () => {
 test('treeOf survives a loop and never goes near launchd', () => {
   assert.deepEqual(treeOf(100, rows(row(100, 101), row(101, 100)), SELF), [100, 101]);
   assert.deepEqual(treeOf(1, rows(row(1, 0), row(100, 1)), SELF), []);
-  assert.equal(isYours('/Applications/iTerm.app/Contents/MacOS/iTerm2'), true);
-  assert.equal(isYours('/usr/local/bin/node'), false);
+  assert.equal(isYours('/Applications/iTerm.app/Contents/MacOS/iTerm2', 0, { platform: 'darwin' }), true);
+  assert.equal(isYours('/usr/local/bin/node', 0, { platform: 'darwin' }), false);
 });
 
 test('killTree ends the tree on macOS and asks taskkill on Windows', async () => {
@@ -136,4 +136,18 @@ test('a dead root\'s number, now someone else\'s, is never swept, nor is that on
   assert.deepEqual(pids(grow(seen, 100, now, SELF, ever)), [101]);
   // And the same at the first look after it died: never re-adopted.
   assert.deepEqual(pids(grow(new Map(), 100, rows(row(SELF, 1), row(100, 1, 100, LATER)), SELF, ever)), []);
+});
+
+test('Linux keeps your own browser or editor, installed for the system, and ends a test\'s', () => {
+  const { isYours } = require('../src/main/posix-job');
+  const at = path => () => path;
+  const linux = exe => ({ platform: 'linux', exe });
+  assert.equal(isYours('firefox', 10, linux(at('/usr/lib/firefox/firefox'))), true);
+  assert.equal(isYours('chrome', 11, linux(at('/opt/google/chrome/chrome'))), true);
+  assert.equal(isYours('code', 12, linux(at('/snap/code/180/usr/share/code/code'))), true);
+  assert.equal(isYours('gnome-terminal-', 13, linux(at('/usr/libexec/gnome-terminal-server'))), true, 'cut to 15 characters by ps');
+  assert.equal(isYours('chrome', 14, linux(at('/home/me/.cache/ms-playwright/chromium-1200/chrome-linux/chrome'))), false, 'a test\'s browser');
+  assert.equal(isYours('chrome', 15, linux(at('/home/me/proj/node_modules/puppeteer/.local-chromium/chrome'))), false);
+  assert.equal(isYours('node', 16, linux(at('/usr/bin/node'))), false, 'not an app of yours');
+  assert.equal(isYours('firefox', 17, linux(at(''))), false, 'can\'t tell where it is: ended');
 });

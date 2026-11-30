@@ -26,7 +26,12 @@ const PROTECTED = new Set([
   // macOS's own
   'kernel_task', 'launchd', 'windowserver', 'loginwindow', 'dock', 'finder', 'systemuiserver', 'controlcenter',
   'coreaudiod', 'mds', 'mds_stores', 'mdworker', 'cfprefsd', 'distnoted', 'opendirectoryd', 'securityd', 'trustd', 'syslogd',
+  // Linux's own: ending one ends your session, your desktop or its sound
+  'systemd', 'init', 'xorg', 'xwayland', 'gnome-shell', 'kwin_x11', 'kwin_wayland', 'plasmashell', 'gdm', 'gdm-wayland-session',
+  'gdm-x-session', 'sddm', 'lightdm', 'dbus-daemon', 'dbus-broker', 'pipewire', 'pipewire-pulse', 'wireplumber', 'pulseaudio',
+  'systemd-logind', 'systemd-journald', 'networkmanager', 'polkitd', 'gnome-session-binary', 'xfce4-session', 'xfwm4',
 ]);
+const OS_NAME = { darwin: 'macOS', linux: 'Linux' };
 
 // ------------------------------------------------------------------ parsers
 
@@ -198,7 +203,7 @@ const SELF_NAME = path.basename(process.execPath, '.exe').toLowerCase();
 function protectedReason(proc, selfPids = [process.pid, process.ppid], selfName = SELF_NAME) {
   if (!proc) return 'That process is gone.';
   if (selfPids.includes(proc.pid) || proc.name.toLowerCase() === selfName) return "That's Shellby himself.";
-  if (PROTECTED.has(proc.name.toLowerCase())) return `${process.platform === 'darwin' ? 'macOS' : 'Windows'} needs that one to keep running.`;
+  if (PROTECTED.has(proc.name.toLowerCase())) return `${OS_NAME[process.platform] || 'Windows'} needs that one to keep running.`;
   return null;
 }
 
@@ -247,9 +252,11 @@ const PROCESS_SCRIPT = [
  * PID's name (or undefined); end(pid) to { ok, error? }.
  */
 function createProcessReader({ platform = process.platform } = {}) {
+  // A Mac's ps and Linux's (procps) read the same: names are cut to 15 characters on Linux.
+  const posix = platform === 'darwin' || platform === 'linux';
   return {
     async read() {
-      if (platform === 'darwin') {
+      if (posix) {
         const out = await run('/bin/ps', ['-axo', 'pid=,pcpu=,rss=,comm='], READ_TIMEOUT_MS);
         return out ? parsePsProcesses(out) : null;
       }
@@ -260,7 +267,7 @@ function createProcessReader({ platform = process.platform } = {}) {
       return out ? parseProcesses(out) : null;
     },
     async nameOf(pid) {
-      if (platform === 'darwin') {
+      if (posix) {
         const out = await run('/bin/ps', ['-o', 'comm=', '-p', String(pid)], 4000);
         return out == null ? undefined : cleanName(path.posix.basename(out.trim())) || null;
       }
@@ -269,7 +276,7 @@ function createProcessReader({ platform = process.platform } = {}) {
     },
     /** Every running process's name in one call: Map(pid -> name), or undefined. */
     async names() {
-      if (platform === 'darwin') {
+      if (posix) {
         const out = await run('/bin/ps', ['-axo', 'pid=,pcpu=,rss=,comm='], 6000);
         return out == null ? undefined : new Map(parsePsProcesses(out).map(p => [p.pid, p.name]));
       }
@@ -282,7 +289,7 @@ function createProcessReader({ platform = process.platform } = {}) {
         return { ok: true };
       } catch (err) {
         if (err.code === 'ESRCH') return { ok: true };  // closed on its own in the meantime
-        if (err.code === 'EPERM') return { ok: false, error: platform === 'darwin' ? "macOS wouldn't let Shellby end that one. It belongs to the system or another user." : "Windows wouldn't let Shellby end that one. It's probably running as administrator." };
+        if (err.code === 'EPERM') return { ok: false, error: posix ? `${OS_NAME[platform]} wouldn't let Shellby end that one. It belongs to the system or another user.` : "Windows wouldn't let Shellby end that one. It's probably running as administrator." };
         return { ok: false, error: err.message };
       }
     },

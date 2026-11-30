@@ -2,7 +2,9 @@
 // (/usr/bin:/bin:/usr/sbin:/sbin), not the one your terminal has. Claude Code,
 // and the git, node and npm it runs, live in Homebrew's or nvm's folders, so
 // Shellby asks your login shell for its PATH once, as he starts, and adds
-// what's missing. Windows apps get the user's PATH already: nothing to do.
+// what's missing. Linux is the same story from a desktop's menu: the session's
+// PATH, without what ~/.bashrc adds (nvm, ~/.local/bin). Windows apps get the
+// user's PATH already: nothing to do.
 //
 // mergePath and pick are pure (test/mac.test.js).
 'use strict';
@@ -18,6 +20,8 @@ const START = '__SHELLBY_PATH_START__';
 const END = '__SHELLBY_PATH_END__';
 // Where a Mac keeps command-line tools even when a profile doesn't say so.
 const USUAL = ['/opt/homebrew/bin', '/opt/homebrew/sbin', '/usr/local/bin'];
+// And Linux: your own, snap's and Homebrew-on-Linux's.
+const usualOnLinux = (home = os.homedir()) => [path.join(home, '.local', 'bin'), '/usr/local/bin', '/snap/bin', '/home/linuxbrew/.linuxbrew/bin'];
 
 /** The PATH between the markers in a shell's output (profiles may print their own lines). */
 function pick(output) {
@@ -47,7 +51,7 @@ function mergePath(current, fromShell, usual = USUAL) {
  * @param {{ env?: NodeJS.ProcessEnv, platform?: string, run?: typeof spawnSync }} [opts]
  */
 function adoptShellPath({ env = process.env, platform = process.platform, run = spawnSync } = {}) {
-  if (platform !== 'darwin') return false;
+  if (platform !== 'darwin' && platform !== 'linux') return false;
   let fromShell = '';
   // Into a file, not a pipe: an agent a profile starts (ssh-agent, gpg-agent)
   // would hold a pipe open, and the wait would outlast the timeout. SIGKILL:
@@ -63,8 +67,8 @@ function adoptShellPath({ env = process.env, platform = process.platform, run = 
   } catch { /* the usual folders still go on */ } finally {
     if (dir) fs.rmSync(dir, { recursive: true, force: true });
   }
-  env.PATH = mergePath(env.PATH, fromShell);
+  env.PATH = mergePath(env.PATH, fromShell, platform === 'linux' ? usualOnLinux() : USUAL);
   return !!fromShell;
 }
 
-module.exports = { adoptShellPath, mergePath, pick, USUAL };
+module.exports = { adoptShellPath, mergePath, pick, USUAL, usualOnLinux };

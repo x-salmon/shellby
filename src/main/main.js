@@ -5,7 +5,7 @@ require('./linux-display').relaunchUnderX11();
 // e2e runs only: every window off screen, never focused over your app. First, so every
 // module that takes BrowserWindow from require('electron') gets the one that does it.
 if (require('./test-desktop').keepsOffScreen(process.env, app.isPackaged)) require('./offscreen-windows').keepOffScreen(require('electron'));
-// A Mac app opened from Finder has launchd's bare PATH: take your shell's, before anything looks for a program.
+// A Mac app opened from Finder (or a Linux one from the desktop's menu) has a bare PATH: take your shell's, before anything looks for a program.
 if (app.isPackaged) require('./shell-env').adoptShellPath();
 const path = require('path');
 const fs = require('fs');

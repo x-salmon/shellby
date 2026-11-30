@@ -74,6 +74,26 @@ esac
 exit 1
 `;
 
+// On Linux, the same helper in bash: its own /dev/tcp makes the request,
+// so it needs no curl or Python. The prompt (which a server may have written) is
+// only ever a quoted printf argument: never part of a command. LC_ALL=C makes
+// ${#prompt} count bytes, as Content-Length must.
+const POSIX_SOURCE = `#!/bin/bash
+# Shellby's ssh askpass helper (src/main/remote/askpass.js). Written from that file.
+export LC_ALL=C
+port=\${SHELLBY_ASKPASS_PORT-}
+token=\${SHELLBY_ASKPASS_TOKEN-}
+[[ $port =~ ^[0-9]{1,5}$ && $token =~ ^[0-9a-f]+$ ]] || exit 1
+prompt=\${1-}
+exec 3<>"/dev/tcp/127.0.0.1/$port" || exit 1
+printf 'POST /ask HTTP/1.0\\r\\nHost: 127.0.0.1\\r\\nX-Shellby-Token: %s\\r\\nContent-Type: text/plain; charset=utf-8\\r\\nContent-Length: %d\\r\\n\\r\\n%s' "$token" "\${#prompt}" "$prompt" >&3
+while IFS= read -r line <&3; do line=\${line%$'\\r'}; [[ -z $line ]] && break; done
+IFS= read -r flag <&3 || exit 1
+[[ $flag == 1 ]] || exit 1
+IFS= read -r answer <&3
+printf '%s\\n' "$answer"
+`;
+
 /** The C# compiler that comes with Windows (.NET Framework 4), 64-bit first. */
 function findCompiler(root = process.env.SystemRoot || 'C:\\Windows', exists = fs.existsSync) {
   return ['Framework64', 'Framework']
@@ -95,14 +115,17 @@ function kindOf(prompt) {
  * ask({ prompt, kind }) -> Promise<string | null>: null when you cancelled.
  * compiler: csc.exe (findCompiler), injectable for tests.
  * -> { env(): Promise<object>, quietEnv(env): object, close() }
+ * platform: on a Mac the helper is MAC_SOURCE (curl), on Linux POSIX_SOURCE (bash), on Windows C#.
  * @param {{ dir: string, ask: (q: { prompt: string, kind: string }) => Promise<string | null>, log?: (msg: string) => void, compiler?: string | null, platform?: string }} opts
  */
-function createAskpass({ dir, ask, log = () => {}, compiler = findCompiler(), platform = process.platform }) {
+function createAskpass({ dir, ask, log = () => {}, compiler = undefined, platform = process.platform }) {
+  const mac = platform === 'darwin';
+  const posix = platform !== 'win32';
+  if (compiler === undefined) compiler = posix ? null : findCompiler();
   const token = crypto.randomBytes(24).toString('hex');
   // A second token for ssh that must never ask: the helper is asked, and says no.
   const quietToken = crypto.randomBytes(24).toString('hex');
-  const mac = platform === 'darwin';
-  const exe = path.join(dir, mac ? 'shellby-askpass.sh' : 'shellby-askpass.exe');
+  const exe = path.join(dir, posix ? 'shellby-askpass.sh' : 'shellby-askpass.exe');
   const src = path.join(dir, 'shellby-askpass.cs');
   /** @type {import('http').Server | null} */
   let server = null;
@@ -112,10 +135,10 @@ function createAskpass({ dir, ask, log = () => {}, compiler = findCompiler(), pl
   // Built once, and again only when the source above changes.
   async function buildHelper() {
     fs.mkdirSync(dir, { recursive: true });
-    if (mac) {
+    if (posix) {
       // Written fresh each run: nothing to compile, and never one someone else left.
       try { fs.rmSync(exe, { force: true }); } catch { /* written over below */ }
-      fs.writeFileSync(exe, MAC_SOURCE, { mode: 0o700 });
+      fs.writeFileSync(exe, mac ? MAC_SOURCE : POSIX_SOURCE, { mode: 0o700 });
       return;
     }
     let same = false;
@@ -206,4 +229,4 @@ function createAskpass({ dir, ask, log = () => {}, compiler = findCompiler(), pl
   return { env, quietEnv, close };
 }
 
-module.exports = { createAskpass, kindOf, findCompiler, SOURCE, MAC_SOURCE };
+module.exports = { createAskpass, kindOf, findCompiler, SOURCE, MAC_SOURCE, POSIX_SOURCE };

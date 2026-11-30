@@ -24,7 +24,11 @@ const SCRIPT = [
 ].join('; ');
 
 /** The raw listing text, or '' when PowerShell couldn't be asked. */
-function readListing({ run = execFile } = {}) {
+function readListing({ run = execFile, platform = process.platform } = {}) {
+  // Linux: the same listing, read from /proc (proc-ports.js), with no PowerShell to ask.
+  if (platform === 'linux') {
+    try { return Promise.resolve(require('./proc-ports').listing()); } catch { return Promise.resolve(''); }
+  }
   return new Promise(resolve => {
     run(POWERSHELL, ['-NoProfile', '-NonInteractive', '-Command', SCRIPT], { windowsHide: true, timeout: READ_TIMEOUT_MS, maxBuffer: 32 * 1024 * 1024 },
       (err, stdout) => resolve(err && !stdout ? '' : String(stdout || '')));
