@@ -3,7 +3,7 @@
 // Kept out of main.js, which only wires it up.
 const { Menu, Tray, app, clipboard, nativeImage, shell } = require('electron');
 const { openSafe } = require('../safe-open');
-const { osName } = require('../platform');
+const { osName, sayMenu } = require('../platform');
 const path = require('path');
 const confirm = require('../confirm');
 const crashReport = require('../crash-report');
@@ -39,7 +39,7 @@ function wireTray(d) {
     const agg = d.manager?.aggregate;
     const claude = !d.config.get('crabOnly'); // just-the-crab mode has no tasks, toolbox or routines
     const hasShot = claude && await d.clipboardHasImage();
-    return Menu.buildFromTemplate([
+    return Menu.buildFromTemplate(sayMenu([
       { label: 'Open Shellby', click: () => d.showPanel() },
       claude && { label: 'New conversation', click: () => { d.showPanel(); d.send(d.panel, 'tab:new-request'); } },
       hasShot && { label: 'Task from screenshot', click: d.taskFromClipboard },
@@ -71,7 +71,7 @@ function wireTray(d) {
       ] },
       { type: 'separator' },
       { label: 'Quit Shellby', click: quit },
-    ].filter(Boolean));
+    ].filter(Boolean)));
   }
 
   // Open a new GitHub issue with the facts already filled in: version, Windows

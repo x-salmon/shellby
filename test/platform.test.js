@@ -129,3 +129,20 @@ test('processInfo on this machine knows its own process', { skip: process.platfo
   assert.ok(me.createdAt <= Date.now() + 1000 && me.createdAt > Date.now() - 3600e3, String(me.createdAt));
   assert.match(L.imageOf(process.pid).name, /node|electron/);
 });
+
+test('say puts main\'s own text in this OS\'s words, as the panel does', () => {
+  assert.equal(P.say('Lock the PC', 'linux'), 'Lock the computer');
+  assert.equal(P.say('Lock the PC', 'darwin'), 'Lock the Mac');
+  assert.equal(P.say('Lock the PC', 'win32'), 'Lock the PC');
+});
+
+test('sayMenu relabels a whole menu, submenus too, and never touches the original', () => {
+  const menu = [{ label: 'Start with Windows', click() {} }, { type: 'separator' }, { label: 'More', submenu: [{ label: 'Lock the PC' }] }];
+  const before = JSON.stringify(menu);
+  const out = P.sayMenu(menu, 'linux');
+  assert.equal(out[0].label, 'Open at login');
+  assert.equal(typeof out[0].click, 'function', 'everything else carries over');
+  assert.deepEqual(out[1], { type: 'separator' });
+  assert.equal(out[2].submenu[0].label, 'Lock the computer');
+  assert.equal(JSON.stringify(menu), before);
+});

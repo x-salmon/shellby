@@ -962,4 +962,4 @@ button.rq-title:hover, button.rq-title:focus-visible { color: var(--glass); text
 .tb-btn.quiet { color: var(--sand-faint); }
 
 /* What a Mac doesn't have (shared/mac-ui.js puts .mac on the body). */
-.mac .win-only { display: none !important; }
+.mac .win-only, .os-linux .win-only { display: none !important; }

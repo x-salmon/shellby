@@ -1,18 +1,25 @@
-// The panel on a Mac. Shellby's words and shortcuts were written for Windows;
-// on a Mac this makes them read right without a second copy of every screen:
+// The panel on a Mac or Linux. Shellby's words and shortcuts were written for
+// Windows; this makes them read right elsewhere without a second copy of every
+// screen:
 //
 //  - Cmd does what Ctrl does. A Cmd press is handed to the page's handlers as
 //    the Ctrl press it stands for. The real event is left for the system, so
 //    Cmd+C, Cmd+V and the menu still work, and only when one of Shellby's
 //    handlers takes the stand-in (preventDefault) is the real one cancelled.
 //    Settings keep "Ctrl+...", so your own keys mean the same on both.
-//  - Keys read as a Mac shows them ("Ctrl+Shift+D" -> "⌘⇧D") and Windows'
-//    words as a Mac's ("this PC" -> "this Mac"), in the panel's own text only:
-//    never in the conversation, code, or anything you type.
+//  - Keys read as a Mac shows them ("Ctrl+Shift+D" -> "⌘⇧D"); Linux keeps Ctrl.
+//  - Windows' words as this OS's ("this PC" -> "this Mac", "this computer"), in
+//    the panel's own text only: never in the conversation, code, or anything
+//    you type.
 //
-// body gets the class "mac", so a Windows-only control can say .win-only and go.
+// body gets the class "os-mac" (and "mac") or "os-linux", so a Windows-only
+// control can say .win-only and go.
 (function (root) {
-  const isMac = typeof navigator !== 'undefined' && /Mac/.test(navigator.platform || navigator.userAgent || '');
+  const platform = typeof navigator !== 'undefined' ? (navigator.platform || navigator.userAgent || '') : '';
+  const isMac = /Mac/.test(platform);
+  const isLinux = !isMac && /Linux/.test(platform);
+  /** @type {'win' | 'mac' | 'linux'} */
+  const OS = isMac ? 'mac' : isLinux ? 'linux' : 'win';
 
   // A lone "Alt" is the key only when it doesn't start "Alt text" (an image's description).
   /** @type {[RegExp, string][]} */
@@ -42,6 +49,31 @@
     [/\b([Tt])he PC\b/g, '$1he Mac'],
   ];
 
+  // Linux: a computer, a keyring, your terminal. Most specific first, as above.
+  /** @type {[RegExp, string][]} */
+  const LINUX_WORDS = [
+    [/\bWindows only( for now)?\./g, 'Not on Linux yet.'],
+    [/\b[Ss]tart with Windows\b/g, 'Open at login'],
+    [/\b([Ss])tarts with Windows\b/g, '$1tarts at login'],
+    [/\bstart with Windows\b/g, 'open at login'],
+    [/\bRun On Windows Startup\b/g, 'Open at Login'],
+    [/\bat Windows startup\b/g, 'at login'],
+    [/\bencrypted by Windows\b/g, 'kept in your keyring'],
+    [/\bWindows can't encrypt\b/g, "Your keyring can't encrypt"],
+    [/\byour Windows account\b/g, 'your account'],
+    [/\bWindows' default app\b/g, 'your default app'],
+    [/\bWindows Terminal\b/g, 'your terminal'],
+    [/\bWindows' (own )?ssh agent\b/g, 'the ssh agent'],
+    [/\bWindows' own speech recognition\b/g, 'speech recognition'],
+    [/\bWindows' animation effects are off\b/g, 'Reduced motion is on'],
+    [/\bWindows Settings\b/g, 'System Settings'],
+    [/\bWindows\b/g, 'Linux'],
+    [/\b([Tt])his PC\b/g, '$1his computer'],
+    [/\b([Yy])our PC\b/g, '$1our computer'],
+    [/\b([Tt])he PC\b/g, '$1he computer'],
+  ];
+  const TABLES = { mac: WORDS, linux: LINUX_WORDS };
+
   const swap = (text, table) => table.reduce((s, [re, to]) => s.replace(re, to), text);
 
   /** A key as a Mac shows it ("Ctrl+Shift+D" -> "⌘⇧D"); as it is elsewhere. Pure. */
@@ -50,17 +82,20 @@
     return swap(text, GLYPHS);
   }
 
-  /** The panel's words as a Mac's ("this PC" -> "this Mac"); as they are elsewhere. Pure. */
-  function macWords(text, mac = isMac) {
-    if (!mac || typeof text !== 'string' || !/\b(Windows|PC)\b/.test(text)) return text;
-    return swap(text, WORDS);
+  /** The panel's words as `os` says them ("this PC" -> "this Mac" / "this computer"); Windows' as they are. Pure. */
+  function osWords(text, os = OS) {
+    const table = TABLES[os];
+    if (!table || typeof text !== 'string' || !/\b(Windows|PC)\b/.test(text)) return text;
+    return swap(text, table);
   }
+  /** The panel's words as a Mac's; as they are elsewhere. Pure. */
+  const macWords = (text, mac = isMac) => osWords(text, mac ? 'mac' : 'win');
 
-  const relabelText = text => macWords(keyText(text));
-  const api = { isMac, keyText, macWords };
+  const relabelText = text => osWords(keyText(text));
+  const api = { isMac, isLinux, OS, keyText, macWords, osWords };
   if (typeof module !== 'undefined' && module.exports) { module.exports = api; return; }
   root.ShellbyMacUi = api;
-  if (!isMac) return;
+  if (OS === 'win') return;
 
   // ------------------------------------------------------------ Cmd as Ctrl
 
@@ -81,8 +116,10 @@
     try { (e.target || document).dispatchEvent(copy); } finally { handing = false; }
     if (copy.defaultPrevented) e.preventDefault();
   }
-  root.addEventListener('keydown', standIn, true);
-  root.addEventListener('keyup', standIn, true);
+  if (isMac) {
+    root.addEventListener('keydown', standIn, true);
+    root.addEventListener('keyup', standIn, true);
+  }
 
   // ------------------------------------------------------------ the panel's words
 
@@ -109,7 +146,8 @@
   }
 
   function watch() {
-    document.body.classList.add('mac');
+    document.body.classList.add(`os-${OS}`);
+    if (isMac) document.body.classList.add('mac');
     relabel(document.body);
     new MutationObserver(list => {
       for (const m of list) {

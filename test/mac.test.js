@@ -3,7 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const { menuTemplate } = require('../src/main/mac-app');
-const { keyText, macWords } = require('../src/renderer/shared/mac-ui');
+const { keyText, macWords, osWords } = require('../src/renderer/shared/mac-ui');
 const { macKeyOf } = require('../src/main/desktop/native-mac');
 const { mergePath, pick } = require('../src/main/shell-env');
 const { terminalScript, sshScript, shQuote } = require('../src/main/handoff-mac');
@@ -117,4 +117,22 @@ test('the panel reads as a Mac\'s: this Mac, Open at login, Terminal', () => {
   assert.equal(macWords('Windows Terminal, claude --resume', true), 'Terminal, claude --resume');
   assert.equal(macWords('He perches on windows', true), 'He perches on windows');
   assert.equal(macWords('Start with Windows', false), 'Start with Windows');
+});
+
+test('the panel reads as Linux\'s: this computer, your keyring, your terminal; Ctrl stays Ctrl', () => {
+  assert.equal(osWords('Start with Windows', 'linux'), 'Open at login');
+  assert.equal(osWords('Kept on this PC, encrypted by Windows.', 'linux'), 'Kept on this computer, kept in your keyring.');
+  assert.equal(osWords('Lock the PC', 'linux'), 'Lock the computer');
+  assert.equal(osWords('Windows only for now.', 'linux'), 'Not on Linux yet.');
+  assert.equal(osWords('Windows Terminal, claude --resume', 'linux'), 'your terminal, claude --resume');
+  assert.equal(osWords("Turn on Windows' ssh agent", 'linux'), 'Turn on the ssh agent');
+  assert.equal(osWords('Runs on Windows', 'linux'), 'Runs on Linux');
+  assert.equal(osWords('He perches on windows', 'linux'), 'He perches on windows');
+  assert.equal(osWords('this PC', 'win'), 'this PC', 'Windows keeps its own words');
+  assert.equal(keyText('Ctrl+Shift+D', false), 'Ctrl+Shift+D');
+});
+
+test('Windows-only controls are hidden on Linux as on a Mac', () => {
+  const css = require('fs').readFileSync(require('path').join(__dirname, '../src/renderer/panel/components.css'), 'utf8');
+  assert.match(css, /\.os-linux \.win-only[^{]*\{\s*display:\s*none/);
 });

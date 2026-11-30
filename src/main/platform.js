@@ -47,4 +47,23 @@ function osName({ platform = process.platform, release = os.release(), distroNam
   return `${platform} ${release}`;
 }
 
-module.exports = { IS_WIN, IS_MAC, IS_LINUX, parseOsRelease, linuxDistro, osName };
+/**
+ * Text main shows (the tray menu, its notices) in this OS's words: "Lock the PC"
+ * is "Lock the Mac" or "Lock the computer". The panel's own word tables, so the
+ * two never disagree (renderer/shared/mac-ui.js). Windows' text as it is.
+ */
+function say(text, platform = process.platform) {
+  const os = platform === 'darwin' ? 'mac' : platform === 'linux' ? 'linux' : 'win';
+  return require('../renderer/shared/mac-ui').osWords(text, os);
+}
+
+/** A menu template with every label in this OS's words. A new template. */
+function sayMenu(items, platform = process.platform) {
+  return items.map(it => ({
+    ...it,
+    ...(typeof it.label === 'string' ? { label: say(it.label, platform) } : {}),
+    ...(Array.isArray(it.submenu) ? { submenu: sayMenu(it.submenu, platform) } : {}),
+  }));
+}
+
+module.exports = { IS_WIN, IS_MAC, IS_LINUX, parseOsRelease, linuxDistro, osName, say, sayMenu };
