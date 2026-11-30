@@ -21,8 +21,10 @@ const PING_MS = 1500;
 const POLL_MS = 500;
 const START_WAIT_MS = 20000; // finding the GPU took ~9 s on a 3080 Ti, and a first start does more
 const STOP_WAIT_MS = 8000;
+const WIN = process.platform === 'win32';
 const APP_EXE = 'ollama app.exe';
-const SERVER_EXE = 'ollama.exe';
+// A Mac and Linux: just `ollama` on PATH (Linux's installer also makes it a system service).
+const SERVER_EXE = WIN ? 'ollama.exe' : 'ollama';
 
 /**
  * Where Ollama is installed, or null. Its installer puts both exes in
@@ -127,6 +129,12 @@ function createOllama(deps = {}) {
     busy = true;
     try {
       if (!(await answers(fetchFn))) return { ok: true, running: false };
+      // A Mac or Linux: an `ollama serve` of yours. A system service isn't yours to end (said below).
+      if (!WIN) {
+        await execFileFn('pkill', ['-TERM', '-x', 'ollama']).catch(() => { /* none of yours */ });
+        if (await until(false, STOP_WAIT_MS)) return { ok: true, running: false };
+        return { ok: false, running: true, error: 'Ollama is still answering. It may be running as a system service: `sudo systemctl stop ollama` ends it.' };
+      }
       // The tray app and everything it started (server, model runners)...
       await execFileFn(taskkill, ['/IM', APP_EXE, '/T', '/F']).catch(() => { /* not running: started some other way */ });
       // ...then a server started some other way (ollama serve in a terminal).

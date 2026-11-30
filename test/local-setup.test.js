@@ -56,7 +56,7 @@ test('status: nothing installed', async () => {
   assert.strictEqual(s.rec.main, 'qwen3-coder:30b');
 });
 
-test('status: installed but not running', async () => {
+test('status: installed but not running', { skip: process.platform !== 'win32' && "Windows' install layout" }, async () => {
   const env = noOllamaEnv();
   const dir = path.join(env.LOCALAPPDATA, 'Programs', 'Ollama');
   fs.mkdirSync(dir, { recursive: true });
@@ -64,6 +64,17 @@ test('status: installed but not running', async () => {
   fs.writeFileSync(path.join(dir, 'ollama.exe'), '');
   assert.ok(findOllama(env).app);
   assert.strictEqual((await status({ hw, env, fetchFn: fakeFetch({}) })).state, 'stopped');
+});
+
+test('a Mac or Linux finds ollama on PATH', { skip: process.platform === 'win32' && 'POSIX names' }, () => {
+  const env = noOllamaEnv();
+  const bin = fs.mkdtempSync(path.join(require('os').tmpdir(), 'shellby-ollama-'));
+  try {
+    fs.writeFileSync(path.join(bin, 'ollama'), '');
+    const found = findOllama({ ...env, PATH: bin });
+    assert.equal(found.server, path.join(bin, 'ollama'));
+    assert.equal(found.app, null, 'no tray app there');
+  } finally { fs.rmSync(bin, { recursive: true, force: true }); }
 });
 
 test('status: too old, empty, ready, and LM Studio', async () => {
