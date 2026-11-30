@@ -61,7 +61,7 @@ const DEFAULTS = {
   reopenAfterUpdate: false, // "Update and restart" was pressed: { version, at }; that version opens the panel when it boots (updates.js)
   crabOnly: false,
   claudeElsewhere: false, // Claude Code only on another computer, over ssh: first run asks for one there, not here (onboarding.js)
-  workMode: false,   // the tools up front and a quiet crab, laid over your own settings (see workmode.js)
+  workMode: false,   // the tools up front and no crab on the desktop, laid over your own settings (see workmode.js)
   workOverrides: {}, // what you changed while in Work mode; it wins over Work mode's own (workmode.js write)
   wander: true,      // idle strolls near his spot (see desktop/motion.js)
   wanderChosen: false, // you set wander yourself: with Windows' animation effects off, only that strolls (desktop/motion.js wanders)
@@ -187,6 +187,7 @@ const DEFAULTS = {
   pluginEnabledAt: {},  // when a plugin was turned back on from the Lean tab
   telemetryDays: {},    // Claude Code's own metrics per day: lines, edits accepted, commits (telemetry.js)
   claudeTelemetry: true, // conversations Shellby starts send Claude Code's metrics to Shellby, on this PC only
+  uncompressedReplies: false, // ask Claude Code for uncompressed replies, past a proxy that cuts compressed ones off (claude/cli.js)
   openTabs: [],       // history ids of conversations open as tabs
   paneLayout: null,   // { grid, sizes }: the split view as you left it (shared/panes.js); null -> one pane
   paneShapes: [],     // [{ name, cols: [{ w, rows }] }]: layouts you saved by name, shapes only (shared/panes.js)

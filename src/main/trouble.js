@@ -12,7 +12,10 @@
 //   fresh-tab  a new tab in the same folder, with the last message in the box
 //   hold       hold the last message until the usage limit resets
 //   remote     Settings, Other computers: a conversation on another computer couldn't start
+//   check-connection  run `claude doctor` and say what it found reaching the API
+//   uncompressed      ask for uncompressed replies from now on, then send it again
 //   copy       copy what the program said, for a bug report or a search
+// A kind can have a second step too (`also`), shown beside the first.
 //
 // Pure: no Electron, no I/O. See test/trouble.test.js.
 
@@ -26,6 +29,8 @@ const ACTIONS = {
   'fresh-tab': 'Open in a fresh tab',
   hold: 'Send it after the reset',
   remote: 'Open Other computers',
+  'check-connection': 'Check the connection',
+  uncompressed: 'Ask for uncompressed replies',
   copy: 'Copy details',
 };
 
@@ -70,11 +75,21 @@ const KINDS = [
     message: "Claude's servers are busy at the moment. It usually passes in a minute or two.",
     action: 'retry',
   },
+  // A reply cut off partway while it was being unpacked: a proxy that ends
+  // compressed replies early. Before 'network', whose words it can share.
+  {
+    kind: 'proxy-cut',
+    test: /\bZ_BUF_ERROR\b|\bZ_DATA_ERROR\b|incorrect header check|unexpected end of file|decompression failed/i,
+    message: 'A reply was cut off on its way here, which a proxy or firewall often does to compressed replies.',
+    action: 'uncompressed',
+    also: 'check-connection',
+  },
   {
     kind: 'network',
     test: /connection error|\bENOTFOUND\b|\bEAI_AGAIN\b|\bECONNREFUSED\b|\bECONNRESET\b|\bETIMEDOUT\b|\bENETUNREACH\b|network (is )?unreachable|fetch failed|socket hang up|getaddrinfo|request timed out|unable to connect/i,
     message: "Couldn't reach Claude: this PC looks to be offline, or the connection dropped.",
     action: 'retry',
+    also: 'check-connection',
   },
 ];
 
@@ -112,7 +127,7 @@ function firstWords(raw) {
 }
 
 /**
- * Error text (and how it came about) -> { kind, message, action: { id, label } | null }.
+ * Error text (and how it came about) -> { kind, message, action: { id, label } | null, also? }.
  *   exited: the process ended mid-turn (a crash, or a resume that failed)
  *   start:  the process couldn't be started at all
  * @param {unknown} raw
@@ -124,7 +139,8 @@ function troubleOf(raw, { exited = false, start = false } = {}) {
   const base = found || (start ? NO_START : exited ? EXITED : UNKNOWN);
   const message = base.message || (firstWords(said) ? `Something went wrong: ${firstWords(said)}` : 'Something went wrong, and Claude Code didn\'t say what.');
   const id = base.action;
-  return { kind: base.kind, message, action: id ? { id, label: ACTIONS[id] } : null };
+  const also = base.also ? { also: { id: base.also, label: ACTIONS[base.also] } } : {};
+  return { kind: base.kind, message, action: id ? { id, label: ACTIONS[id] } : null, ...also };
 }
 
 /**

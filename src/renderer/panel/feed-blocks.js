@@ -25,13 +25,14 @@
       const act = trouble.action && trouble.action.id !== 'copy'
         ? h('button', { class: 'btn slim-btn', type: 'button', onclick: () => SB.troubleAction(trouble.action.id, tab) }, trouble.action.label)
         : null;
+      const also = trouble.also ? h('button', { class: 'btn ghost slim-btn', type: 'button', onclick: () => SB.troubleAction(trouble.also.id, tab) }, trouble.also.label) : null;
       // Only when there's more to it than the sentence already says.
       const more = raw && !trouble.message.includes(raw.trim().replace(/\.$/, ''));
       const copy = more ? h('button', { class: 'btn ghost slim-btn', type: 'button', title: 'What the program said, word for word, for a bug report or a search',
         onclick: () => { api.copyText(raw); SB.toast('Copied the details.', { ms: 2500 }); } }, 'Copy details') : null;
       return h('div', { class: 'error-block trouble', role: 'alert', dataset: { kind: trouble.kind } },
         h('p', { class: 'trouble-text', text: trouble.message }),
-        act || copy ? h('div', { class: 'trouble-actions' }, act, copy) : null);
+        act || also || copy ? h('div', { class: 'trouble-actions' }, act, also, copy) : null);
     }
 
     renderUser(item, replay = false) {
@@ -187,16 +188,51 @@
     isContext(f) ? SB.fileLink(f, { text: SB.basename(f) }) : h('span', { text: SB.basename(f) }),
     onRemove ? h('button', { type: 'button', 'aria-label': `Remove ${SB.basename(f)}`, onclick: () => onRemove(i) }, '×') : null));
 
+  // "Check the connection": what `claude doctor` found reaching the API (main's
+  // claude/doctor.js), in a toast. The host that didn't answer leads, since
+  // that's the one to tell a network admin about. Asking for uncompressed
+  // replies is undone from here, the one place that offers it.
+  let checking = false;
+  async function checkConnection(setUncompressed) {
+    if (checking) return;
+    checking = true;
+    SB.toast('Checking the connection to Claude…', { ms: 3000 });
+    let r;
+    try { r = await api.claudeConnectivity(); } finally { checking = false; }
+    if (!r?.ok) return SB.toast(r?.error || "Couldn't check the connection.", { ms: 6000 });
+    const hosts = r.lines.filter(l => /^[^:]+\([^)]+\):/.test(l));
+    const failing = hosts.find(l => !/answered HTTP [1-4]\d\d/i.test(l) || /HTTP 407/.test(l));
+    const text = r.reached
+      ? `Claude answers from here: ${hosts[0] || r.lines[0] || 'the API was reached'}.`
+      : `Something between this PC and Claude is in the way. ${failing || hosts[0] || r.lines[0] || ''}`.trim();
+    const undo = r.uncompressed
+      ? { action: 'Turn compressed replies back on', onAction: async () => { if (await setUncompressed(false)) SB.toast('Compressed replies are back on.'); } }
+      : {};
+    return SB.toast(text, { ms: 12000, ...undo });
+  }
+
   // The next step after something went wrong, by trouble.js's action id. `tab`
   // is the conversation it happened in (or null, from a toast).
   SB.troubleAction = async (id, tab = SB.activeTab()) => {
     const ask = tab?.lastAsk || '';
     const signIn = async () => { if (await api.claudeLogin()) SB.toast('Finish signing in in the window that opened. Shellby notices when you’re done.', { ms: 6000 }); };
+    const retry = () => {
+      if (!tab || !ask) return SB.toast('Type your message again: there was nothing to resend.');
+      SB.activate(tab.id);
+      return SB.resend(tab, ask);
+    };
+    const setUncompressed = async on => {
+      const r = await api.setSettings({ uncompressedReplies: on });
+      if (r?.settings) state.settings = r.settings;
+      return !!r?.settings;
+    };
     const actions = {
-      retry: () => {
-        if (!tab || !ask) return SB.toast('Type your message again: there was nothing to resend.');
-        SB.activate(tab.id);
-        return SB.resend(tab, ask);
+      retry,
+      'check-connection': () => checkConnection(setUncompressed),
+      uncompressed: async () => {
+        if (!await setUncompressed(true)) return SB.toast("Couldn't change that setting.");
+        SB.toast('Claude Code will ask for uncompressed replies from now on.', { ms: 4000 });
+        return retry(); // main gives the conversation a fresh process for it (ipc/settings.js)
       },
       'sign-in': signIn,
       setup: () => { SB.onboardPath = 'claude'; SB.setView('onboarding'); },
