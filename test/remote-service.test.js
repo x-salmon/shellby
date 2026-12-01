@@ -67,6 +67,25 @@ test('askpass: only a request with the token is asked, and the answer goes back'
   }
 });
 
+test('askpass: an ssh that must never ask gets "no" at once, and no box', async () => {
+  const dir = tmp('shellby-askpass-');
+  const asked = [];
+  const ap = createAskpass({ dir, ask: async q => { asked.push(q); return 'secret'; }, compiler: null });
+  fs.writeFileSync(path.join(dir, 'shellby-askpass.cs'), require('../src/main/remote/askpass').SOURCE);
+  fs.writeFileSync(path.join(dir, 'shellby-askpass.exe'), '');
+  try {
+    const env = await ap.env();
+    const quiet = ap.quietEnv(env);
+    assert.notEqual(quiet.SHELLBY_ASKPASS_TOKEN, env.SHELLBY_ASKPASS_TOKEN);
+    assert.equal(quiet.SSH_ASKPASS, env.SSH_ASKPASS, 'the same helper, so a jump host asks it too');
+    const r = await post(Number(quiet.SHELLBY_ASKPASS_PORT), "vps's password:", quiet.SHELLBY_ASKPASS_TOKEN);
+    assert.deepEqual([r.status, r.body], [200, '0']);
+    assert.equal(asked.length, 0, 'nothing shown');
+  } finally {
+    ap.close();
+  }
+});
+
 test('askpass: no helper to build with, no askpass (and it says why)', async () => {
   const ap = createAskpass({ dir: tmp('shellby-askpass-'), ask: async () => null, compiler: null });
   await assert.rejects(ap.env(), /C# compiler/);
@@ -282,6 +301,53 @@ test("a conversation there never waits on a password box nobody can see", async 
   assert.equal(ready.env.SSH_ASKPASS_REQUIRE, 'force');
   assert.ok(!ready.extra.includes('BatchMode=yes'), 'with the box up, ssh may ask');
   assert.ok(opened >= 1);
+});
+
+// ssh doesn't pass -o BatchMode=yes on to the ssh it starts for a ProxyJump:
+// background work gives that one askpass's "never ask" token instead.
+test('background ssh, and its jump host, never ask; a button press may', async () => {
+  const envs = [];
+  const askpass = {
+    env: async () => ({ SSH_ASKPASS: 'askpass.exe', SSH_ASKPASS_REQUIRE: 'force', SHELLBY_ASKPASS_TOKEN: 'ask' }),
+    quietEnv: env => ({ ...env, SHELLBY_ASKPASS_TOKEN: 'quiet' }),
+  };
+  const svc = createRemoteService({
+    config: fakeConfig({ remoteComputers: [{ alias: 'sandbox' }], remoteFolders: [] }),
+    dir: tmp('shellby-remote-profile-'), fs, askpass, agent: {},
+    spawn: (_file, _args, opts) => { envs.push(opts.env); return spawn(process.execPath, ['-e', ''], opts); },
+    openTerminal: async () => ({ ok: true }), readSshConfig: () => '', writeSshConfig: () => {},
+  });
+  await svc.git({ host: 'sandbox', dir: '~/app' }, ['status']);
+  assert.equal(envs[0].SHELLBY_ASKPASS_TOKEN, 'quiet');
+  assert.equal(envs[0].SSH_ASKPASS_REQUIRE, 'force', "the jump host's ssh asks the helper, not a hidden console");
+  await svc.check('sandbox');
+  assert.equal(envs.at(-1).SHELLBY_ASKPASS_TOKEN, 'ask', 'Test asks you');
+  assert.equal(svc.probeCommand('sandbox', ['-p']).env.SHELLBY_ASKPASS_TOKEN, 'quiet', 'the usage probe never asks');
+});
+
+// A jump host's ssh outlives its parent on Windows and keeps stderr open: a
+// timeout ends the whole tree, and the call comes back.
+test('an ssh that takes too long is ended with everything it started', async () => {
+  const pidFile = path.join(tmp('shellby-jump-'), 'pid');
+  // The "ssh" starts a "jump host ssh" that shares its stdio, as ProxyJump does.
+  const jump = `const c = require('child_process').spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'inherit' }); require('fs').writeFileSync(${JSON.stringify(pidFile)}, String(c.pid)); setInterval(() => {}, 1000);`;
+  const svc = createRemoteService({
+    config: fakeConfig({ remoteComputers: [{ alias: 'sandbox' }], remoteFolders: [] }),
+    dir: tmp('shellby-remote-profile-'), fs, agent: {},
+    askpass: { env: async () => ({}), quietEnv: env => env },
+    spawn: (_file, _args, opts) => spawn(process.execPath, ['-e', jump], opts),
+    openTerminal: async () => ({ ok: true }), readSshConfig: () => '', writeSshConfig: () => {},
+  });
+  const alive = pid => { try { process.kill(pid, 0); return true; } catch { return false; } };
+  const r = await svc.git({ host: 'sandbox', dir: '~/app' }, ['status'], { timeout: 1500 });
+  const jumpPid = Number(fs.readFileSync(pidFile, 'utf8'));
+  try {
+    assert.equal(r.ok, false);
+    assert.match(r.error, /too long/);
+    assert.equal(alive(jumpPid), false, "the jump host's ssh is gone too");
+  } finally {
+    if (alive(jumpPid)) process.kill(jumpPid);
+  }
 });
 
 test('removing a computer takes its folders with it', async () => {

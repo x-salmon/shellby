@@ -21,10 +21,12 @@
 //     they never read or write yours.
 //   sshCommand: { exe, prefix } to run instead of Windows' ssh.exe (tests and e2e:
 //     node and fixtures/fake-ssh.js).
+//   killTree(pid): ends an ssh that took too long and what it started (proc-tree.js).
 const crypto = require('crypto');
 const path = require('path');
 const ssh = require('./ssh');
 const { SSH } = require('./agent');
+const { killTree: defaultKillTree } = require('../proc-tree');
 
 const MAX_COMPUTERS = 20;
 const MAX_FOLDERS = 60;
@@ -35,7 +37,7 @@ const sameHost = (a, b) => String(a).toLowerCase() === String(b).toLowerCase();
 const samePath = (a, b) => path.resolve(String(a)).toLowerCase() === path.resolve(String(b)).toLowerCase();
 
 function createRemoteService(deps) {
-  const { config, dir, log = () => {}, spawn, fs, agent, askpass, openTerminal, readSshConfig, writeSshConfig, sshConfigFile = null, sshCommand = { exe: SSH, prefix: [] } } = deps;
+  const { config, dir, log = () => {}, spawn, fs, agent, askpass, openTerminal, readSshConfig, writeSshConfig, sshConfigFile = null, sshCommand = { exe: SSH, prefix: [] }, killTree = defaultKillTree } = deps;
   const configArgs = sshConfigFile ? ['-F', sshConfigFile] : [];
   const anchorsRoot = path.join(dir, 'folders');
   let askEnv = null; // askpass's environment once its server is up (sessions start synchronously)
@@ -54,14 +56,19 @@ function createRemoteService(deps) {
 
   // ---- running ssh
 
+  /** The environment for an ssh that must never ask (askpass.js quietEnv). {} without askpass. */
+  const quietOf = env => (env && askpass.quietEnv ? askpass.quietEnv(env) : {});
+
   /**
    * One ssh command on `host`. -> Promise<{ code, stdout, stderr, timedOut }>. Never rejects.
    * input: stdin text. interactive: you pressed a button, so ssh may ask (askpass)
-   * and trust a computer it's never seen; otherwise it never asks anything.
+   * and trust a computer it's never seen; otherwise it never asks anything, and
+   * neither does the ssh it starts for a jump host (quietOf).
    */
   async function runSsh(host, script, { input = '', interactive = false, timeout = 30000, extra = /** @type {string[]} */ ([]) } = {}) {
-    let env = {};
-    if (interactive) env = (await warm()) || {};
+    // In the background, a helper that won't start isn't tried again on every call.
+    const asking = interactive ? await warm() : askEnv || (askError ? null : await warm());
+    const env = interactive ? asking || {} : quietOf(asking);
     const args = ssh.sshArgs(host, script, { batch: !interactive, acceptNew: interactive, timeout: Math.min(30, timeout / 1000), extra: [...configArgs, ...extra] });
     return new Promise(resolve => {
       let child;
@@ -72,12 +79,24 @@ function createRemoteService(deps) {
       let stdout = '';
       let stderr = '';
       let timedOut = false;
-      const timer = setTimeout(() => { timedOut = true; try { child.kill(); } catch { /* gone */ } }, timeout);
+      let settled = false;
+      const finish = code => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        resolve({ code, stdout, stderr, timedOut });
+      };
+      // The whole tree: a jump host's ssh outlives its parent on Windows, and
+      // holds stderr open, so 'close' would never come.
+      const timer = setTimeout(() => {
+        timedOut = true;
+        Promise.resolve(killTree(child.pid)).then(() => finish(null), () => finish(null));
+      }, timeout);
       child.stdout.on('data', d => { if (stdout.length < OUT_MAX) stdout += d; });
       child.stderr.on('data', d => { if (stderr.length < OUT_MAX) stderr += d; });
       child.stdin.on('error', () => { /* it went before reading */ });
       child.on('error', err => { stderr += err.message; });
-      child.on('close', code => { clearTimeout(timer); resolve({ code, stdout, stderr, timedOut }); });
+      child.on('close', code => finish(code));
       try { child.stdin.end(input); } catch { /* gone */ }
     });
   }
@@ -351,7 +370,8 @@ function createRemoteService(deps) {
 
   /**
    * A short-lived claude there with `args`, for its plan usage (usage/index.js probe).
-   * Never asks for a passphrase: it runs on its own, so it just fails without a key. -> { exe, args, env } | null
+   * Never asks for a passphrase, nor does its jump host: it runs on its own, so
+   * it just fails without a key. -> { exe, args, env } | null
    */
   function probeCommand(alias, args) {
     if (!computer(alias)) return null;
@@ -359,7 +379,7 @@ function createRemoteService(deps) {
     return {
       exe: sshCommand.exe,
       args: [...sshCommand.prefix, ...ssh.sshArgs(alias, script, { batch: true, extra: configArgs })],
-      env: { ...process.env, ...(askEnv || {}) },
+      env: { ...process.env, ...quietOf(askEnv) },
     };
   }
 

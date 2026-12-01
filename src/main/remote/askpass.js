@@ -76,11 +76,13 @@ function kindOf(prompt) {
  * dir: where the helper goes (the profile's remote folder).
  * ask({ prompt, kind }) -> Promise<string | null>: null when you cancelled.
  * compiler: csc.exe (findCompiler), injectable for tests.
- * -> { env(): Promise<object>, close() }
+ * -> { env(): Promise<object>, quietEnv(env): object, close() }
  * @param {{ dir: string, ask: (q: { prompt: string, kind: string }) => Promise<string | null>, log?: (msg: string) => void, compiler?: string | null }} opts
  */
 function createAskpass({ dir, ask, log = () => {}, compiler = findCompiler() }) {
   const token = crypto.randomBytes(24).toString('hex');
+  // A second token for ssh that must never ask: the helper is asked, and says no.
+  const quietToken = crypto.randomBytes(24).toString('hex');
   const exe = path.join(dir, 'shellby-askpass.exe');
   const src = path.join(dir, 'shellby-askpass.cs');
   /** @type {import('http').Server | null} */
@@ -107,8 +109,12 @@ function createAskpass({ dir, ask, log = () => {}, compiler = findCompiler() }) 
   function handle(req, res) {
     const done = (status, body) => { res.writeHead(status, { 'Content-Type': 'text/plain; charset=utf-8' }); res.end(body); };
     const given = String(req.headers['x-shellby-token'] || '');
-    const okToken = given.length === token.length && crypto.timingSafeEqual(Buffer.from(given), Buffer.from(token));
-    if (req.method !== 'POST' || req.url !== '/ask' || !okToken) { req.resume(); return done(403, '0'); }
+    const is = t => given.length === t.length && crypto.timingSafeEqual(Buffer.from(given), Buffer.from(t));
+    const okToken = is(token);
+    const quiet = !okToken && is(quietToken);
+    if (req.method !== 'POST' || req.url !== '/ask' || !(okToken || quiet)) { req.resume(); return done(403, '0'); }
+    // An ssh that must never ask (quietEnv): no box, just "no", so it fails now.
+    if (quiet) { req.resume(); return done(200, '0'); }
     let body = '';
     req.setEncoding('utf8');
     req.on('data', chunk => {
@@ -153,13 +159,24 @@ function createAskpass({ dir, ask, log = () => {}, compiler = findCompiler() }) 
     };
   }
 
+  /**
+   * env() for an ssh that must never ask: background work. BatchMode=yes isn't
+   * enough, because ssh doesn't hand its -o options to the ssh it starts for a
+   * ProxyJump. Without askpass, that one asks a console nobody can see and
+   * waits for ever. With this, it asks the helper, gets "no" and fails at once.
+   * @param {Record<string, string>} env what env() gave
+   */
+  function quietEnv(env) {
+    return { ...env, SHELLBY_ASKPASS_TOKEN: quietToken };
+  }
+
   function close() {
     try { server?.close(); } catch { /* already closed */ }
     server = null;
     ready = null;
   }
 
-  return { env, close };
+  return { env, quietEnv, close };
 }
 
 module.exports = { createAskpass, kindOf, findCompiler, SOURCE };
