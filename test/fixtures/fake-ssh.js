@@ -32,7 +32,9 @@ if (host === 'asks') {
   const askpass = process.env.SSH_ASKPASS;
   const prompt = "Enter passphrase for key 'C:\\Users\\you/.ssh/test_key': ";
   // As ssh does: the program, with the prompt as its one argument.
-  const r = askpass ? spawnSync(askpass, [prompt], { encoding: 'utf8', windowsHide: true }) : null;
+  // BatchMode never asks, as with real ssh: it just fails.
+  const batch = args.includes('BatchMode=yes');
+  const r = askpass && !batch ? spawnSync(askpass, [prompt], { encoding: 'utf8', windowsHide: true }) : null;
   if (!r || r.status !== 0 || r.stdout.replace(/\r?\n$/, '') !== 'right') {
     process.stderr.write(`you@${host}: Permission denied (publickey).\r\n`);
     process.exit(255);
