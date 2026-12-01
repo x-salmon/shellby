@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.102.4: 0.102.3, delivered
+
+### Fixed
+- 0.102.3 didn't make it out of the build. This release delivers its fix for chats on a computer behind a jump host.
+
 ## 0.102.3: Through the jump host
 
 ### Fixed
