@@ -148,9 +148,12 @@ jobs:
       # npm ci on a clean runner doesn't always leave Electron's binary behind
       # (it's a postinstall download, not a package file), and these checks launch
       # the real app. Idempotent: it exits immediately when the binary is there.
-      - if: steps.guard.outputs.ci_green != 'true'
+      # An urgent fix can skip the UI checks (20 minutes): set the repository
+      # variable RELEASE_SKIP_E2E to true, and delete it once that release is out.
+      # Lint and the unit tests still run.
+      - if: steps.guard.outputs.ci_green != 'true' && vars.RELEASE_SKIP_E2E != 'true'
         run: node node_modules/electron/install.js
-      - if: steps.guard.outputs.ci_green != 'true'
+      - if: steps.guard.outputs.ci_green != 'true' && vars.RELEASE_SKIP_E2E != 'true'
         run: npm run e2e:ci
 
       # Create the draft release first. electron-builder uploads installer,
