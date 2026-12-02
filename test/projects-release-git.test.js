@@ -71,7 +71,16 @@ function setup({ changelog = DEFAULT_CHANGELOG } = {}) {
   return { base, dir, origin, g, work, done: () => fs.rmSync(base, { recursive: true, force: true }) };
 }
 
-const deps = { git, now: () => Date.parse('2026-10-06T12:00:00') };
+// The app reads with a 15 s limit (release-git.js READ_MS). Under the whole
+// suite's load on a CI runner one `rev-parse HEAD` ran past it, and the test
+// read the timeout as "no commits yet". These tests aren't about timeouts.
+const SLOW_RUNNER_MS = 120000;
+const deps = {
+  git: (cwd, args, o = {}) => git(cwd, args, { ...o, timeout: Math.max(o.timeout || 0, SLOW_RUNNER_MS) }),
+  now: () => Date.parse('2026-10-06T12:00:00'),
+};
+// Side by side, but not all fourteen at once: each runs a dozen git processes.
+const AT_ONCE = 4;
 
 test('reads the commits since the last tag, grouped, and suggests the version they call for', async () => {
   const t = setup();
@@ -81,7 +90,7 @@ test('reads the commits since the last tag, grouped, and suggests the version th
     t.work('a.txt', 'chore: tidy');
     t.g(t.dir, 'push', '-q');
     const s = await rg.readRelease(t.dir, deps);
-    assert.equal(s.ok, true);
+    assert.equal(s.ok, true, s.error);
     assert.equal(s.last.tag, 'v0.1.0');
     assert.equal(s.total, 3);
     assert.deepEqual(s.groups.map(g => g.id), ['feat', 'fix', 'chore']);
@@ -391,4 +400,4 @@ test('parsers: status -z with renames, and log records', () => {
   assert.deepEqual(rg.parseLog(`${sha}\x1fT\x1f1700000000\x1ffeat: x\x1fbody\n\x1e\n`), [{ sha, author: 'T', at: 1700000000000, subject: 'feat: x', body: 'body\n' }]);
 });
 
-describe('releases', { concurrency: true }, () => { for (const [name, fn] of queued) nodeTest(name, fn); });
+describe('releases', { concurrency: AT_ONCE }, () => { for (const [name, fn] of queued) nodeTest(name, fn); });
