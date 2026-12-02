@@ -151,7 +151,7 @@ function wireServices(d) {
 
   // wiring/ reaches the services whole (d.usageService.limitWait()); the flat
   // names are what ipc/ and main read.
-  const { checkLimit, onUsage, outlookView, projectKeyOf, refreshOutlook, saveSpend, sendOutlook, spendSource, tabCost, usageBreakdown, watchGuards, watchOutlook, windowShare } = usageService;
+  const { checkLimit, onUsage, outlookView, projectKeyOf, refreshOutlook, saveSpend, sendOutlook, spendSource, tabCost, usageBreakdown, watchGuards, watchOutlook, windowShare, shareWindow } = usageService;
   const { heldList, holdForReset, queueTabs, queueTask, queueWaits, reopenForHeld, saveHeld, scheduleHeld, syncKeepAwake } = heldService;
   const { chatRoutine, draftRoutine, repairRoutine, routineTabs, routineTestView, routineTests, routines, routinesView, runOrHoldRoutine, runRoutine, saveRoutines, startScheduler, testRoutine } = routineService;
   const { checkAway, checkLeavingSoon, isAway, noteRecap, watchAway, watchLeaving } = awayService;
@@ -159,7 +159,7 @@ function wireServices(d) {
   const { changeRef, retireWorktree } = copyService;
   return {
     FORECAST_TEST, RECAP_TEST, awayService, copyService, heldService, routineService, stickerService, usageService, keepWarm,
-    checkLimit, onUsage, outlookView, projectKeyOf, refreshOutlook, saveSpend, sendOutlook, spendSource, tabCost, usageBreakdown, watchGuards, watchOutlook, windowShare,
+    checkLimit, onUsage, outlookView, projectKeyOf, refreshOutlook, saveSpend, sendOutlook, spendSource, tabCost, usageBreakdown, watchGuards, watchOutlook, windowShare, shareWindow,
     heldList, holdForReset, queueTabs, queueTask, queueWaits, reopenForHeld, saveHeld, scheduleHeld, syncKeepAwake,
     chatRoutine, draftRoutine, repairRoutine, routineTabs, routineTestView, routineTests, routines, routinesView, runOrHoldRoutine, runRoutine, saveRoutines, startScheduler, testRoutine,
     checkAway, checkLeavingSoon, isAway, noteRecap, watchAway, watchLeaving,

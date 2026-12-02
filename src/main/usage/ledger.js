@@ -15,6 +15,8 @@
 //
 // Pure: callers pass `now` (test/usage-ledger.test.js).
 
+const { planWindow } = require('../limits');
+
 const DAY = 24 * 60 * 60 * 1000;
 const KEEP_MS = 60 * DAY;
 const MAX_ROWS = 2000;
@@ -84,7 +86,8 @@ function normalizeRow(r) {
   if (!r || typeof r !== 'object' || !Number.isFinite(r.at)) return null;
   const weight = num(r.weight) || 0;
   const pctRise = num(r.pctRise);
-  if (!weight && pctRise === null) return null;
+  const weekRise = num(r.weekRise);
+  if (!weight && pctRise === null && weekRise === null) return null;
   return {
     at: r.at,
     pk: clip(r.pk, 400).toLowerCase() || null,
@@ -101,6 +104,7 @@ function normalizeRow(r) {
     branch: clip(r.branch, 200) || null,
     weight: Math.round(weight),
     pctRise,
+    weekRise, // the weekly window's rise, for plans measured by the week (limits.js planWindow)
     durationMs: num(r.durationMs),
     turns: num(r.turns),
     tokens: cleanTokens(r.tokens),
@@ -161,18 +165,27 @@ function riseOf(prev, next) {
   return same ? Math.max(0, next.pct - prev.pct) : next.pct;
 }
 
+/**
+ * A row's rise in one window: pctRise for the 5-hour one, weekRise for the
+ * weekly one (plans with no 5-hour window). null when it wasn't seen.
+ * @param {{ pctRise?: number | null, weekRise?: number | null }} row
+ * @param {string} [window]
+ */
+const riseIn = (row, window = 'fiveHour') => (window === 'sevenDay' ? row.weekRise ?? null : row.pctRise ?? null);
+
 /** Percent of the window per unit of weight, from rows that have both; null without enough. */
-function ratioOf(ledger) {
-  const both = ledger.filter(r => r.pctRise !== null && r.weight > 0).slice(-RATIO_ROWS);
+function ratioOf(ledger, window = 'fiveHour') {
+  const both = ledger.filter(r => riseIn(r, window) !== null && r.weight > 0).slice(-RATIO_ROWS);
   if (both.length < MIN_SAMPLES) return null;
-  const pct = both.reduce((n, r) => n + r.pctRise, 0);
+  const pct = both.reduce((n, r) => n + /** @type {number} */ (riseIn(r, window)), 0);
   const weight = both.reduce((n, r) => n + r.weight, 0);
   return pct > 0 && weight > 0 ? pct / weight : null;
 }
 
 /** What one row cost as % of the window, or null when it can't be said. */
-function pctOf(row, ratio) {
-  if (row.pctRise !== null) return row.pctRise;
+function pctOf(row, ratio, window = 'fiveHour') {
+  const rise = riseIn(row, window);
+  if (rise !== null) return rise;
   return ratio !== null && row.weight > 0 ? row.weight * ratio : null;
 }
 
@@ -195,10 +208,10 @@ const round1 = n => Math.round(n * 10) / 10;
  * (this kind of ask anywhere), or 'none' (fewer than 3 to go on).
  * Within a tier, rows on the same model family are preferred when there are enough.
  */
-function estimate(ledger, { pk = null, category = 'other', model = '', now = Date.now() } = {}) {
+function estimate(ledger, { pk = null, category = 'other', model = '', now = Date.now(), window = 'fiveHour' } = {}) {
   // An Ultracode run's row is a run of many agents, not a turn like this one (runcost.js has those).
   const rows = (Array.isArray(ledger) ? ledger : []).filter(r => now - r.at < KEEP_MS && r.ok !== false && r.kind !== 'ultracode');
-  const ratio = ratioOf(rows);
+  const ratio = ratioOf(rows, window);
   const key = pk ? String(pk).toLowerCase() : null;
   const family = modelFamily(model);
   /** @type {[string, (r: any) => boolean][]} */
@@ -208,11 +221,11 @@ function estimate(ledger, { pk = null, category = 'other', model = '', now = Dat
     ['kind', r => r.category === category],
   ];
   for (const [basis, match] of tiers) {
-    let costs = rows.filter(match).map(r => ({ r, pct: pctOf(r, ratio) })).filter(x => x.pct !== null);
+    let costs = rows.filter(match).map(r => ({ r, pct: pctOf(r, ratio, window) })).filter(x => x.pct !== null);
     const same = family ? costs.filter(x => modelFamily(x.r.model) === family) : [];
     if (same.length >= MIN_SAMPLES) costs = same;
     if (costs.length < MIN_SAMPLES) continue;
-    const sorted = costs.slice(-RECENT).map(x => x.pct).sort((a, b) => a - b);
+    const sorted = costs.slice(-RECENT).map(x => /** @type {number} */ (x.pct)).sort((a, b) => a - b);
     return {
       pct: round1(quantile(sorted, 0.5)), low: round1(quantile(sorted, 0.25)), high: round1(quantile(sorted, 0.75)),
       samples: sorted.length, basis,
@@ -222,19 +235,21 @@ function estimate(ledger, { pk = null, category = 'other', model = '', now = Dat
 }
 
 /**
- * Would this estimate carry the 5-hour window past the line? The line is
+ * Would this estimate carry the plan's window past the line (the 5-hour one,
+ * or the weekly one on a plan without it: limits.js planWindow)? The line is
  * 100 − reserve with the spending guard on (guard.js), else 100. usage is the
  * last reading (limits.js shape); a reading for a window already reset says
- * nothing. -> { over, line, now: current %, left, resetsAt } (over false, the
- * rest null, without a current reading).
+ * nothing. -> { over, line, now: current %, left, resetsAt, window } (over
+ * false, the rest null, without a current reading).
  */
 function advise(est, usage, { on = true, reserve = 25 } = {}, now = Date.now()) {
-  const w = usage?.fiveHour;
+  const window = planWindow(usage) || 'fiveHour';
+  const w = usage?.[window];
   const line = on ? 100 - reserve : 100;
-  if (!w || !Number.isFinite(w.pct) || !Number.isFinite(w.resetsAt) || w.resetsAt <= now) return { over: false, line, now: null, left: null, resetsAt: null };
+  if (!w || !Number.isFinite(w.pct) || !Number.isFinite(w.resetsAt) || w.resetsAt <= now) return { over: false, line, now: null, left: null, resetsAt: null, window };
   const left = Math.max(0, line - w.pct);
   const over = est?.basis !== 'none' && Number.isFinite(est?.pct) && est.pct > 0 && w.pct + est.pct > line;
-  return { over, line, now: w.pct, left, resetsAt: w.resetsAt };
+  return { over, line, now: w.pct, left, resetsAt: w.resetsAt, window };
 }
 
 /**
@@ -287,6 +302,6 @@ function modelSuggestion(ledger, { pk = null, category = 'other', model = '', no
 }
 
 module.exports = {
-  classify, sizeOf, modelFamily, normalize, normalizeRow, record, byBranch, riseOf, ratioOf, pctOf, estimate, advise, shouldHold,
+  classify, sizeOf, modelFamily, normalize, normalizeRow, record, byBranch, riseOf, riseIn, ratioOf, pctOf, estimate, advise, shouldHold,
   routineSuggestion, modelSuggestion, quantile, CATEGORIES, KINDS, KEEP_MS, MAX_ROWS, MIN_SAMPLES, SMALL_RUN_PCT,
 };

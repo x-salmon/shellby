@@ -65,13 +65,16 @@ const items = {
     if (item.kind === 'result' && item.cost) {
       let share = null;
       try { share = this.windowShare?.(item.cost.weight, tab) ?? null; } catch { /* no reading to go on: tokens and context still show */ }
+      // Which window the shares are of: the 5-hour one, or the weekly one on a plan without it.
+      let window = 'fiveHour';
+      try { window = this.shareWindow?.() || window; } catch { /* the 5-hour words, as before */ }
       // Each helper's share the same way: its part of what Shellby spent in this window.
       const helpers = item.cost.helpers?.map(x => {
         let s = null;
         try { s = this.windowShare?.(x.weight, tab) ?? null; } catch { /* as above */ }
-        return { ...x, share: Number.isFinite(s) ? s : null, shareText: turncost.shareText(s) };
+        return { ...x, share: Number.isFinite(s) ? s : null, shareText: turncost.shareText(s), window };
       });
-      const cost = { ...item.cost, share: Number.isFinite(share) ? share : null, ...(helpers ? { helpers } : {}) };
+      const cost = { ...item.cost, share: Number.isFinite(share) ? share : null, window, ...(helpers ? { helpers } : {}) };
       // A warm cache it missed, and helpers that outspent it or pictures piling up
       // (each once a conversation): notes under the cost.
       const notes = turncost.turnNotes(cost, { helpers: !tab.helpersNoted, pictures: tab.picturesNoted ? 0 : tab.pictures || 0 });

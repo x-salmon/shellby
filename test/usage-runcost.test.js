@@ -121,7 +121,7 @@ test('words give the range, the ending and the reset, from history', () => {
 
 test('words say when the guess is rough, and when there is no reading to end from', () => {
   const v = rc.view({ kind: 'workflow', pct: 6, low: 2, high: 10, samples: 0, basis: 'default' }, advice(null), { name: 'Nightly tidy', resetText: null });
-  assert.equal(v.text, '“Nightly tidy” hasn\'t run here yet; a rough guess is 2 to 10% of your 5-hour window.');
+  assert.equal(v.text, '“Nightly tidy” hasn\'t run here yet; a rough guess is about 6% (2 to 10%) of your 5-hour window.');
 });
 
 test('words name a single past run, and a range whose ends meet as "about"', () => {
@@ -145,18 +145,28 @@ test('labels: the share for the button, the line under the box with the ending a
   assert.equal(v.share, '~8%');
   assert.equal(v.label, '~8% of your window');
   assert.equal(v.hint, 'about 8% of your 5-hour window · it would end about 62% full · resets 4:15 PM');
-  assert.equal(v.note, 'Runs like this took 5% to 12% of your 5-hour window before. Yours is 54% full.');
+  assert.equal(v.note, 'Runs like this took 5% to 12% of your 5-hour window before, about 8% in the middle. Yours is 54% full.');
 });
 
 test('labels: a rough guess says so, and without a reading there is no ending, no reset and no "yours"', () => {
   const v = rc.view({ kind: 'workflow', pct: 6, low: 2, high: 10, samples: 0, basis: 'default' }, advice(null), { name: 'Triage' });
   assert.equal(v.label, '~6% of your window');
   assert.equal(v.hint, 'a rough guess: about 6% of your 5-hour window');
-  assert.equal(v.note, 'Nothing like it has run here yet; a rough guess is 2 to 10% of your 5-hour window.');
+  assert.equal(v.note, 'Nothing like it has run here yet; a rough guess is about 6% (2 to 10%) of your 5-hour window.');
   const half = rc.view({ kind: 'ultracode', pct: 27.5, low: 15, high: 40, samples: 0, basis: 'default' }, advice(20), { resetText: '9:00 AM' });
   assert.equal(half.share, '~28%', 'whole percent, as the meter reads');
   assert.equal(half.hint, 'a rough guess: about 28% of your 5-hour window · it would end about 48% full · resets 9:00 AM');
-  assert.equal(half.note, 'Nothing like it has run here yet; a rough guess is 15 to 40% of your 5-hour window. Yours is 20% full.');
+  assert.equal(half.note, 'Nothing like it has run here yet; a rough guess is about 28% (15 to 40%) of your 5-hour window. Yours is 20% full.', 'the same middle the button shows');
+});
+
+test('on a plan measured by the week the words, button and default guess are of the weekly window', () => {
+  const est = rc.estimateRun([], { kind: 'ultracode', window: 'sevenDay' });
+  assert.deepEqual([est.low, est.high, est.window], [...rc.WEEK_DEFAULTS.ultracode, 'sevenDay']);
+  const v = rc.view(est, { ...advice(81), window: 'sevenDay' }, { resetText: '6:00 PM' });
+  assert.equal(v.label, `~${Math.round(est.pct)}% of your week`);
+  assert.match(v.text, /of your weekly window./);
+  assert.match(v.note, /of your weekly window. Yours is 81% full.$/);
+  assert.doesNotMatch(`${v.text} ${v.hint} ${v.note}`, /5-hour/);
 });
 
 test('labels: past the limit the ending says so, and the guard\'s share when that is the line', () => {

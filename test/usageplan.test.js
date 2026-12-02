@@ -105,13 +105,23 @@ test('estimateRunFor: a workflow needs an id Shellby knows; a kind it knows gets
   const wf = plan.estimateRunFor({ kind: 'workflow', workflowId: 'wf-1' });
   assert.equal(wf.basis, 'default');
   assert.equal(wf.name, 'Nightly tidy');
-  assert.match(wf.text, /^“Nightly tidy” hasn't run here yet; a rough guess is 2 to 10% of your 5-hour window\. You'd end near 42 to 50%; it resets at /);
+  assert.match(wf.text, /^“Nightly tidy” hasn't run here yet; a rough guess is about 6% \(2 to 10%\) of your 5-hour window\. You'd end near 42 to 50%; it resets at /);
   assert.equal(wf.over, false);
   const ultra = plan.estimateRunFor({ kind: 'ultracode' });
   assert.equal(ultra.kind, 'ultracode');
   assert.equal(ultra.basis, 'default');
   assert.equal(ultra.endPct, Math.round(40 + (15 + 40) / 2), 'whole percent, as the meter reads');
   assert.ok(ultra.resetText, 'the reset as a clock time');
+});
+
+test('estimateRunFor: a plan with only a weekly window is guessed and worded by the week', () => {
+  const { d } = fakeShared({ lastUsage: { fiveHour: null, sevenDay: { pct: 81, resetsAt: Date.now() + 3600e3 } } });
+  const plan = wireUsagePlan(d);
+  const ultra = plan.estimateRunFor({ kind: 'ultracode' });
+  assert.equal(ultra.window, 'sevenDay');
+  assert.equal(ultra.nowPct, 81);
+  assert.match(ultra.text, /of your weekly window\./);
+  assert.match(ultra.label, /of your week$/);
 });
 
 test('estimateRunFor: without a current reading there is no ending, and past the line it says so', () => {

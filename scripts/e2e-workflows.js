@@ -89,7 +89,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     const mid = Math.round((lo + hi) / 2);
     check(await until(`${runBtn}?.classList.contains('wf-run') && ${runBtn}.textContent.trim() === 'Run · ~${mid}% of your window'`), `the row's Run button says what a run usually costs: "Run · ~${mid}% of your window"`);
     const estText = await ev(`${runBtn}.title`);
-    check(new RegExp(`^“Triage” hasn't run here yet; a rough guess is ${lo} to ${hi}% of your 5-hour window\\.$`).test(estText), `a rough guess, labelled, is its tooltip (${estText})`);
+    check(new RegExp(`^“Triage” hasn't run here yet; a rough guess is about ${mid}% \\(${lo} to ${hi}%\\) of your 5-hour window\\.$`).test(estText), `a rough guess, labelled, is its tooltip (${estText})`);
     await ev(`${runBtn}.click()`);
     check(await until(`shellby.listRuns(${JSON.stringify(saved.workflow.id)}).then(l => l.length === 1)`), 'one tap runs it');
     check(await ev("!document.querySelector('#workflowsView .wf-estimate')"), 'with nothing to confirm first');

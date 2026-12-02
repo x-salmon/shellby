@@ -204,6 +204,9 @@
     renderOutlook();
   }
 
+  // "window" for a 5-hour window, "week" on a plan measured only by the week (src/main/limits.js planWindow).
+  const windowNoun = w => (w === 'sevenDay' ? 'week' : 'window');
+
   // The line under the box: what a message like this usually costs, or, for the run
   // this one would start, a small meter (your window now, and what the run adds)
   // and where it would end. The whole sentence, range and all, is the tooltip.
@@ -216,7 +219,7 @@
     el.classList.toggle('over', show && !!run?.over);
     if (!show) { el.replaceChildren(); el.removeAttribute('title'); return; }
     if (!run) {
-      el.textContent = `usually ${aboutPct(e.pct)} of your window`;
+      el.textContent = `usually ${aboutPct(e.pct)} of your ${windowNoun(e.window)}`;
       el.title = `${basisText(e)}. Most land between ${pctText(e.low)} and ${pctText(e.high)}.`;
       return;
     }
@@ -240,7 +243,7 @@
     sendBtn.querySelector('.send-label')?.remove();
     if (!show) { sendBtn.setAttribute('aria-label', 'Send'); return; }
     const verb = run.over ? 'Send anyway' : 'Send';
-    sendBtn.prepend(h('span', { class: 'send-label' }, verb, h('b', { class: 'pct' }, ` · ${run.share}`, h('span', { class: 'pct-long', text: ' of your window' }))));
+    sendBtn.prepend(h('span', { class: 'send-label' }, verb, h('b', { class: 'pct' }, ` · ${run.share}`, h('span', { class: 'pct-long', text: ` of your ${windowNoun(run.window)}` }))));
     // As it reads, long form: "Send · ~8% of your window", and the warning when there is one.
     sendBtn.setAttribute('aria-label', `${verb} · ${run.label}${run.over ? ', past your limit' : ''}`);
   }

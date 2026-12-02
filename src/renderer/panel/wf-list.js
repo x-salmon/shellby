@@ -240,7 +240,7 @@
     const attrs = { 'data-fk': `run-${w.id}`, 'aria-expanded': w.inputs?.length ? String(runFormFor === w.id) : null };
     if (!est) return iconBtn('play', `Run “${w.name}” now`, () => startRun(w), attrs);
     return h('button', { type: 'button', class: `btn slim-btn wf-run${est.over ? ' over' : ''}`, title: est.text, 'aria-label': `Run “${w.name}” now, ${est.label}${est.over ? ', past your limit' : ''}`, onclick: () => startRun(w), ...attrs },
-      icon('play'), 'Run', h('span', { class: 'pct' }, ` · ${est.share}`, h('span', { class: 'pct-long', text: ' of your window' })));
+      icon('play'), 'Run', h('span', { class: 'pct' }, ` · ${est.share}`, h('span', { class: 'pct-long', text: est.window === 'sevenDay' ? ' of your week' : ' of your window' })));
   }
 
   // What each run would cost is asked for when the list first shows, and again only

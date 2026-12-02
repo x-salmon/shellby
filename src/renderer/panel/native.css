@@ -250,7 +250,11 @@
 .ultra-agent.done .ultra-agent-state { color: var(--glass); }
 .ultra-agent.failed .ultra-agent-state { color: var(--coral); }
 .ultra-agent-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ultra-actions { margin-top: 7px; }
+.ultra-actions { display: flex; gap: 6px; margin-top: 7px; }
+/* A running run stays pinned to the top of the chat (ultracode.js), above the replies scrolling under it. */
+.ultra-card.status-running { position: sticky; top: 0; z-index: 3; box-shadow: 0 6px 14px -8px rgb(0 0 0 / 0.6); }
+.ultra-card.status-running .ultra-agents { max-height: 9.5em; overflow-y: auto; }
+.ultra-card.folded .ultra-desc, .ultra-card.folded .ultra-crabs, .ultra-card.folded .ultra-agents, .ultra-card.folded .ultra-says { display: none; }
 
 /* /context as a bar of what fills the window (native-more.js) */
 .ctxu-card { margin: 6px 0 14px; padding: 9px 11px 10px; border: 1px solid var(--line-soft); border-left: 2px solid var(--glass); border-radius: var(--r-sm); background: var(--ink); font-size: var(--fs-12); color: var(--sand-dim); }
