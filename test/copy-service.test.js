@@ -160,3 +160,22 @@ test("one whose session began in the checkout, or with copies off, or outside a 
   assert.equal(c.session.cwd, home);
   assert.equal(c.staysPut, true);
 });
+
+// ---- a conversation on another computer carries its transcript over ssh
+
+test('a conversation on another computer carries its transcript through the remote service', async t => {
+  const worktrees = require('../src/main/worktrees');
+  const from = path.join(os.tmpdir(), 'shellby-remote-from');
+  const to = path.join(os.tmpdir(), 'shellby-remote-to');
+  const asked = [];
+  worktrees.setRemote({
+    placeOf: cwd => (cwd === from ? { host: 'box', dir: '~/repo' } : cwd === to ? { host: 'box', dir: '/home/u/.shellby/worktrees/x/repo', copy: true } : null),
+    carryTranscript: async (host, o) => { asked.push({ host, ...o }); return true; },
+  });
+  t.after(() => worktrees.setRemote(null));
+
+  const carried = await setup().carry('sess-1234', from, to);
+
+  assert.equal(carried, true);
+  assert.deepEqual(asked, [{ host: 'box', sessionId: 'sess-1234', from: '~/repo', to: '/home/u/.shellby/worktrees/x/repo' }]);
+});

@@ -43,7 +43,9 @@ function createCopies(d) {
   // copy: on this PC, or on the other computer the conversation runs on.
   function carry(sessionId, from, to) {
     const [a, b] = [worktrees.placeOf(from), worktrees.placeOf(to)];
-    if (a || b) return a && b && d.remoteService ? d.remoteService.carryTranscript(a.host, { sessionId, from: a.dir, to: b.dir }) : Promise.resolve(false);
+    // The same remote service placeOf answered from (worktrees.setRemote): d has none.
+    const there = worktrees.remote();
+    if (a || b) return a && b && there ? there.carryTranscript(a.host, { sessionId, from: a.dir, to: b.dir }) : Promise.resolve(false);
     return worktrees.carryTranscript({ configDir: d.claudeConfigDir(), sessionId, from, to });
   }
 
@@ -216,7 +218,7 @@ function createCopies(d) {
     };
   }
 
-  return { armCopy, copyFirst, changeRef, moveIntoCopy, retireWorktree };
+  return { armCopy, copyFirst, changeRef, moveIntoCopy, retireWorktree, carry };
 }
 
 module.exports = { createCopies, NAME_THE_BRANCH };

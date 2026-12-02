@@ -478,10 +478,14 @@ test('commands that pass for looking but can run anything count as work', () => 
     'git -C "x log" -c core.pager=calc log', 'git log -c', 'git "unclosed log',
     // bash decodes escapes inside $'...' and $"...".
     "git diff $'\x2d-ext-diff'", 'git diff $"--ext-diff"',
+    // A separator after the quotes close still starts a command.
+    "grep 'a|b' x | xargs rm", 'grep "x;y" a; touch b', 'rg "a" src && rm -rf dist',
   ];
   for (const c of works) assert.equal(worktrees.startsWork('PowerShell', { command: c }), true, c);
   // Braces and brackets inside quotes are only text.
-  const looks = ['rg "fn\\(x\\)" src', "grep '{' a.js", 'fd -H "*.js"', 'find . -name "*(1)*"', 'git -C ../x log -5'];
+  const looks = ['rg "fn\\(x\\)" src', "grep '{' a.js", 'fd -H "*.js"', 'find . -name "*(1)*"', 'git -C ../x log -5',
+    // Separators inside quotes are only text: grep's \| alternation is one command.
+    'ls cms | head -50 && grep -rn -i "restart\\|os.execv\\|reload" cms/*.py | head -40', "grep 'a;b&c' x", 'rg "a||b" src'];
   for (const c of looks) assert.equal(worktrees.startsWork('Bash', { command: c }), false, c);
 });
 

@@ -118,6 +118,32 @@ function wordsLook(words) {
   return LOOKS.has(name);
 }
 
+/**
+ * A command line cut into its commands at &&, ||, ;, |, & and newlines, but
+ * only outside quotes: `grep "a\|b" x` is one command. Quotes are read the way
+ * onlyLooks reads them (it has already refused anything that would make them
+ * read differently). Pure.
+ */
+function commandsOf(cmd) {
+  const parts = [];
+  let part = '';
+  let quote = '';
+  for (let i = 0; i < cmd.length; i++) {
+    const c = cmd[i];
+    if (quote) { if (c === quote) quote = ''; part += c; continue; }
+    if (c === '"' || c === "'") { quote = c; part += c; continue; }
+    if (c === ';' || c === '|' || c === '&' || c === '\n') {
+      parts.push(part);
+      part = '';
+      if ((c === '|' || c === '&') && cmd[i + 1] === c) i++;
+      continue;
+    }
+    part += c;
+  }
+  parts.push(part);
+  return parts;
+}
+
 /** True when a shell command only reads. Conservative: unsure means no. Pure. */
 function onlyLooks(command) {
   const cmd = String(command || '').replace(HARMLESS_REDIRECT, ' ');
@@ -134,7 +160,7 @@ function onlyLooks(command) {
   // A network path (\\host\share, //host/share): opening one sends this PC's sign-in to that host.
   if (/(^|[\s'"=,])(\\\\|\/\/)/.test(cmd)) return false;
   // A lone & runs what follows too: `ls & touch x` is two commands.
-  return cmd.split(/&&|\|\||[;|\n&]/).every(part => {
+  return commandsOf(cmd).every(part => {
     // Each word as the program gets it: quoted text with its spaces is one word,
     // and the quotes and backslash escapes are gone ("--ext-diff" is --ext-diff).
     const words = shellWords(part);
