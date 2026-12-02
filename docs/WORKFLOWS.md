@@ -161,6 +161,7 @@ Every workflow can also be run by hand with **Run**.
 | **If** | runs one list of steps or another |
 | **Repeat for each** | repeats steps for every item in a list (up to 100) |
 | **Keep going until it passes** | runs its steps, then a check, and goes again until the check passes (see [below](#keep-going-until-it-passes)) |
+| **Do at the same time** | runs two lanes of steps at once, each in its own conversation, and waits for both (see [below](#do-at-the-same-time)) |
 | **Wait** | for up to 7 days, even across a restart |
 | **File** | reads, writes or adds to a file. In the run, its path is a link that opens the file. |
 | **Run a workflow** | runs another workflow and waits for it |
@@ -208,9 +209,13 @@ Code → Loops allows).
   check. It's the same conversation, so it remembers what it already tried. A
   step in Plan or Ask isn't told to fix anything (a reviewer stays a
   reviewer); give it `{{ loop.feedback }}` if it should see it.
+- Inside it, `{{ loop.number }}` and `{{ loop.count }}` are the try and the
+  most tries; a **Repeat for each** inside takes `loop` over for its own steps.
 - **Out of tries**, the step fails with what the check said last. **Retry from
   the failed step** starts it over with fresh tries. A run cut off partway
-  (Shellby closed, Stop) carries on from the try it was on.
+  (Shellby closed, Stop) carries on from the try it was on. A check that
+  couldn't start at all (PowerShell missing, a command too long) fails the
+  step straight away rather than spending tries on it.
 - In a run, its node says how it went ("Passed on try 2"), and pressing it
   lists every check, with what it said each time it failed.
 - Hands on `{{ id.passed }}` and `{{ id.tries }}`.
@@ -223,15 +228,37 @@ both kinds of check.
 A loop that needed more than one try has something to teach. When it passes,
 Claude (Haiku, one short call) writes the one rule for the project's CLAUDE.md
 that would most likely have got it right first time, and it comes as a card in
-the loop's conversation, with a notification. It's the same card as a lesson
+the loop's conversation (if it's still open), with a notification. It's the same card as a lesson
 from your own corrections: nothing is written until you press **Add to
 CLAUDE.md**, **Edit first** changes the words, and the rules you keep are in
 Toolbox → Memory. The next run, and every conversation in that project, starts
-out knowing it.
+out knowing it. Anything that looks like a key is masked in what the check
+said before Claude reads it, and wording that would fetch or run something
+from outside, or get round a check, is dropped for the plain rule.
 
-A lesson for the same workflow and check isn't offered again for a day after
-you answer one (a week while one is waiting). Untick **Offer a lesson** on the
+A lesson for the same workflow and check isn't offered again for a week,
+whether you answered the last one or not. Untick **Offer a lesson** on the
 step, or turn them all off in Settings → Code → Loops.
+
+## Do at the same time
+
+Two lanes of steps that don't depend on each other, run at once: the front end
+and the back end of a feature, or tests and docs. The steps in a lane run in
+order, the two lanes side by side, and the step after it waits for both.
+
+- **Each lane has its own conversation.** A Claude step in Lane A carries on
+  Lane A's conversation, never Lane B's; after the lanes, the run goes back to
+  the conversation it had before. Point them at different files or folders, or
+  they edit the same ones at once.
+- **What they find is shared.** A step after the lanes can use what any step in
+  either lane handed on (`{{ front.reply }}`, `{{ back.reply }}`).
+- **One lane failing** lets the other finish, then the step fails. **Retry from
+  the failed step** runs only what's left in the lane that failed.
+- Nothing in a lane can wait for you (Ask me, Wait, Stop): two lanes asking at
+  once would be hard to follow. Put those before or after.
+- Each lane needs a free conversation slot while it works.
+
+The **Plan, build both halves, review** template shows one.
 
 ## Claude steps
 

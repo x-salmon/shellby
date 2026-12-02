@@ -55,7 +55,7 @@ class Steps extends Base {
     if (o) d.notify('A lesson from a loop', String(o.headline || '').slice(0, 200), () => d.showWorkflows(runId), { action: 'Look' });
   }
 
-  async claudeStep(run, { prompt, followUp, tabId: replyTo, mode, model, cwd, fresh, label, workflow, signal, onTab, mcp = [], mcpOnly = false }) {
+  async claudeStep(run, { prompt, followUp, tabId: replyTo, mode, model, cwd, fresh, label, workflow, signal, onTab, mcp = [], mcpOnly = false, lane = '' }) {
     const d = this.deps;
     if (!d.claudeReady()) throw new Error('Claude Code isn\'t set up and signed in. Set it up in Settings first.');
     const folder = cwd || d.currentCwd();
@@ -69,8 +69,10 @@ class Steps extends Base {
     // step that wants different ones gets a conversation of its own.
     const tools = this.stepTools(mcp, mcpOnly, folder);
     // One conversation per run for each set of servers, unless a step wants a
-    // fresh one or works in another folder.
-    const sharedId = run.convos.get(tools.key);
+    // fresh one or works in another folder. Each lane of a parallel step has its
+    // own: two turns at once in one conversation would interleave.
+    const convo = lane ? `${tools.key}|${lane}` : tools.key;
+    const sharedId = run.convos.get(convo);
     const shared = sharedId && d.manager.tabs.has(sharedId) ? d.manager.tabs.get(sharedId) : null;
     let tab = !fresh && shared && path.resolve(shared.session.cwd) === path.resolve(folder) ? shared : null;
     if (!tab) {
@@ -79,7 +81,7 @@ class Steps extends Base {
       tab = d.openTab({ tabId, cwd: folder, mode, workflowRunId: run.record.id, title: `⚡ ${workflow}`, allowedTools: tools.allowedTools, mcpConfig: tools.mcpConfig });
       run.tabs.add(tabId);
       this.tabRuns.set(tabId, run.record.id);
-      if (!fresh && !shared) run.convos.set(tools.key, tabId);
+      if (!fresh && !shared) run.convos.set(convo, tabId);
       d.toPanel('tab:opened', { tabId, entry: null, items: [], background: true });
     }
     onTab(tab.id);
@@ -150,7 +152,8 @@ class Steps extends Base {
     // An idle tab of a finished run first; then an idle extra one (a fresh
     // conversation) of a run still going, never the one it's sharing.
     const idle = id => this.tabRuns.has(id) && !m.isBusy(id) && !m.tabs.get(id)?.session.pending?.size;
-    const shared = new Set([...this.active.values()].map(r => r.tabId).filter(Boolean));
+    // Every conversation a running run carries on: its own, and each lane's.
+    const shared = new Set([...this.active.values()].flatMap(r => [r.tabId, ...(r.convos?.values() || [])]).filter(Boolean));
     const spare = [...m.tabs.keys()].find(id => idle(id) && !this.active.has(this.tabRuns.get(id) ?? ''))
       || [...m.tabs.keys()].find(id => idle(id) && !shared.has(id));
     if (!spare) throw new Error(`All ${this.deps.maxTabs} conversations are open. Close one so the workflow can start Claude.`);

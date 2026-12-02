@@ -354,6 +354,12 @@
     }
     if (step.type === 'each') return [branch('Repeat', step.steps, `${ctx.at}.steps`, ctx, 'Add a step to repeat')];
     if (step.type === 'until') return [branch('Each try', step.steps, `${ctx.at}.steps`, ctx, 'Add a step to try')];
+    if (step.type === 'parallel') {
+      return [
+        branch('Lane A', step.a, `${ctx.at}.a`, ctx, 'Add a step to lane A'),
+        branch('Lane B, at the same time', step.b, `${ctx.at}.b`, ctx, 'Add a step to lane B'),
+      ];
+    }
     return [];
   }
 
@@ -414,6 +420,7 @@
       case 'if': return `If ${s.test || '…'}`;
       case 'each': return `Each ${s.as || 'item'} in ${s.over || '…'}`;
       case 'until': return `Until ${s.command ? firstLine(s.command) || '…' : s.test || '…'} passes · up to ${s.tries || 3} tries`;
+      case 'parallel': return `${plural((s.a || []).length, 'step')} and ${plural((s.b || []).length, 'step')}, side by side`;
       case 'wait': return `Wait ${humanSeconds(s.seconds)}`;
       case 'file': return `${(FILE_ACTIONS.find(([v]) => v === (s.action || 'read')) || [])[1] || s.action} · ${s.path || '…'}`;
       case 'workflow': return s.name ? `Run “${s.name}”` : 'No workflow picked';
@@ -562,7 +569,7 @@
     const name = () => step.label || info.name;
     const titleEl = h('h3', { class: 'wfc-insp-title', text: name() });
     const more = iconBtn('more', `More for “${name()}”`, e => stepMapMenu(place, e.currentTarget), { 'aria-haspopup': 'menu', 'aria-expanded': 'false', 'data-fk': 'insp-more' });
-    const inside = { if: 'Its steps are on the map, in the Then and Otherwise lanes under it. Press + in a lane to add one.', each: 'The steps it repeats are on the map, inside the loop under it.', until: 'The steps it tries are on the map, inside the loop under it. After each try the check runs; when it fails, every Ask Claude step inside that can change things hears what it said. One in Plan or Ask can use {{ loop.feedback }}.' }[step.type];
+    const inside = { if: 'Its steps are on the map, in the Then and Otherwise lanes under it. Press + in a lane to add one.', each: 'The steps it repeats are on the map, inside the loop under it.', until: 'The steps it tries are on the map, inside the loop under it. After each try the check runs; when it fails, every Ask Claude step inside that can change things hears what it said. One in Plan or Ask can use {{ loop.feedback }}.', parallel: 'Its two lanes are on the map under it, and run at the same time. Each lane\'s Claude steps get a conversation of their own. A question, a Wait or a Stop can\'t go in a lane. If one lane fails, the other still finishes.' }[step.type];
     return inspRoot(step.type,
       inspHead(step.type, titleEl, more, close),
       h('p', { class: 'field-hint wfc-insp-sub', text: info.sub }),

@@ -163,11 +163,13 @@
     function block(s, place) {
       const info = { ...o.step(s, place), kind: 'step' };
       const cell = nodeCell(info, { step: s, place });
-      if (s.type === 'if') {
+      if (s.type === 'if' || s.type === 'parallel') {
         const join = h('div', { class: `wfc-dot${info.ran ? ' ran' : ''}` });
-        const lanes = h('div', { class: 'wfc-lanes' });
-        for (const [k, name] of [['then', 'Then'], ['else', 'Otherwise']]) {
-          const taken = !!info.branches?.includes(k);
+        const lanes = h('div', { class: `wfc-lanes${s.type === 'parallel' ? ' at-once' : ''}` });
+        const names = s.type === 'if' ? [['then', 'Then'], ['else', 'Otherwise']] : [['a', 'Lane A'], ['b', 'Lane B']];
+        for (const [k, name] of names) {
+          // Both lanes of a parallel step always run.
+          const taken = s.type === 'parallel' ? !!info.ran : !!info.branches?.includes(k);
           const label = h('div', { class: `wfc-lane-label b-${k}${taken ? ' ran' : ''}`, text: name });
           const inner = column(s[k] || [], `${place.at}.${k}`, place.depth + 1, place.chain, G.childBase(s, place.key, k));
           link(cell, label);

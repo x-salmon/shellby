@@ -89,6 +89,37 @@ function templates({ home = '' } = {}) {
       },
     },
     {
+      key: 'plan-split',
+      icon: '🔀',
+      name: 'Plan, build both halves, review',
+      description: 'Claude splits a feature into two halves that touch different files, two Claudes build them at the same time, then one checks they fit together and the tests pass.',
+      workflow: {
+        name: 'Plan, build both halves, review',
+        description: 'Splits a feature in two, builds both halves at once, then joins them up.',
+        inputs: [{ name: 'task', label: 'What should be built?', required: true }],
+        steps: [
+          {
+            id: 'plan', type: 'claude', mode: 'plan', label: 'Split it in two',
+            prompt: 'Plan this in two halves that two people could build at the same time without touching the same files: {{ inputs.task }}\n\nDon\'t change anything yet.',
+            output: {
+              first: { type: 'string', description: 'The first half: what to build and which files it may change' },
+              second: { type: 'string', description: 'The second half: what to build and which files it may change' },
+            },
+          },
+          {
+            id: 'halves', type: 'parallel', label: 'Build both halves',
+            a: [{ id: 'one', type: 'claude', mode: 'acceptEdits', label: 'First half', prompt: 'Build this half of a feature: {{ plan.first }}\n\nThe whole feature: {{ inputs.task }}\nSomeone else is building the other half at the same time, so change only the files this half names.' }],
+            b: [{ id: 'two', type: 'claude', mode: 'acceptEdits', label: 'Second half', prompt: 'Build this half of a feature: {{ plan.second }}\n\nThe whole feature: {{ inputs.task }}\nSomeone else is building the other half at the same time, so change only the files this half names.' }],
+          },
+          {
+            id: 'join', type: 'until', label: 'Until the tests pass', command: 'npm test', tries: 3,
+            steps: [{ id: 'fit', type: 'claude', mode: 'acceptEdits', label: 'Join them up', prompt: 'Two halves of this were just built at the same time: {{ inputs.task }}\n\nCheck they fit together, fix where they don\'t, and make the tests pass.' }],
+          },
+          { type: 'tell', to: 'notification', title: 'Built', text: 'Both halves are built and the tests pass. The changes are uncommitted, ready for you to look at.' },
+        ],
+      },
+    },
+    {
       key: 'issue-helper',
       icon: '🦀',
       name: 'Issue helper',

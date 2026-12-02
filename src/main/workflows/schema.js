@@ -22,7 +22,7 @@ const LIMITS = Object.freeze({
 const ID = /^[a-z][a-z0-9_]{0,31}$/;
 const WF_ID = /^[\w-]{1,64}$/;
 const SECRET = /^[A-Z][A-Z0-9_]{0,39}$/;
-const STEP_TYPES = ['claude', 'mcp', 'run', 'http', 'ask', 'tell', 'set', 'if', 'each', 'wait', 'file', 'workflow', 'stop', 'worktree', 'pr', 'server', 'until'];
+const STEP_TYPES = ['claude', 'mcp', 'run', 'http', 'ask', 'tell', 'set', 'if', 'each', 'wait', 'file', 'workflow', 'stop', 'worktree', 'pr', 'server', 'until', 'parallel'];
 const TRIGGER_TYPES = ['schedule', 'ci', 'issue', 'shipped', 'task', 'flaky', 'health', 'folder', 'workflow', 'startup', 'webhook', 'claude', 'server', 'board'];
 const CI_EVENTS = ['failed', 'fixed', 'passed', 'merged', 'review', 'any'];
 const SERVER_EVENTS = ['up', 'crashed', 'stopped', 'any'];
@@ -36,7 +36,10 @@ const TELL_TO = ['notification', 'phone', 'crab', 'file'];
 const FILE_ACTIONS = ['read', 'write', 'append'];
 const HTTP_METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD'];
 const FIELD_TYPES = ['string', 'number', 'boolean', 'list', 'object'];
-const CONTAINERS = { if: ['then', 'else'], each: ['steps'], until: ['steps'] };
+const CONTAINERS = { if: ['then', 'else'], each: ['steps'], until: ['steps'], parallel: ['a', 'b'] };
+// What can't go in a lane of a parallel step: a run waits on one thing at a time,
+// and a Stop in one lane would leave the other half done.
+const NOT_IN_LANES = ['ask', 'wait', 'stop'];
 // Where a secret may be used: only places that go to a command or a request,
 // never into a prompt, a message or a file.
 const SECRET_FIELDS = { run: ['command'], http: ['url', 'headers', 'body'], until: ['command'] };
@@ -504,6 +507,12 @@ function checkStep(s, at, depth, ctx) {
   }
   if ((s.type === 'each' || s.type === 'until') && !step.steps.length) err(`${at}.steps`, 'Add a step to repeat');
   if (s.type === 'if' && !step.then.length && !step.else.length) err(`${at}.then`, 'Add a step for when it is true or false');
+  if (s.type === 'parallel') {
+    for (const k of CONTAINERS.parallel) if (!step[k].length) err(`${at}.${k}`, 'Add a step to each lane');
+    walkSteps([...step.a, ...step.b], x => {
+      if (NOT_IN_LANES.includes(x.type)) err(`${at}`, `A ${x.type === 'ask' ? 'question' : x.type === 'wait' ? 'Wait' : 'Stop'} can't go inside Do at the same time (${x.label || x.id || x.type}). Put it before or after.`);
+    });
+  }
   return step;
 }
 
@@ -680,7 +689,7 @@ function riskDetail(wf) {
     if (s.type === 'mcp') blocks.push(`▸ ${name}: calls ${s.tool} on the ${s.server} MCP server, in ${s.cwd || wf.cwd || 'your current folder'}${s.args ? `\nArguments:\n${s.args}` : ''}`);
     if (s.type === 'claude' && MODE[s.mode]) blocks.push(`▸ ${name}: Claude in ${MODE[s.mode]} mode, in ${s.cwd || wf.cwd || 'your current folder'}\n${s.prompt}`);
     if (s.type === 'run') blocks.push(`▸ ${name}: runs in ${s.cwd || wf.cwd || 'your current folder'}\n${s.command}`);
-    if (s.type === 'until' && s.command) blocks.push(`▸ ${name}: runs this check up to ${s.tries} times, in ${s.cwd || wf.cwd || 'your current folder'}\n${s.command}`);
+    if (s.type === 'until' && s.command) blocks.push(`▸ ${name}: runs this check up to ${s.tries} times (Settings → Code → Loops can lower that), in ${s.cwd || wf.cwd || 'your current folder'}\n${s.command}`);
     if (s.type === 'http') {
       const headers = Object.entries(s.headers || {}).map(([k, v]) => `${k}: ${v}`);
       blocks.push(`▸ ${name}: ${s.method} ${s.url}${headers.length ? `\nHeaders:\n${headers.join('\n')}` : ''}${s.body ? `\nBody:\n${s.body}` : ''}`);

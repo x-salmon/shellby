@@ -1,4 +1,4 @@
-// ci: workflows: typed Claude output, the confirm window, ask/stop/resume, a web hook, a loop and its lesson
+// ci: workflows: typed Claude output, the confirm window, ask/stop/resume, a web hook, a loop and its lesson, two lanes at once
 // End-to-end check of workflows against the dev app over CDP, driven by the
 // fake Claude CLI (test/fixtures/fake-claude.js): no account, no usage.
 // Saves workflows through the panel's bridge, runs them, and checks the
@@ -229,6 +229,27 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     const added = async () => { const end = Date.now() + 10000; while (Date.now() < end) { if (fs.existsSync(claudeMd) && fs.readFileSync(claudeMd, 'utf8').includes(RULE)) return true; await wait(150); } return false; };
     check(await added(), "Add writes the rule into the project's CLAUDE.md, where the next run reads it");
     check(await until(`/Added to CLAUDE\\.md/.test(document.querySelector('.lesson.done')?.textContent || '')`), 'and the card says so');
+
+    // 8. Do at the same time: two lanes, each in a conversation of its own, and
+    // the step after them hears from both.
+    const atOnce = {
+      name: 'Both halves', cwd: work,
+      steps: [
+        { id: 'halves', type: 'parallel', a: [{ id: 'front', type: 'claude', mode: 'plan', prompt: 'Look at the front end.' }], b: [{ id: 'back', type: 'claude', mode: 'plan', prompt: 'Look at the back end.' }] },
+        { id: 'join', type: 'claude', mode: 'plan', prompt: 'Join {{ front.reply }} and {{ back.reply }}.' },
+      ],
+    };
+    const lanesSaved = JSON.parse(await ev(`shellby.saveWorkflow(${JSON.stringify(atOnce)}).then(r => JSON.stringify(r))`));
+    check(lanesSaved.ok === true, `the lanes save (${JSON.stringify(lanesSaved.errors || '')})`);
+    const run4 = JSON.parse(await ev(`shellby.runWorkflow(${JSON.stringify(lanesSaved.workflow.id)}).then(r => JSON.stringify(r))`));
+    const r4 = await waitRun(run4.runId, ['ok', 'error'], 30000);
+    check(r4?.status === 'ok', `both lanes run (${r4?.status}: ${r4?.error || ''})`);
+    const front = r4?.steps?.['halves.a.front']?.output;
+    const back = r4?.steps?.['halves.b.back']?.output;
+    check(!!front?.tabId && !!back?.tabId && front.tabId !== back.tabId, 'each lane talks in its own conversation');
+    check(/front end/.test(r4?.steps?.join?.output?.reply || '') && /back end/.test(r4?.steps?.join?.output?.reply || ''), 'the step after them hears from both');
+    await ev(`SB.wfKit.go('run', { runId: ${JSON.stringify(run4.runId)} })`);
+    check(await until("[...document.querySelectorAll('#workflowsView .wfc-lanes.at-once .wfc-lane-label.ran')].map(l => l.textContent).join() === 'Lane A,Lane B'"), 'the map draws both lanes, both run');
   } catch (e) {
     console.log('FAIL  crashed:', e.stack || e.message);
     fails++;

@@ -12,6 +12,7 @@
 // deny rule instead (deny-rules.js), so Claude Code stops asking at all.
 // See test/corrections.test.js.
 const denyRules = require('./deny-rules');
+const secretscan = require('./secretscan');
 
 const DAY = 864e5;
 const KEEP_DAYS = 60;          // older corrections don't count towards a pattern
@@ -24,7 +25,7 @@ const MAX_TEXT = 500;
 const MAX_FILES = 40;
 const MAX_RULE = 300;
 const REPEATS = 2;             // "twice" is a pattern
-const LOOP_QUIET_DAYS = 1;     // a loop's lesson, answered, isn't offered again for the same check this soon
+const LOOP_QUIET_DAYS = 7;     // a loop's lesson, answered, isn't offered again for the same check this soon
 
 const KINDS = ['comment', 'deny', 'undo', 'rewind', 'retry'];
 const UNDOING = new Set(['undo', 'rewind', 'retry']);
@@ -33,6 +34,9 @@ const UNDOING = new Set(['undo', 'rewind', 'retry']);
 const UNSAFE = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu;
 // Text that looks like it carries a key isn't kept at all.
 const SECRET = /(sk-[A-Za-z0-9_-]{16,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_\w{20,}|AKIA[0-9A-Z]{16}|xox[abposr]-[\w-]{10,}|-----BEGIN [A-Z ]*PRIVATE KEY|\b(password|passwd|secret|api[_-]?key|token)\s*[=:]\s*\S{6,})/i;
+
+// A loop's lesson that would reach outside, run what it fetched, or get round a check.
+const RISKY_RULE = /(https?:\/\/|\bwww\.|\b(curl|wget|iwr|irm|iex|Invoke-(WebRequest|RestMethod|Expression)|Start-Process)\b|\|\s*(ba)?sh\b|--no-verify|\b(skip|disable|ignore|delete|remove|weaken|bypass|silence|comment out)\b[^.]{0,40}\b(tests?|checks?|hooks?|lint(er)?|ci|assert(ion)?s?)\b)/i;
 
 const oneLine = (s, max) => String(s ?? '').replace(UNSAFE, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
 const isStr = s => typeof s === 'string' && s.length > 0;
@@ -383,7 +387,9 @@ function recordLoop(store, ev, { now = Date.now(), id } = {}) {
   if (!ev || typeof ev !== 'object' || !isStr(ev.root) || !isStr(ev.check) || !Number.isInteger(ev.tries) || ev.tries < 2) return { store: s, offer: null };
   const check = oneLine(ev.check, 200);
   const workflow = oneLine(ev.workflow, 80) || 'A workflow';
-  const evidence = (Array.isArray(ev.evidence) ? ev.evidence : []).filter(isStr).map(t => oneLine(t, 300)).filter(t => t && !SECRET.test(t)).slice(-6);
+  // Whole lines are tested before they're cut down, so a long key can't be
+  // cut short of looking like one.
+  const evidence = (Array.isArray(ev.evidence) ? ev.evidence : []).filter(t => isStr(t) && !SECRET.test(t) && !secretscan.lineSecret(t)).map(t => oneLine(t, 300)).filter(Boolean).slice(-6);
   const p = { type: 'loop', key: `loop:${workflow.toLowerCase()}:${check.toLowerCase()}`, tokens: [], count: ev.tries, quote: check, label: workflow, what: '', evidence };
   if (blocked(s.offers, ev.root, p, now)) return { store: s, offer: null };
   const offer = {
@@ -394,10 +400,22 @@ function recordLoop(store, ev, { now = Date.now(), id } = {}) {
   return { store: { ...s, offers: pruneOffers([...s.offers, clean]) }, offer: { ...clean, headline: headline(clean, clean.project) } };
 }
 
+/**
+ * Claude's wording of a loop's lesson, if it's safe to offer, or ''. It's
+ * worded from what a check printed, and a hostile repository's test log could
+ * try to steer it: a rule that fetches or runs something from outside, gets
+ * round a check or carries a key is dropped, and the plain rule stays.
+ */
+function loopRule(text) {
+  const r = cleanRule(text);
+  if (!r || RISKY_RULE.test(r) || SECRET.test(r) || secretscan.lineSecret(r)) return '';
+  return r;
+}
+
 /** An open offer's rule, reworded (Claude's wording replacing the plain one). */
 function reword(store, id, rule, now = Date.now()) {
   const s = normalize(store, now);
-  const r = cleanRule(rule);
+  const r = loopRule(rule);
   if (!r) return s;
   return { ...s, offers: s.offers.map(o => (o.id === id && o.state === 'open' ? { ...o, rule: r } : o)) };
 }
@@ -423,6 +441,6 @@ function learnedRoots(store) {
 module.exports = {
   KINDS, KEEP_DAYS, MAX_EVENTS, MAX_EVENTS_PER_ROOT, MAX_OFFERS, OPEN_QUIET_DAYS, MAX_RULE,
   words, alike, commandHead, denySubject, areaOf, inProject,
-  normalize, detect, blocked, record, recordLoop, reword, resolve, offerOf, learnedRoots, LOOP_QUIET_DAYS,
+  normalize, detect, blocked, record, recordLoop, reword, loopRule, resolve, offerOf, learnedRoots, LOOP_QUIET_DAYS,
   fallbackRule, headline, cleanRule,
 };

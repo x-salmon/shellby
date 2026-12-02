@@ -206,3 +206,87 @@ test('the schema: a check command is something the confirm window shows and asks
   assert.notEqual(riskSignature(w), riskSignature(changed));
   assert.equal(riskSignature(wf([fix({ tries: 5 })])), riskSignature(w));
 });
+
+test("a check that couldn't start fails the step instead of spending a try", async () => {
+  const calls = [];
+  const effects = {
+    claude: async a => { calls.push(a); return { ok: true, reply: 'x', tabId: 't' }; },
+    run: async () => ({ output: 'spawn powershell.exe ENOENT', code: -1, timedOut: false }),
+    sleep: async () => {},
+  };
+  const r = await runIt(wf([fix()]), effects);
+  assert.equal(r.status, 'error');
+  assert.match(r.error, /The check couldn't run: spawn powershell\.exe ENOENT/);
+  assert.equal(calls.length, 1);
+});
+
+test('a check that ran out of time is a failed try, not a broken check', async () => {
+  let n = 0;
+  const effects = {
+    claude: async () => ({ ok: true, reply: 'x', tabId: 't' }),
+    run: async () => (n++ ? { output: 'ok', code: 0 } : { output: 'hung', code: -1, timedOut: true }),
+    sleep: async () => {},
+  };
+  const r = await runIt(wf([fix()]), effects);
+  assert.equal(r.status, 'ok', r.error);
+  assert.match(r.steps.fixing.output.history[0].feedback, /ran out of time/);
+});
+
+test("the record keeps a shorter report than the one Claude hears next try", async () => {
+  const long = Array.from({ length: 400 }, (_, i) => `line ${i} of a very long failing test report`).join('\n');
+  const prompts = [];
+  let n = 0;
+  const effects = {
+    claude: async a => { prompts.push(a.prompt); return { ok: true, reply: 'x', tabId: 't' }; },
+    run: async () => (n++ ? { output: 'ok', code: 0 } : { output: long, code: 1 }),
+    sleep: async () => {},
+  };
+  const r = await runIt(wf([fix()]), effects);
+  const kept = r.steps.fixing.output.history[0].feedback;
+  assert.ok(kept.length <= 2000, `kept ${kept.length}`);
+  assert.match(kept, /line 399/);
+  assert.ok(prompts[1].length > 5000, 'the next try hears the long version');
+});
+
+test('a replay still reaches the passing try after the cap in Settings came down', async () => {
+  const rec = record();
+  const w = wf([fix()]);
+  await new Engine({ workflow: w, record: rec, effects: fx({ codes: [1, 1, 0] }).effects }).run();
+  const again = fx({ codes: [] });
+  const r = await new Engine({ workflow: w, record: rec, effects: again.effects, maxTries: 1 }).run();
+  assert.equal(r.status, 'ok', r.error);
+  assert.deepEqual(again.calls, []);
+});
+
+test('the cap in Settings lowers the tries of a fresh loop', async () => {
+  const { effects, calls } = fx({ codes: [1, 1, 1] });
+  const r = await new Engine({ workflow: wf([fix()]), record: record(), effects, maxTries: 2 }).run();
+  assert.equal(r.status, 'error');
+  assert.match(r.error, /after 2 tries/);
+  assert.equal(calls.filter(c => c[0] === 'run').length, 2);
+});
+
+test('a Repeat for each inside a try still hears the failed check', async () => {
+  const { effects, calls } = fx({ codes: [1, 0] });
+  const inner = { id: 'files', type: 'each', over: '{{ trigger.files }}', steps: [{ id: 'one', type: 'claude', prompt: 'Fix {{ item }}. {{ loop.feedback }}', mode: 'acceptEdits' }] };
+  const r = await runIt(wf([fix({ steps: [inner] })]), effects, record({ trigger: { type: 'manual', data: { files: ['a'] } } }));
+  assert.equal(r.status, 'ok', r.error);
+  const second = calls.filter(c => c[0] === 'claude')[1][1].prompt;
+  assert.match(second, /This is try 2 of 3[\s\S]*FAIL test 1/);
+});
+
+test("keys a check prints are masked before Claude or the run's record sees them", async () => {
+  const prompts = [];
+  let n = 0;
+  const effects = {
+    claude: async a => { prompts.push(a.prompt); return { ok: true, reply: 'x', tabId: 't' }; },
+    run: async () => (n++ ? { output: 'ok', code: 0 } : { output: 'FAIL pay.test.js\nusing sk_live_abcdefghij1234567890 at postgres://app:hunter2pass@db/x', code: 1 }),
+    sleep: async () => {},
+  };
+  const r = await runIt(wf([fix()]), effects);
+  const kept = r.steps.fixing.output.history[0].feedback;
+  for (const text of [kept, prompts[1]]) {
+    assert.doesNotMatch(text, /sk_live_abcdefghij|hunter2pass/);
+    assert.match(text, /FAIL pay\.test\.js/);
+  }
+});

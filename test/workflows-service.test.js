@@ -146,6 +146,23 @@ test('Claude steps share one conversation and get typed fields back', async () =
   assert.ok(svc.ownsTab(manager.sent[0].tabId));
 });
 
+test('Do at the same time: each lane talks in its own conversation, then the run picks its own back up', async () => {
+  const manager = new FakeManager();
+  const { svc } = make({ manager });
+  const { workflow } = await svc.save({ name: 'Lanes', steps: [
+    { type: 'claude', mode: 'plan', prompt: 'Plan it' },
+    { type: 'parallel', a: [{ type: 'claude', mode: 'plan', prompt: 'Front 1' }, { type: 'claude', mode: 'plan', prompt: 'Front 2' }],
+      b: [{ type: 'claude', mode: 'plan', prompt: 'Back 1' }] },
+    { type: 'claude', mode: 'plan', prompt: 'Review it' },
+  ] });
+  const r = svc.runManual(workflow.id);
+  await until(() => svc.getRun(r.runId)?.status === 'ok');
+  const tab = p => manager.sent.find(s => s.prompt.includes(p)).tabId;
+  assert.equal(tab('Front 1'), tab('Front 2'));
+  assert.equal(new Set([tab('Plan it'), tab('Front 1'), tab('Back 1')]).size, 3);
+  assert.equal(tab('Review it'), tab('Plan it'));
+});
+
 test('a Claude step frees an old workflow tab when every slot is taken, but never yours', async () => {
   const manager = new FakeManager();
   const { svc } = make({ manager });

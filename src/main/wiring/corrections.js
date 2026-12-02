@@ -118,6 +118,10 @@ function wireCorrections(d) {
   async function offerLoop({ tabId, cwd, workflow, check, history = [] } = {}) {
     try {
       if (d.config.get('loopLessons') === false || d.CAPTURE) return null;
+      // The card lives in a conversation: with that one closed there's nowhere to
+      // show it, and a saved offer nobody saw would only quiet the next one.
+      const hasTab = () => d.isStr(tabId) && d.manager.tabs.has(tabId);
+      if (!hasTab()) return null;
       const project = await projectOf(cwd || '');
       if (!project) return null;
       const failed = history.filter(h => h && !h.passed);
@@ -132,10 +136,14 @@ function wireCorrections(d) {
         drafting = true;
         try {
           const w = await correctionDraft.askClaude(o, { runClaude: d.runClaudeOnce, log: d.log });
-          if (w.ok) { o = { ...o, rule: w.rule }; save(corrections.reword(store(), o.id, w.rule)); }
+          // Wording that reaches outside or gets round the check is dropped (loopRule).
+          const rule = w.ok ? corrections.loopRule(w.rule) : '';
+          if (rule) { o = { ...o, rule }; save(corrections.reword(store(), o.id, rule)); }
         } catch (err) { d.log.warn('loop lesson wording', err.message); } finally { drafting = false; }
       }
-      if (d.isStr(tabId) && d.manager.tabs.has(tabId)) offer(tabId, o);
+      // Closed while Claude was wording it (a few seconds): no card to point at.
+      if (!hasTab()) return null;
+      offer(tabId, o);
       d.stat('lesson-loop');
       return o;
     } catch (err) {

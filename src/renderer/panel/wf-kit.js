@@ -39,6 +39,7 @@
     if: { name: 'If', sub: 'Only do some steps when something is true' },
     each: { name: 'Repeat for each', sub: 'Go through a list one item at a time' },
     until: { name: 'Keep going until it passes', sub: 'Repeat steps until a check passes, telling Claude what failed' },
+    parallel: { name: 'Do at the same time', sub: 'Two lanes of steps run side by side, each with its own Claude' },
     set: { name: 'Set values', sub: 'Remember values for later steps' },
     wait: { name: 'Wait', sub: 'Pause before the next step' },
     workflow: { name: 'Run a workflow', sub: 'Start another workflow and wait for it' },
@@ -47,8 +48,8 @@
     pr: { name: 'Open a pull request', sub: 'Push the copy\'s branch and open a draft pull request' },
     server: { name: 'Dev server', sub: 'Start, stop or restart a project\'s dev server' },
   };
-  const STEP_GROUPS = [['Claude', ['claude']], ['Do', ['run', 'http', 'mcp', 'file', 'server']], ['GitHub', ['worktree', 'pr']], ['Talk', ['ask', 'tell']], ['Logic', ['if', 'each', 'until', 'set', 'wait', 'workflow', 'stop']]];
-  const CONTAINERS = { if: ['then', 'else'], each: ['steps'], until: ['steps'] };
+  const STEP_GROUPS = [['Claude', ['claude']], ['Do', ['run', 'http', 'mcp', 'file', 'server']], ['GitHub', ['worktree', 'pr']], ['Talk', ['ask', 'tell']], ['Logic', ['if', 'each', 'until', 'parallel', 'set', 'wait', 'workflow', 'stop']]];
+  const CONTAINERS = { if: ['then', 'else'], each: ['steps'], until: ['steps'], parallel: ['a', 'b'] };
 
   const TRIGGER_INFO = {
     schedule: { name: 'On a schedule', sub: 'Every day, certain days, or every few hours or minutes' },
@@ -121,6 +122,7 @@
     if: 'M4 2.5v11M4 8.5c0-2.2 1.8-3.5 4-3.5h4.5M10.5 3l2 2-2 2',
     each: 'M3 6.8a4.2 4.2 0 0 1 7.4-2.5l1.2 1.2M11.6 2.6v2.9H8.7M13 9.2a4.2 4.2 0 0 1-7.4 2.5l-1.2-1.2M4.4 13.4v-2.9h2.9',
     until: 'M12.6 6.2A4.8 4.8 0 1 0 12.8 9.5M12.8 3v3.4H9.4M5.8 8.2l1.6 1.6 3-3.2',
+    parallel: 'M8 2.5v2.5M8 5c-3 0-3.5 1.5-3.5 3v5.5M8 5c3 0 3.5 1.5 3.5 3v5.5',
     set: 'M3 5h10M3 11h10M6 3v4M10 9v4',
     wait: 'M4 2.5h8M4 13.5h8M5 2.5c0 3 6 2.9 6 5.5s-6 2.5-6 5.5M11 2.5c0 3-6 2.9-6 5.5s6 2.5 6 5.5',
     workflow: 'M2.5 3h4.5v3.5H2.5zM9 9.5h4.5V13H9zM4.8 6.5v4.8H9',

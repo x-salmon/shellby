@@ -3,7 +3,7 @@
 // where a step may be dragged to. Pure, no DOM. Works in the browser and in Node
 // (for tests).
 (function (root) {
-  const CONTAINERS = { if: ['then', 'else'], each: ['steps'], until: ['steps'] };
+  const CONTAINERS = { if: ['then', 'else'], each: ['steps'], until: ['steps'], parallel: ['a', 'b'] };
   const kids = s => (CONTAINERS[s?.type] || []).map(k => [k, Array.isArray(s[k]) ? s[k] : []]);
 
   // ---- run records -> nodes

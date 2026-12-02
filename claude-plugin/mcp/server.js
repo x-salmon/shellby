@@ -121,6 +121,7 @@ const WORKFLOW_FORMAT = [
   '- if { test: condition, then: [steps], else: [steps] }',
   '- each { over: "{{ some.list }}", as?: name (default item), max?: 1-100 (default 25), steps: [steps] } -> count',
   '- until { command: "npm test" (a PowerShell check that passes when it exits 0), cwd?, or instead test: condition (e.g. "review.approved" from a claude step inside with output fields) with feedback?: what to tell Claude when it is false, tries?: 1-10 (default 3), lessons?: false, steps: [steps] } (keep going until it passes: runs the steps, then the check; until it passes, the claude steps inside that can edit hear what it reported and try again in the same conversation; inside it loop.number and loop.feedback) -> passed, tries',
+  '- parallel { a: [steps], b: [steps] } (do at the same time: both lanes run at once, each lane\'s claude steps in a conversation of their own; no ask, wait or stop inside; later steps read both lanes\' outputs)',
   '- wait { seconds: 1-604800 }',
   '- file { action: read|write|append, path (absolute), content? } -> text (read) or path',
   '- workflow { name (another workflow), inputs?: { name: template } } -> status, vars',
