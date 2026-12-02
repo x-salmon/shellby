@@ -48,6 +48,7 @@ const canPause = t => onClaude(t) && !!t.session.requestPause && !t.localTarget 
  * @property {Function | null} [prepareTurn]
  * @property {Function} [compose]
  * @property {Function | null} [windowShare]
+ * @property {(() => string) | null} [shareWindow]
  * @property {() => { note: string, tools?: unknown[] } | null} [getSelfAware]
  * @property {Function | null} [onTool]
  * @property {Function | null} [decorate]
@@ -70,7 +71,8 @@ class SessionManager extends Base {
   // prepareTurn(tab): an optional promise each turn waits for before Claude
   // sees it (main.js snapshots the folder, for the turn's diff).
   // compose(text, files): the content Claude gets for a steer (attachments.js composeContent).
-  // windowShare(weight): a turn's share of the 5-hour window, or null (turncost.js),
+  // windowShare(weight): a turn's share of the plan's window, or null (turncost.js),
+  // shareWindow(): which window that is, 'fiveHour' or 'sevenDay' (limits.js planWindow),
   // put on its result before History keeps it.
   // Claude knowing it's in Shellby (see selfaware.js, crabmcp.js), all optional:
   //   getSelfAware() -> { note, tools } | null, read when a tab's process is made
@@ -84,9 +86,9 @@ class SessionManager extends Base {
   // supports(flag): whether the installed Claude Code takes one of session/args.js OPTIONAL_FLAGS.
   // makeHarness(id, { cwd, mode, resumeId }) -> a session for another agent's CLI (harness/), or null when none can run.
   /** @param {ManagerDeps} deps */
-  constructor({ getExe, history, getMode, getModel, getEffort = () => '', getEffortPick = () => false, getOutputStyle = () => '', getFallbackModel = () => '', getChrome = () => false, supports = () => true, argsPrefix = [], getEnv = () => ({}), prepareTurn = null, compose = text => text, windowShare = null, getSelfAware = () => null, onTool = null, decorate = null, getRemote = () => null, savePictures = null, getLocalTarget = () => null, getLocalServer = () => null, warmLocal = null, makeHarness = null, getConnectorServers = () => null, engineerDefault = null }) {
+  constructor({ getExe, history, getMode, getModel, getEffort = () => '', getEffortPick = () => false, getOutputStyle = () => '', getFallbackModel = () => '', getChrome = () => false, supports = () => true, argsPrefix = [], getEnv = () => ({}), prepareTurn = null, compose = text => text, windowShare = null, shareWindow = null, getSelfAware = () => null, onTool = null, decorate = null, getRemote = () => null, savePictures = null, getLocalTarget = () => null, getLocalServer = () => null, warmLocal = null, makeHarness = null, getConnectorServers = () => null, engineerDefault = null }) {
     super();
-    Object.assign(this, { makeHarness, getExe, history, getMode, getModel, getEffort, getEffortPick, getOutputStyle, getFallbackModel, getChrome, supports, argsPrefix, getEnv, prepareTurn, compose, windowShare, getSelfAware, onTool, decorate, getRemote, savePictures, getLocalTarget, getLocalServer, warmLocal, getConnectorServers, engineerDefault });
+    Object.assign(this, { makeHarness, getExe, history, getMode, getModel, getEffort, getEffortPick, getOutputStyle, getFallbackModel, getChrome, supports, argsPrefix, getEnv, prepareTurn, compose, windowShare, shareWindow, getSelfAware, onTool, decorate, getRemote, savePictures, getLocalTarget, getLocalServer, warmLocal, getConnectorServers, engineerDefault });
     /** @type {Map<string, any>} */
     this.tabs = new Map();
   }

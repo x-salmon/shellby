@@ -163,16 +163,20 @@ function createUsage(d) {
 
   // ---- what a turn or a tab cost (turncost.js): a share of the current 5-hour window
 
+  /** The window shares are of: the 5-hour one, or the weekly one on a plan without it (limits.js planWindow). */
+  const shareWindow = () => limits.planWindow(d.config.get('lastUsage')) || 'fiveHour';
+
   /**
-   * A share of the 5-hour window, in percent: `weight`, or all a source spent in it (key). Null with no current reading.
+   * A share of the plan's window (shareWindow), in percent: `weight`, or all a source spent in it (key). Null with no current reading.
    * @param {{ weight?: number | null, key?: string | null }} [what]
    */
   function windowShare({ weight = null, key = null } = {}) {
     spendLedger ??= spend.normalize(d.config.get('spendLedger'));
-    const w = d.config.get('lastUsage')?.fiveHour;
+    const window = shareWindow();
+    const w = d.config.get('lastUsage')?.[window];
     const now = Date.now();
     if (!w || !Number.isFinite(w.pct) || !(w.resetsAt > now)) return null;
-    const since = spend.windowStart('fiveHour', w.resetsAt, now);
+    const since = spend.windowStart(window, w.resetsAt, now);
     const spent = key ? spend.weightSince(spendLedger, since, key) : weight;
     return turncost.windowShare({ weight: spent, windowWeight: spend.weightSince(spendLedger, since), windowPct: w.pct });
   }
@@ -185,7 +189,7 @@ function createUsage(d) {
     const share = windowShare({ key: spendSource(tab).key });
     return {
       tokens: total.tokens, tokensText: turncost.compact(total.tokens), read: total.read, turns: total.turns,
-      share, shareText: turncost.shareText(share),
+      share, shareText: turncost.shareText(share), window: shareWindow(),
       top: total.top.map(t => ({ turnId: t.turnId, prompt: t.prompt, tokensText: turncost.compact(t.tokens), shareText: turncost.shareText(t.share) })),
     };
   }
@@ -330,7 +334,7 @@ function createUsage(d) {
   return {
     armGuard, checkGuards, checkLimit, clockTime, forecastNow, guardSettings, limitWait, onSpend, onUsage,
     outlookView, projectKeyOf, recordSpend, refreshOutlook, resetTarget, saveSpend, scheduleLimit, sendOutlook, spendSource,
-    stop, tabCost, usageBreakdown, usageReading, watchGuards, watchOutlook, windowShare,
+    stop, tabCost, usageBreakdown, usageReading, watchGuards, watchOutlook, windowShare, shareWindow,
   };
 }
 

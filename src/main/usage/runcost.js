@@ -14,6 +14,11 @@ const { KEEP_MS, pctOf, quantile } = require('./ledger');
 const KINDS = ['ultracode', 'workflow', 'fanout'];
 // With no runs to go by: a rough share of the 5-hour window, low to high.
 const DEFAULTS = { ultracode: [15, 40], workflow: [2, 10], fanout: [5, 15] };
+// The same for a plan measured by the week (no 5-hour window): a week holds
+// several 5-hour windows' worth, so each run is a smaller share of it.
+const WEEK_DEFAULTS = { ultracode: [3, 8], workflow: [0.5, 2], fanout: [1, 3] };
+/** What the window is called in a sentence: "5-hour" or "weekly". */
+const windowWord = w => (w === 'sevenDay' ? 'weekly' : '5-hour');
 const RECENT = 20;         // the newest runs are the ones that count
 const FEW = 3;             // fewer runs than this and the range is widened: too few to trust
 const FEW_SLACK = 0.3;     // by this much either side
@@ -43,12 +48,13 @@ const fanout = text => typeof text === 'string' && text.length > 0 && FANOUT_RE.
  * rows: the per-turn ledger; key: the workflow's id for kind 'workflow';
  * ratio: ledger.js ratioOf, so rows with only a weight can be turned into percent.
  * @param {any[]} rows
- * @param {{ kind?: string, key?: string | null, ratio?: number | null, now?: number }} q
+ * window: the plan's window, 'fiveHour' or 'sevenDay' (limits.js planWindow).
+ * @param {{ kind?: string, key?: string | null, ratio?: number | null, now?: number, window?: string }} q
  * @returns {number[]}
  */
-function runsOf(rows, { kind, key = null, ratio = null, now = Date.now() }) {
+function runsOf(rows, { kind, key = null, ratio = null, now = Date.now(), window = 'fiveHour' }) {
   const fresh = (Array.isArray(rows) ? rows : []).filter(r => r && now - r.at < KEEP_MS);
-  const pcts = list => list.map(r => pctOf(r, ratio)).filter(p => p !== null);
+  const pcts = list => list.map(r => pctOf(r, ratio, window)).filter(p => p !== null);
   if (kind === 'ultracode') return pcts(fresh.filter(r => r.kind === 'ultracode'));
   if (kind === 'fanout') return pcts(fresh.filter(r => r.kind === 'tab' && r.ok !== false && num(r.helpers) >= FANOUT_HELPERS));
   if (kind !== 'workflow') return [];
@@ -56,7 +62,7 @@ function runsOf(rows, { kind, key = null, ratio = null, now = Date.now() }) {
   const byRun = new Map();
   for (const r of fresh) {
     if (r.kind !== 'workflow' || !r.run || (key && r.wf !== key)) continue;
-    const p = pctOf(r, ratio);
+    const p = pctOf(r, ratio, window);
     const cur = byRun.get(r.run) || { pct: 0, at: r.at, known: false };
     byRun.set(r.run, { pct: cur.pct + (p ?? 0), at: Math.max(cur.at, r.at), known: cur.known || p !== null });
   }
@@ -70,21 +76,22 @@ function runsOf(rows, { kind, key = null, ratio = null, now = Date.now() }) {
  * no runs to go by, 'default': the rough guess in DEFAULTS. Null for a kind
  * that isn't one.
  * @param {any[]} rows
- * @param {{ kind?: string, key?: string | null, ratio?: number | null, now?: number }} q
+ * @param {{ kind?: string, key?: string | null, ratio?: number | null, now?: number, window?: string }} q
  */
 function estimateRun(rows, q) {
   if (!KINDS.includes(/** @type {string} */ (q?.kind))) return null;
   const runs = runsOf(rows, q).slice(-RECENT);
+  const window = q.window === 'sevenDay' ? 'sevenDay' : 'fiveHour';
   if (!runs.length) {
-    const [low, high] = DEFAULTS[q.kind];
-    return { kind: q.kind, pct: (low + high) / 2, low, high, samples: 0, basis: 'default' };
+    const [low, high] = (window === 'sevenDay' ? WEEK_DEFAULTS : DEFAULTS)[q.kind];
+    return { kind: q.kind, pct: round1((low + high) / 2), low, high, samples: 0, basis: 'default', window };
   }
   const sorted = [...runs].sort((a, b) => a - b);
   const pct = quantile(sorted, 0.5);
   const few = sorted.length < FEW;
   const low = few ? sorted[0] * (1 - FEW_SLACK) : quantile(sorted, 0.25);
   const high = few ? sorted[sorted.length - 1] * (1 + FEW_SLACK) : quantile(sorted, 0.75);
-  return { kind: q.kind, pct: round1(pct), low: round1(low), high: round1(high), samples: sorted.length, basis: 'history' };
+  return { kind: q.kind, pct: round1(pct), low: round1(low), high: round1(high), samples: sorted.length, basis: 'history', window };
 }
 
 /**
@@ -102,6 +109,8 @@ function ending(est, advice) {
 const pctWord = n => (n < 1 ? '<1%' : `${Math.round(n)}%`);
 /** "about 15%" when the ends meet, else "12 to 18%". */
 const rangeWord = (low, high) => (Math.round(low) === Math.round(high) ? `about ${pctWord(low)}` : `${pctWord(low).replace('%', '')} to ${pctWord(high)}`);
+/** A guess with nothing to go by, led by the same middle the button shows: "about 28% (15 to 40%)". */
+const guessWord = v => (Math.round(v.low) === Math.round(v.high) ? rangeWord(v.low, v.high) : `about ${pctWord(v.pct)} (${rangeWord(v.low, v.high)})`);
 const runsWord = n => (n === 1 ? 'your 1 past run' : `your last ${n} runs`);
 
 /** What the run is called in the sentence: "An Ultracode run", "“Nightly tidy”", "A turn with several helpers". */
@@ -118,9 +127,10 @@ function nameOf(kind, name) {
 function words(view) {
   const who = nameOf(view.kind, view.name);
   const share = rangeWord(view.low, view.high);
+  const win = windowWord(view.window);
   const lead = view.basis === 'history'
-    ? `${who} usually takes ${share} of your 5-hour window (from ${runsWord(view.samples)}).`
-    : `${who} hasn't run here yet; a rough guess is ${share} of your 5-hour window.`;
+    ? `${who} usually takes ${share} of your ${win} window (from ${runsWord(view.samples)}).`
+    : `${who} hasn't run here yet; a rough guess is ${guessWord(view)} of your ${win} window.`;
   const parts = [lead];
   if (Number.isFinite(view.endPct)) {
     const end = view.endLow === view.endHigh ? `near ${pctWord(view.endPct)}` : `near ${view.endLow} to ${pctWord(view.endHigh)}`;
@@ -130,7 +140,7 @@ function words(view) {
   if (view.over) {
     parts.push(view.guardOn && view.line < 100
       ? `That likely runs past the share you keep for yourself (${100 - view.line}%).`
-      : 'That likely runs past your 5-hour limit before it finishes.');
+      : `That likely runs past your ${win} limit before it finishes.`);
   }
   return parts.join(' ');
 }
@@ -143,34 +153,36 @@ function words(view) {
  */
 function labels(view) {
   const share = `~${pctWord(view.pct)}`;
+  const win = windowWord(view.window);
   const past = view.over ? (view.guardOn && view.line < 100 ? ', past the share you keep' : ', past your limit') : '';
   const hint = [
-    view.basis === 'history' ? `about ${pctWord(view.pct)} of your 5-hour window` : `a rough guess: about ${pctWord(view.pct)} of your 5-hour window`,
+    view.basis === 'history' ? `about ${pctWord(view.pct)} of your ${win} window` : `a rough guess: about ${pctWord(view.pct)} of your ${win} window`,
     Number.isFinite(view.endPct) ? `it would end about ${pctWord(view.endPct)} full${past}` : null,
     view.resetText ? `resets ${view.resetText}` : null,
   ].filter(Boolean).join(' · ');
   const yours = Number.isFinite(view.nowPct) ? ` Yours is ${pctWord(view.nowPct)} full.` : '';
   const note = view.basis === 'history'
-    ? `Runs like this took ${pctWord(view.low)} to ${pctWord(view.high)} of your 5-hour window before.${yours}`
-    : `Nothing like it has run here yet; a rough guess is ${rangeWord(view.low, view.high)} of your 5-hour window.${yours}`;
-  return { share, label: `${share} of your window`, hint, note };
+    ? `Runs like this took ${pctWord(view.low)} to ${pctWord(view.high)} of your ${win} window before, about ${pctWord(view.pct)} in the middle.${yours}`
+    : `Nothing like it has run here yet; a rough guess is ${guessWord(view)} of your ${win} window.${yours}`;
+  // The button's words: "of your window", or "of your week" on a plan measured by the week.
+  return { share, label: `${share} of your ${view.window === 'sevenDay' ? 'week' : 'window'}`, hint, note };
 }
 
 /**
  * Everything the panel shows: the estimate, the ending, the verdict, the words
  * and the short forms for the button (labels()).
  * @param {ReturnType<typeof estimateRun>} est
- * @param {{ over: boolean, line: number, now: number | null, left: number | null, resetsAt: number | null }} advice
+ * @param {{ over: boolean, line: number, now: number | null, left: number | null, resetsAt: number | null, window?: string }} advice
  * @param {{ name?: string | null, resetText?: string | null, guardOn?: boolean }} [extra]
  */
 function view(est, advice, { name = null, resetText = null, guardOn = false } = {}) {
   if (!est) return null;
   const v = {
-    ...est, ...ending(est, advice),
+    ...est, ...ending(est, advice), window: est.window || advice?.window || 'fiveHour',
     over: !!advice?.over, line: Number.isFinite(advice?.line) ? advice.line : 100, left: Number.isFinite(advice?.left) ? advice.left : null,
     resetsAt: Number.isFinite(advice?.resetsAt) ? advice.resetsAt : null, resetText, name, guardOn: !!guardOn,
   };
   return { ...v, text: words(v), ...labels(v) };
 }
 
-module.exports = { fanout, runsOf, estimateRun, ending, words, labels, view, nameOf, KINDS, DEFAULTS, RECENT, FEW, FEW_SLACK, FANOUT_HELPERS };
+module.exports = { fanout, runsOf, estimateRun, ending, words, labels, view, nameOf, KINDS, DEFAULTS, WEEK_DEFAULTS, windowWord, RECENT, FEW, FEW_SLACK, FANOUT_HELPERS };

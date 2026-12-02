@@ -154,6 +154,7 @@ function wireSessions(d) {
         await beginTurn(tab);
       },
       windowShare: weight => d.windowShare({ weight }),
+      shareWindow: () => d.shareWindow(),
       // Claude knowing it's in Shellby: the note and the crab's tools (wiring/crab-api.js),
       // and a line about the plan's usage once it runs high. A /command goes as typed.
       getSelfAware: () => d.getSelfAware(),

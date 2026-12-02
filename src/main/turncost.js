@@ -202,6 +202,9 @@ function compact(n) {
 /** A share of the window in words: "<1%", "~3%". Always "~": it's an estimate. */
 const shareText = pct => (!Number.isFinite(pct) ? null : pct < 1 ? '<1%' : `~${Math.round(pct)}%`);
 
+/** Which window a share is of, in words: "5-hour", or "weekly" on a plan without one (limits.js planWindow). */
+const windowWord = w => (w === 'sevenDay' ? 'weekly' : '5-hour');
+
 /** "this turn: 18k tokens (helpers 12k) · ~3% of your 5-hour window · 41% of context" */
 function costLine(cost) {
   if (!cost) return '';
@@ -209,7 +212,7 @@ function costLine(cost) {
   const helpers = helpersTotal(cost);
   return [
     `this turn: ${compact(cost.tokens)} tokens${helpers ? ` (helpers ${compact(helpers.tokens)})` : ''}`,
-    share ? `${share} of your 5-hour window` : null,
+    share ? `${share} of your ${windowWord(cost.window)} window` : null,
     Number.isFinite(cost.contextPct) ? `${cost.contextPct}% of context` : null,
   ].filter(Boolean).join(' · ');
 }
@@ -221,7 +224,7 @@ function costDetail(cost) {
     `${cost.tokens.toLocaleString('en-GB')} new tokens: what this turn sent and Claude wrote.`,
     cost.read ? `Plus ${compact(cost.read)} re-read from the prompt cache, at a tenth of the price.` : null,
     helpersLine(cost),
-    Number.isFinite(cost.share) ? 'The share of your 5-hour window is an estimate: Claude Code only says how full the window is, and Claude used outside Shellby fills it too.' : null,
+    Number.isFinite(cost.share) ? `The share of your ${windowWord(cost.window)} window is an estimate: Claude Code only says how full the window is, and Claude used outside Shellby fills it too.` : null,
   ].filter(Boolean).join('\n');
 }
 
@@ -230,7 +233,7 @@ function helpersLine(cost) {
   const t = helpersTotal(cost);
   if (!t) return null;
   const share = shareText(t.share);
-  return `${t.count === 1 ? 'A helper' : `${t.count} helpers`}: ${compact(t.tokens)} of those tokens${share ? `, ${share} of your 5-hour window` : ''}. ${t.count === 1 ? 'Its lane shows what it spent.' : "Each helper's lane shows what it spent."}`;
+  return `${t.count === 1 ? 'A helper' : `${t.count} helpers`}: ${compact(t.tokens)} of those tokens${share ? `, ${share} of your ${windowWord(cost.window)} window` : ''}. ${t.count === 1 ? 'Its lane shows what it spent.' : "Each helper's lane shows what it spent."}`;
 }
 
 const PROMPT_CHARS = 60;

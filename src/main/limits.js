@@ -60,4 +60,15 @@ function left(resetsAt, now) {
 
 const windowName = w => WINDOWS[w] || 'usage';
 
-module.exports = { limitFrom, cleared, normalize, status, left, windowName, STALE_MS };
+/**
+ * The window a plan's usage is measured by: the 5-hour one when Claude Code
+ * reports it, else the weekly one (some plans have no 5-hour window). null
+ * with neither. -> 'fiveHour' | 'sevenDay' | null
+ * @param {any} u
+ */
+function planWindow(u) {
+  if (Number.isFinite(u?.fiveHour?.pct)) return 'fiveHour';
+  return Number.isFinite(u?.sevenDay?.pct) ? 'sevenDay' : null;
+}
+
+module.exports = { limitFrom, cleared, normalize, status, left, windowName, planWindow, STALE_MS };

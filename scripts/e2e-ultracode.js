@@ -86,8 +86,8 @@ const targets = async () => { try { return await (await fetch(`http://127.0.0.1:
     check(await until(`SB.$('sendBtn').classList.contains('wide') && SB.$('sendBtn').textContent.trim() === 'Send · ~${mid}% of your window'`), `with the chip on, the Send button carries what a run usually costs: "Send · ~${mid}% of your window"`);
     const hint = await ev("SB.$('costHint').hidden ? '(hidden)' : SB.$('costHint').textContent");
     check(hint === `a rough guess: about ${mid}% of your 5-hour window`, `the line under the box says it is a rough guess, with no window reading to end from (${hint})`);
-    check(await ev(`SB.$('costHint').title.startsWith("An Ultracode run hasn't run here yet; a rough guess is ${lo} to ${hi}% of your 5-hour window")`), 'the whole sentence, range and all, is its tooltip');
-    check(await ev(`!SB.$('ultraEst').hidden && SB.$('ultraEst').textContent === 'Nothing like it has run here yet; a rough guess is ${lo} to ${hi}% of your 5-hour window.'`), 'the strip says what runs like this took');
+    check(await ev(`SB.$('costHint').title.startsWith("An Ultracode run hasn't run here yet; a rough guess is about ${mid}% (${lo} to ${hi}%) of your 5-hour window")`), 'the whole sentence, range and all, is its tooltip');
+    check(await ev(`!SB.$('ultraEst').hidden && SB.$('ultraEst').textContent === 'Nothing like it has run here yet; a rough guess is about ${mid}% (${lo} to ${hi}%) of your 5-hour window.'`), 'the strip says what runs like this took');
     check(await ev("SB.$('outlook').hidden"), 'nothing to dismiss: no banner');
     // With a current reading: where the window would end and when it resets, and the small meter shows both.
     const now = 30;
@@ -160,8 +160,13 @@ const targets = async () => { try { return await (await fetch(`http://127.0.0.1:
     check(await until(`${card()}?.classList.contains('status-running') && /7 running/.test(${card()}.textContent)`), 'a second run, no second ask');
     check(/\+4 more/.test(await ev(`${card()}.textContent`)), 'the agents past the few out as crabs are "+N more"');
     await shot('running');
+    check(await ev(`getComputedStyle(${card()}).position === 'sticky'`), 'a running card stays pinned to the top of the chat');
+    await ev(`${card()}.querySelector('.ultra-fold').click()`);
+    check(await ev(`${card()}.classList.contains('folded') && getComputedStyle(${card()}.querySelector('.ultra-agents')).display === 'none' && !!${card()}.querySelector('.ultra-stop')`), 'Hide details folds the agents away and keeps Stop');
+    check(await until(`${card()}.classList.contains('folded') && /[1-9] (running|done)/.test(${card()}.querySelector('.ultra-counts').textContent)`), 'it stays folded as the run updates');
     await ev(`${card()}.querySelector('.ultra-stop').click()`);
     check(await until(`${card()}.classList.contains('status-stopped')`), 'Stop ends it');
+    check(await ev(`getComputedStyle(${card()}).position !== 'sticky' && !${card()}.classList.contains('folded')`), 'an ended card goes back into the chat, unfolded');
 
     // 5. Closed and brought back.
     const tabId = await ev('SB.activeTab().id');

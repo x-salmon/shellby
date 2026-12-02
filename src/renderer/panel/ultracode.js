@@ -7,7 +7,11 @@
  *
  * A run is a card in the feed, updated in place: its phases, how many agents
  * are running and done, how long it's been going, what it has cost at the
- * least, Stop, and how it ended. Not Shellby's own workflows (Automate). */
+ * least, Stop, and how it ended. Not Shellby's own workflows (Automate).
+ *
+ * While it runs the card stays pinned to the top of the chat (native.css,
+ * position: sticky), so it doesn't scroll away under Claude's replies; its
+ * details fold away to leave the chat room, and stay folded as it updates. */
 'use strict';
 (function () {
   const { h, api, $ } = SB;
@@ -17,6 +21,8 @@
   const AGENT_STATE = { start: 'running', progress: 'running', done: 'done', error: 'failed' };
   const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
   const cards = tab => [...tab.el.querySelectorAll('.ultra-card')];
+  // Runs whose details you folded away (by run id): a newer card for the run keeps it.
+  const folded = new Set();
 
   // ------------------------------------------------------------ the chip
 
@@ -95,7 +101,18 @@
       v.moreAgents ? h('li', { class: 'muted', text: `and ${v.moreAgents} more` }) : null) : null;
     const crabs = live && v.crabsOut ? h('p', { class: 'small muted ultra-crabs', text: `${plural(v.crabsOut, 'helper crab')} out on your desktop${v.crabsMore ? `, +${v.crabsMore} more` : ''}` }) : null;
     const said = says(v);
-    return h('section', { class: `ultra-card status-${v.status}`, dataset: { run: v.id, started: String(v.startedAt), ...(v.endedAt ? { ended: String(v.endedAt) } : {}) }, 'aria-label': `Ultracode run: ${v.name}` },
+    const fold = live && folded.has(v.id);
+    const foldBtn = live ? h('button', {
+      type: 'button', class: 'btn ghost slim-btn ultra-fold', 'aria-expanded': String(!fold),
+      title: fold ? 'Show the description and every agent' : 'Fold the details away; the counts and Stop stay pinned',
+      onclick: () => {
+        if (folded.has(v.id)) folded.delete(v.id); else folded.add(v.id);
+        // This card was drawn from the run's latest report, so it is redrawn from the same.
+        cards(tab).find(c => c.dataset.run === v.id)?.replaceWith(cardEl(tab, v));
+        tick();
+      },
+    }, fold ? 'Show details' : 'Hide details') : null;
+    return h('section', { class: `ultra-card status-${v.status}${fold ? ' folded' : ''}`, dataset: { run: v.id, started: String(v.startedAt), ...(v.endedAt ? { ended: String(v.endedAt) } : {}) }, 'aria-label': `Ultracode run: ${v.name}` },
       h('div', { class: 'ultra-head' },
         h('span', { class: 'chg-icon', 'aria-hidden': 'true', text: '⚡' }),
         h('span', { class: 'ultra-title', text: `Ultracode run: ${v.name}` }),
@@ -109,11 +126,12 @@
       phases, crabs, agents,
       said ? h('p', { class: 'ultra-says', text: said }) : null,
       !live && v.summary ? h('p', { class: 'ultra-summary', text: v.summary }) : null,
-      live ? h('div', { class: 'ultra-actions' }, h('button', { type: 'button', class: 'btn ghost slim-btn ultra-stop', onclick: e => stop(tab, v, e.currentTarget) }, 'Stop the run')) : null);
+      live ? h('div', { class: 'ultra-actions' }, h('button', { type: 'button', class: 'btn ghost slim-btn ultra-stop', onclick: e => stop(tab, v, e.currentTarget) }, 'Stop the run'), foldBtn) : null);
   }
 
   // A newer card for the same run takes the old one's place, where it was.
   SB.renderUltracode = (tab, item, replay = false) => {
+    if (item.status !== 'running') folded.delete(item.id);
     const el = cardEl(tab, item);
     const was = cards(tab).find(c => c.dataset.run === item.id);
     if (was) was.replaceWith(el); else tab.append(el);

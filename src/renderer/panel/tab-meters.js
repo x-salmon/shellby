@@ -97,7 +97,7 @@
   function costRows(tab, cost) {
     if (!cost?.turns) return [];
     const turns = `${cost.turns} turn${cost.turns === 1 ? '' : 's'}`;
-    const share = cost.shareText ? ` · ${cost.shareText} of your 5-hour window` : '';
+    const share = cost.shareText ? ` · ${cost.shareText} of your ${cost.window === 'sevenDay' ? 'weekly' : '5-hour'} window` : '';
     const rows = [h('div', { class: 'menu-label cache-note', text: `So far: ${cost.tokensText} tokens over ${turns}${share}.` })];
     if (cost.top.length < 2) return rows;
     rows.push(h('div', { class: 'menu-label', text: 'Costliest turns' }),

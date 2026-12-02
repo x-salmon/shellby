@@ -179,7 +179,21 @@ const est = pct => ({ pct, low: pct, high: pct, samples: 5, basis: 'project' });
 
 test('advise says it crosses the line when the estimate passes 100 - reserve', () => {
   const a = tc.advise(est(20), usage(63), { on: true, reserve: 25 }, NOW);
-  assert.deepEqual(a, { over: true, line: 75, now: 63, left: 12, resetsAt: NOW + 2 * HOUR });
+  assert.deepEqual(a, { over: true, line: 75, now: 63, left: 12, resetsAt: NOW + 2 * HOUR, window: 'fiveHour' });
+});
+
+test('advise goes by the weekly window on a plan with no 5-hour one', () => {
+  const a = tc.advise(est(20), { fiveHour: null, sevenDay: { pct: 81, resetsAt: NOW + 2 * HOUR } }, { on: false, reserve: 25 }, NOW);
+  assert.deepEqual(a, { over: true, line: 100, now: 81, left: 19, resetsAt: NOW + 2 * HOUR, window: 'sevenDay' });
+});
+
+test('estimate and the weight ratio read the weekly rise when asked for that window', () => {
+  const weekly = [row({ pctRise: null, weekRise: 1 }), row({ pctRise: null, weekRise: 2 }), row({ pctRise: null, weekRise: 3 })];
+  assert.equal(tc.estimate(weekly, { pk: 'c:\\code\\shellby', category: 'fix', now: NOW }).basis, 'none', 'no 5-hour rises to go on');
+  const e = tc.estimate(weekly, { pk: 'c:\\code\\shellby', category: 'fix', now: NOW, window: 'sevenDay' });
+  assert.equal(e.pct, 2);
+  assert.equal(tc.ratioOf(weekly, 'sevenDay'), 6 / 3000);
+  assert.equal(tc.ratioOf(weekly), null);
 });
 
 test('advise uses 100 as the line with the spending guard off', () => {

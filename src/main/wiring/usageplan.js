@@ -11,6 +11,7 @@ const { onClaude } = require('../sessions');
 const { hasKeyword: hasUltracode } = require('../../renderer/shared/ultracode');
 const { clockTime } = require('../usage/service');
 const { headBranch } = require('../gitinfo');
+const { planWindow } = require('../limits');
 
 const SAVE_DELAY_MS = 5000;   // turns end in bursts (a workflow's steps); one write when they settle
 
@@ -20,11 +21,13 @@ function wireUsagePlan(d) {
   let ledger = null;
   /** @type {ReturnType<typeof setTimeout> | null} */
   let saveTimer = null;
-  // tabId -> the turn being measured: { turnId, startedAt, category, size, weight, rise, sawUsage }
+  // tabId -> the turn being measured: { turnId, startedAt, category, size, weight, rise, weekRise, sawUsage, sawWeek }
   const open = new Map();
-  // The last 5-hour reading from any conversation: each new one's rise is put
-  // down to the conversation that reported it (as recap.js does).
-  let lastReading;
+  // The last reading of each window from any conversation: each new one's rise
+  // is put down to the conversation that reported it (as recap.js does). The
+  // weekly one counts for plans with no 5-hour window (limits.js planWindow).
+  /** @type {{ fiveHour?: { pct: number, resetsAt: number } | null, sevenDay?: { pct: number, resetsAt: number } | null }} */
+  let lastReadings = {};
 
   const rows = () => (ledger ??= usageLedger.normalize(d.config.get('turnCosts'), Date.now()));
 
@@ -38,7 +41,7 @@ function wireUsagePlan(d) {
     open.set(tab.id, {
       turnId: tab.turnId, startedAt: Date.now(),
       category: usageLedger.classify(text), size: usageLedger.sizeOf(text),
-      weight: 0, rise: 0, sawUsage: false,
+      weight: 0, rise: 0, weekRise: 0, sawUsage: false, sawWeek: false,
     });
   }
 
@@ -50,20 +53,22 @@ function wireUsagePlan(d) {
 
   /** A usage reading from a conversation (stream.js usageFrom). */
   function onUsage(tabId, item) {
-    const w = item?.fiveHour;
-    if (!w || !Number.isFinite(w.pct)) return;
-    if (lastReading === undefined) lastReading = d.config.get('lastUsage')?.fiveHour || null;
-    const rise = usageLedger.riseOf(lastReading, w);
-    lastReading = { pct: w.pct, resetsAt: w.resetsAt };
     const t = open.get(tabId);
-    if (t && rise !== null) {
-      t.rise += rise;
-      t.sawUsage = true;
+    for (const [key, total, saw] of /** @type {const} */ ([['fiveHour', 'rise', 'sawUsage'], ['sevenDay', 'weekRise', 'sawWeek']])) {
+      const w = item?.[key];
+      if (!w || !Number.isFinite(w.pct)) continue;
+      if (lastReadings[key] === undefined) lastReadings[key] = d.config.get('lastUsage')?.[key] || null;
+      const rise = usageLedger.riseOf(lastReadings[key], w);
+      lastReadings[key] = { pct: w.pct, resetsAt: w.resetsAt };
+      if (t && rise !== null) {
+        t[total] += rise;
+        t[saw] = true;
+      }
     }
   }
 
   /** Signed in as someone else: the next reading is the first of their plan, not a rise from the last account's. */
-  function forgetReading() { lastReading = undefined; }
+  function forgetReading() { lastReadings = {}; }
 
   /** The turn ended (timetrack onResult): its row goes in the ledger. A stopped turn is left out. */
   function endTurn(tab, result) {
@@ -82,7 +87,7 @@ function wireUsagePlan(d) {
       branch: tab.worktree?.branch || tab.claudeWorktree?.branch || headBranch(tab.session?.cwd),
       model: modelOf(tab),
       category: t.category, size: t.size,
-      weight: t.weight, pctRise: t.sawUsage ? t.rise : null,
+      weight: t.weight, pctRise: t.sawUsage ? t.rise : null, weekRise: t.sawWeek ? t.weekRise : null,
       durationMs: Number.isFinite(result?.durationMs) ? result.durationMs : Date.now() - t.startedAt,
       turns: result?.turns, tokens: result?.tokens, ok: !!result?.ok,
     }, Date.now());
@@ -115,10 +120,12 @@ function wireUsagePlan(d) {
     const all = rows();
     const wf = kind === 'workflow' ? d.workflows?.get(workflowId) : null;
     if (kind === 'workflow' && !wf) return null;
-    const est = runcost.estimateRun(all, { kind, key: wf?.id || null, ratio: usageLedger.ratioOf(all), now });
+    const reading = d.usageService.usageReading(cwd);
+    const window = planWindow(reading) || 'fiveHour';
+    const est = runcost.estimateRun(all, { kind, key: wf?.id || null, ratio: usageLedger.ratioOf(all, window), window, now });
     if (!est) return null;
     const settings = guard.settingsOf(k => d.config.get(k));
-    const advice = usageLedger.advise(est, d.usageService.usageReading(cwd), settings, now);
+    const advice = usageLedger.advise(est, reading, settings, now);
     return runcost.view(est, advice, { name: wf?.name || null, resetText: advice.resetsAt ? clockTime(advice.resetsAt) : null, guardOn: settings.on });
   }
 
@@ -159,15 +166,17 @@ function wireUsagePlan(d) {
     }
     const model = modelOf(tab);
     const category = usageLedger.classify(text);
-    const est = usageLedger.estimate(rows(), { pk: src.pk, category, model, now });
-    const settings = guard.settingsOf(k => d.config.get(k));
     const cwd = tab ? tab.session?.cwd : d.currentCwd(); // whose plan it spends
-    const advice = usageLedger.advise(est, d.usageService.usageReading(cwd), settings, now);
+    const reading = d.usageService.usageReading(cwd);
+    const window = planWindow(reading) || 'fiveHour';
+    const est = usageLedger.estimate(rows(), { pk: src.pk, category, model, now, window });
+    const settings = guard.settingsOf(k => d.config.get(k));
+    const advice = usageLedger.advise(est, reading, settings, now);
     const kind = tab?.routineId ? 'routine' : tab?.workflowRunId ? 'workflow' : 'tab';
     const runKind = ultracode ? 'ultracode' : runcost.fanout(text) ? 'fanout' : null;
     return {
       ...est, category, project: src.project,
-      over: advice.over, line: advice.line, nowPct: advice.now, left: advice.left, guardOn: settings.on, resetsAt: advice.resetsAt,
+      window, over: advice.over, line: advice.line, nowPct: advice.now, left: advice.left, guardOn: settings.on, resetsAt: advice.resetsAt,
       hold: usageLedger.shouldHold({ enabled: d.config.get('holdBigTasks') === true, estimate: est, advice, kind }),
       cold: tab && kind === 'tab' ? coldResend({ cache: tab.session?.cache, tokens: tab.session?.context?.tokens, text, now }) : null,
       suggest: tab && kind === 'tab' && !tab.session?.proc && !tab.session?.sessionId && !tab.ownModel

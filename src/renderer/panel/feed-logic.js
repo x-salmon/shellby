@@ -339,11 +339,14 @@
     return { past, added: now - past, freedTo };
   }
 
+  // Which window a share is of: "5-hour", or "weekly" on a plan without one (src/main/limits.js planWindow).
+  const windowWord = w => (w === 'sevenDay' ? 'weekly' : '5-hour');
+
   // The sentence an opened footer says: tokens, helpers, effort, and the room.
   function soundingDetails(cost, bar, compact) {
     const out = [];
     const share = windowWords(cost.share);
-    out.push(`${compact(cost.tokens)} new tokens${share ? `, ${share} of your 5-hour window` : ''}.`);
+    out.push(`${compact(cost.tokens)} new tokens${share ? `, ${share} of your ${windowWord(cost.window)} window` : ''}.`);
     if (cost.read) out.push(`Plus ${compact(cost.read)} re-read from the prompt cache, at a tenth of the price.`);
     const helpers = (cost.helpers || []).filter(x => Number.isFinite(x?.tokens));
     if (helpers.length) {
@@ -367,7 +370,7 @@
   function soundingReceipt(cost, bar, compact) {
     const rows = [];
     const share = windowWords(cost.share);
-    rows.push({ num: compact(cost.tokens), text: `new tokens, at full price${share ? `, ${share} of your 5-hour window` : ''}` });
+    rows.push({ num: compact(cost.tokens), text: `new tokens, at full price${share ? `, ${share} of your ${windowWord(cost.window)} window` : ''}` });
     if (cost.read) rows.push({ num: compact(cost.read), text: 're-read from the prompt cache, at a tenth of the price' });
     const helpers = (cost.helpers || []).filter(x => Number.isFinite(x?.tokens));
     if (helpers.length) {
@@ -493,7 +496,7 @@
     if (!c) return '';
     return [
       `This helper sent and wrote ${compact(c.tokens)} new tokens${c.read ? `, and re-read ${compact(c.read)} from the prompt cache` : ''}.`,
-      c.shareText ? `${c.shareText.startsWith('<') ? `Under ${c.shareText.slice(1)}` : `About ${c.shareText.replace(/^~/, '')}`} of your 5-hour window (an estimate).` : null,
+      c.shareText ? `${c.shareText.startsWith('<') ? `Under ${c.shareText.slice(1)}` : `About ${c.shareText.replace(/^~/, '')}`} of your ${windowWord(c.window)} window (an estimate).` : null,
     ].filter(Boolean).join('\n');
   }
 
