@@ -75,6 +75,7 @@
         txt('Call each one', s.as, v => putOrDrop(s, 'as', v), { at: `${c.at}.as`, attrs: { class: 'field wf-mono', placeholder: 'item' } }),
         num('At most', s.max, v => putOrDrop(s, 'max', v), { at: `${c.at}.max`, attrs: { min: 1, max: 100 } })),
     ],
+    until: (s, c) => untilFields(s, c),
     wait: (s, c) => [waitField(s, c)],
     workflow: (s, c) => [
       workflowPicker('Workflow', s.name, v => { s.name = v; prefillInputs(s, v); rebuild(`wn-${keyOf(s)}`); }, { at: `${c.at}.name`, attrs: { 'data-fk': `wn-${keyOf(s)}` } }),
@@ -105,6 +106,28 @@
       txt('Message (optional)', s.message, v => putOrDrop(s, 'message', v), { at: `${c.at}.message`, attrs: { maxlength: 1000 } }),
     ],
   };
+
+  // Keep going until it passes: the check (a command or a test), how many
+  // tries, and whether a loop that needed more than one offers a lesson.
+  function untilFields(s, c) {
+    const kind = typeof s.test === 'string' && !s.command ? 'test' : 'command';
+    const pick = v => {
+      if (v === 'test') { delete s.command; delete s.cwd; s.test = s.test || ''; } else { delete s.test; delete s.feedback; s.command = s.command || ''; }
+      rebuild(`uk-${keyOf(s)}`);
+    };
+    const cap = Number.isInteger(state.settings?.loopMaxTries) ? state.settings.loopMaxTries : 5;
+    return [
+      sel('It passes when', [['command', 'A command succeeds (exit code 0)'], ['test', 'A test is true']], kind, pick, { at: `${c.at}.check`, attrs: { 'data-fk': `uk-${keyOf(s)}` } }),
+      kind === 'command'
+        ? area('Check (PowerShell)', s.command, v => { s.command = v; }, { at: `${c.at}.command`, insert: ins(c, { secrets: true }), attrs: { rows: 2, maxlength: 4000, class: 'field area wf-mono', placeholder: 'npm test' }, hint: 'Its last lines go back to Claude when it fails, so a test runner\'s report works best.' })
+        : txt('Test', s.test, v => { s.test = v; }, { at: `${c.at}.test`, insert: ins(c, { cond: true }), attrs: { class: 'field wf-mono', placeholder: 'review.approved' }, hint: 'Usually a field a reviewing Claude step inside hands back.' }),
+      kind === 'command'
+        ? folderField('Folder', s.cwd, v => putOrDrop(s, 'cwd', v), { at: `${c.at}.cwd`, placeholder: 'The workflow\'s folder' })
+        : area('What to tell Claude when it\'s false (optional)', s.feedback, v => putOrDrop(s, 'feedback', v), { at: `${c.at}.feedback`, insert: ins(c), attrs: { rows: 2, maxlength: 4000, placeholder: 'The reviewer said: {{ review.problems }}' } }),
+      num('Tries', s.tries, v => putOrDrop(s, 'tries', v), { at: `${c.at}.tries`, attrs: { min: 1, max: 10, placeholder: '3' }, hint: `Each try is a Claude turn. Settings → Code → Loops caps every loop at ${cap}.` }),
+      check('Offer a lesson when it takes more than one try', s.lessons !== false, v => putOrDrop(s, 'lessons', v ? undefined : false), { hint: 'A rule for the project\'s CLAUDE.md, on a card you approve, so the next run starts out knowing it.' }),
+    ];
+  }
 
   function modelField(s, c) {
     const models = state.models || [];

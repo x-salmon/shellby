@@ -24,6 +24,7 @@ const MAX_TEXT = 500;
 const MAX_FILES = 40;
 const MAX_RULE = 300;
 const REPEATS = 2;             // "twice" is a pattern
+const LOOP_QUIET_DAYS = 1;     // a loop's lesson, answered, isn't offered again for the same check this soon
 
 const KINDS = ['comment', 'deny', 'undo', 'rewind', 'retry'];
 const UNDOING = new Set(['undo', 'rewind', 'retry']);
@@ -285,6 +286,9 @@ function blocked(offers, root, p, now = Date.now()) {
     if (o.type !== p.type || (p.type !== 'deny-rule' && !sameRoot(o.root, root))) return false;
     const same = p.type === 'comment' ? alike(new Set(o.tokens), new Set(p.tokens)) || o.key === p.key : o.key === p.key;
     if (!same) return false;
+    // A loop fails in new ways as the code changes, so an answer only quiets it
+    // for a day; an unanswered card still holds it back for the week.
+    if (p.type === 'loop') return now - (o.doneAt || o.at) < (o.state === 'open' ? OPEN_QUIET_DAYS : LOOP_QUIET_DAYS) * DAY;
     return o.state !== 'open' || now - o.at < OPEN_QUIET_DAYS * DAY;
   });
 }
@@ -303,6 +307,7 @@ const sentence = t => {
 /** The rule in your own words (or the plain one for a deny or an undo): never needs Claude. */
 function fallbackRule(p) {
   if (p.type === 'deny-rule') return p.perm;
+  if (p.type === 'loop') return `Before you say you're done, run ${code(p.quote)} and fix what it reports until it passes.`;
   if (p.type === 'comment') return sentence(p.quote);
   if (p.type === 'deny') {
     if (p.what === 'command') return `Don't run ${code(p.label)} yourself: leave it to me, or ask first.`;
@@ -319,6 +324,7 @@ function fallbackRule(p) {
 /** What the card says, before the rule itself. */
 function headline(p, project) {
   const where = project ? ` in ${project}` : '';
+  if (p.type === 'loop') return `“${p.label}” needed ${p.count} tries before ${code(p.quote)} passed${where}. Keep a rule so Claude gets it right first time?`;
   if (p.type === 'deny-rule') {
     const scope = p.scope === 'user' ? ' across your projects' : where;
     return `You've said no to ${code(p.label)} ${times(p.count)}${scope}. Block it, so Claude stops asking?`;
@@ -362,6 +368,40 @@ function record(store, event, { now = Date.now(), id } = {}) {
   return { store: { events, offers: pruneOffers([...s.offers, clean]) }, offer: { ...clean, headline: headline(clean, clean.project) } };
 }
 
+/**
+ * A workflow loop (an until step) that passed only after its check failed:
+ * the same card as a correction, offering a rule that would have saved the
+ * failed tries. ev: { root, project, workflow, check, tries, evidence }, where
+ * evidence is what the check said on the tries that failed.
+ * -> { store, offer }: offer is null when it was offered too lately.
+ * @param {any} store
+ * @param {any} ev
+ * @param {{ now?: number, id?: string }} [opts]
+ */
+function recordLoop(store, ev, { now = Date.now(), id } = {}) {
+  const s = normalize(store, now);
+  if (!ev || typeof ev !== 'object' || !isStr(ev.root) || !isStr(ev.check) || !Number.isInteger(ev.tries) || ev.tries < 2) return { store: s, offer: null };
+  const check = oneLine(ev.check, 200);
+  const workflow = oneLine(ev.workflow, 80) || 'A workflow';
+  const evidence = (Array.isArray(ev.evidence) ? ev.evidence : []).filter(isStr).map(t => oneLine(t, 300)).filter(t => t && !SECRET.test(t)).slice(-6);
+  const p = { type: 'loop', key: `loop:${workflow.toLowerCase()}:${check.toLowerCase()}`, tokens: [], count: ev.tries, quote: check, label: workflow, what: '', evidence };
+  if (blocked(s.offers, ev.root, p, now)) return { store: s, offer: null };
+  const offer = {
+    id: id || `${now.toString(36)}${Math.random().toString(36).slice(2, 8)}`,
+    root: String(ev.root), project: oneLine(ev.project, 80), ...p, rule: fallbackRule(p), state: 'open', at: now,
+  };
+  const clean = /** @type {NonNullable<ReturnType<typeof cleanOffer>>} */ (cleanOffer(offer, now));
+  return { store: { ...s, offers: pruneOffers([...s.offers, clean]) }, offer: { ...clean, headline: headline(clean, clean.project) } };
+}
+
+/** An open offer's rule, reworded (Claude's wording replacing the plain one). */
+function reword(store, id, rule, now = Date.now()) {
+  const s = normalize(store, now);
+  const r = cleanRule(rule);
+  if (!r) return s;
+  return { ...s, offers: s.offers.map(o => (o.id === id && o.state === 'open' ? { ...o, rule: r } : o)) };
+}
+
 /** An offer answered: 'added' or 'dismissed'. Unknown ids leave the store as it was. */
 function resolve(store, id, state, now = Date.now()) {
   const s = normalize(store, now);
@@ -383,6 +423,6 @@ function learnedRoots(store) {
 module.exports = {
   KINDS, KEEP_DAYS, MAX_EVENTS, MAX_EVENTS_PER_ROOT, MAX_OFFERS, OPEN_QUIET_DAYS, MAX_RULE,
   words, alike, commandHead, denySubject, areaOf, inProject,
-  normalize, detect, blocked, record, resolve, offerOf, learnedRoots,
+  normalize, detect, blocked, record, recordLoop, reword, resolve, offerOf, learnedRoots, LOOP_QUIET_DAYS,
   fallbackRule, headline, cleanRule,
 };

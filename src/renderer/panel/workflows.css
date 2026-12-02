@@ -367,6 +367,12 @@ body[data-view="workflows"] .view-workflows {
 .wf-run-error.small { margin: 4px 0 0; font-size: var(--fs-11); }
 .wf-run-actions { margin-bottom: 14px; }
 .wf-facts { margin-bottom: 12px; }
+/* an until loop's checks, try by try */
+.wf-checks { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.wf-check-head { display: flex; gap: 6px; font-size: var(--fs-12-5); }
+.wf-check.s-ok .wf-check-head { color: var(--glass); }
+.wf-check.s-error .wf-check-head { color: var(--coral); }
+.wf-check-said { margin: 4px 0 0; padding: 6px 8px; max-height: 160px; overflow: auto; border-radius: var(--r-sm); background: var(--ink); font-size: var(--fs-11); white-space: pre-wrap; overflow-wrap: anywhere; }
 .wf-facts dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; margin: 0; font-size: var(--fs-12-5); }
 .wf-facts dt { color: var(--glass); }
 .wf-facts dd { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }

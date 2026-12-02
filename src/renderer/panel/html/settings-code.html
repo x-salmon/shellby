@@ -33,6 +33,26 @@
         <p class="muted small">Watches tests Claude runs in Shellby's tabs, and in Claude Code elsewhere with the Shellby plugin. Keeps test names only, never their output, on this PC. The list is on the Projects page.</p>
       </section>
 
+      <section class="setting-group" id="loopsGroup" data-nav="Loops">
+        <h3>Workflow loops</h3>
+        <p class="muted small">A <b>Keep going until it passes</b> step in a workflow runs its steps, then a check (your tests, a script, or a reviewer's yes). Until the check passes, Claude hears what it said and tries again.</p>
+        <div class="row wrap">
+          <label class="inline-label" for="loopMaxTriesSelect">Most tries a loop may take
+            <select id="loopMaxTriesSelect" class="field slim">
+              <option value="1">1</option>
+              <option value="2">2</option>
+              <option value="3">3</option>
+              <option value="5">5</option>
+              <option value="7">7</option>
+              <option value="10">10</option>
+            </select>
+          </label>
+        </div>
+        <p class="muted small">Whatever a step asks for. Every try is a real Claude turn on your plan, so this is the cap on what one loop can spend.</p>
+        <label class="toggle"><input type="checkbox" id="loopLessonsToggle" aria-describedby="loopLessonsText"><span class="switch"></span>Offer a lesson when a loop needed more than one try</label>
+        <p class="small muted" id="loopLessonsText">Claude (Haiku, one short call) writes the rule that would have got it right first time, and it comes as a card in the loop's conversation. Nothing goes into the project's CLAUDE.md until you press Add, and you can change the words first. The next run, and every conversation in that project, starts out knowing it. Rules you keep are listed in Toolbox → Memory.</p>
+      </section>
+
       <section class="setting-group" id="devServersGroup" data-nav="Dev servers">
         <h3>Dev servers</h3>
         <p class="muted small">The servers you start from the Projects page. Shellby watches each one and holds up a sign if it crashes.</p>

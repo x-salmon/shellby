@@ -139,6 +139,8 @@
     $('checkEachTurnToggle').checked = state.settings.checkEachTurn === true;
     $('checkEachTurnOptions').hidden = state.settings.checkEachTurn !== true;
     $('checkTimeoutSelect').value = String([2, 5, 10, 20].includes(state.settings.checkTimeoutMin) ? state.settings.checkTimeoutMin : 5);
+    $('loopLessonsToggle').checked = state.settings.loopLessons !== false;
+    $('loopMaxTriesSelect').value = String([1, 2, 3, 5, 7, 10].includes(state.settings.loopMaxTries) ? state.settings.loopMaxTries : 5);
     $('turnShotsToggle').checked = state.settings.turnShots !== false;
     // Windows' animation effects off: the default stays put (main's motion.js wanders), so it shows off.
     const stillByDefault = !state.settings.wanderChosen && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -355,6 +357,8 @@
   }
   $('checkEachTurnToggle').addEventListener('change', async e => { const r = await api.setSettings({ checkEachTurn: e.target.checked }); state.settings = r.settings; $('checkEachTurnOptions').hidden = !state.settings.checkEachTurn; });
   $('checkTimeoutSelect').addEventListener('change', async e => { const r = await api.setSettings({ checkTimeoutMin: Number(e.target.value) }); state.settings = r.settings; });
+  $('loopLessonsToggle').addEventListener('change', async e => { const r = await api.setSettings({ loopLessons: e.target.checked }); state.settings = r.settings; });
+  $('loopMaxTriesSelect').addEventListener('change', async e => { const r = await api.setSettings({ loopMaxTries: Number(e.target.value) }); state.settings = r.settings; });
   $('turnShotsToggle').addEventListener('change', async e => { const r = await api.setSettings({ turnShots: e.target.checked }); state.settings = r.settings; });
   $('forecastToggle').addEventListener('change', async e => { const r = await api.setSettings({ forecast: e.target.checked }); state.settings = r.settings; });
   $('spendGuardToggle').addEventListener('change', async e => { const r = await api.setSettings({ spendGuard: e.target.checked }); state.settings = r.settings; $('spendGuardOptions').hidden = !state.settings.spendGuard; });

@@ -205,6 +205,7 @@
       for (const { list: l, index } of ctx.chain.slice(0, -1)) {
         const a = l[index];
         if (a?.type === 'each') loops.push({ path: a.as || 'item', sub: 'This item' });
+        if (a?.type === 'until') loops.push({ path: 'loop.feedback', sub: 'What the check said last try (empty on the first)' });
       }
       if (loops.length) loops.push({ path: 'loop.index', sub: 'Its position, from 0' }, { path: 'loop.number', sub: 'Its position, from 1' });
     }

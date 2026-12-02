@@ -135,6 +135,8 @@ const DEFAULTS = {
   tankLife: null,     // his life in it: what he uses most, sets shown, the biggest tank (see tank/life.js); this PC only
   checkups: null,     // each project's last dependency audit and outdated check (see checkup.js); this PC only
   weekly: null,       // what happened each day, for the week-in-review card (see weekly.js); this PC only
+  loopLessons: true,  // a workflow loop that passed only after failing offers a CLAUDE.md rule (wiring/corrections.js offerLoop)
+  loopMaxTries: 5,    // the most tries any workflow loop may take, whatever its step says (workflows/run-queue.js loopCap)
   flakyTests: true,   // spot tests that fail and then pass on the same code (see flaky/index.js)
   rewardCards: true,  // what a turn earned (a find, a catch, a trophy...) as a card at its end in Chat (see turn-rewards.js)
   surprises: true,    // now and then a fanfare for a real outcome: a critical hit, a clean landing (see surprises.js)

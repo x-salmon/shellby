@@ -16,13 +16,13 @@ const LIMITS = Object.freeze({
   name: 60, description: 500, steps: 60, depth: 4, triggers: 8, inputs: 10,
   prompt: 8000, command: 4000, url: 2000, header: 2000, headers: 20, body: 100000,
   question: 300, choice: 40, tool: 128, slug: 60, text: 1000, title: 100, label: 80, values: 20, fields: 20,
-  fieldDescription: 200, eachMax: 100, waitSeconds: 604800, retries: 5, retryDelay: 3600, timeoutMin: 720,
+  fieldDescription: 200, eachMax: 100, tries: 10, waitSeconds: 604800, retries: 5, retryDelay: 3600, timeoutMin: 720,
 });
 
 const ID = /^[a-z][a-z0-9_]{0,31}$/;
 const WF_ID = /^[\w-]{1,64}$/;
 const SECRET = /^[A-Z][A-Z0-9_]{0,39}$/;
-const STEP_TYPES = ['claude', 'mcp', 'run', 'http', 'ask', 'tell', 'set', 'if', 'each', 'wait', 'file', 'workflow', 'stop', 'worktree', 'pr', 'server'];
+const STEP_TYPES = ['claude', 'mcp', 'run', 'http', 'ask', 'tell', 'set', 'if', 'each', 'wait', 'file', 'workflow', 'stop', 'worktree', 'pr', 'server', 'until'];
 const TRIGGER_TYPES = ['schedule', 'ci', 'issue', 'shipped', 'task', 'flaky', 'health', 'folder', 'workflow', 'startup', 'webhook', 'claude', 'server', 'board'];
 const CI_EVENTS = ['failed', 'fixed', 'passed', 'merged', 'review', 'any'];
 const SERVER_EVENTS = ['up', 'crashed', 'stopped', 'any'];
@@ -36,10 +36,10 @@ const TELL_TO = ['notification', 'phone', 'crab', 'file'];
 const FILE_ACTIONS = ['read', 'write', 'append'];
 const HTTP_METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD'];
 const FIELD_TYPES = ['string', 'number', 'boolean', 'list', 'object'];
-const CONTAINERS = { if: ['then', 'else'], each: ['steps'] };
+const CONTAINERS = { if: ['then', 'else'], each: ['steps'], until: ['steps'] };
 // Where a secret may be used: only places that go to a command or a request,
 // never into a prompt, a message or a file.
-const SECRET_FIELDS = { run: ['command'], http: ['url', 'headers', 'body'] };
+const SECRET_FIELDS = { run: ['command'], http: ['url', 'headers', 'body'], until: ['command'] };
 // An MCP tool's name: what servers use in practice, and nothing that could break out of one.
 const TOOL_NAME = /^[A-Za-z0-9_][\w./-]{0,127}$/;
 const UNSAFE = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f\u200b-\u200f\u2028\u2029\u202a-\u202e\u2060-\u2069\ufeff]/g;
@@ -200,7 +200,7 @@ function checkCommon(s, at, err) {
     const p = expr.parseCondition(s.if);
     if (!p.ok) err(`${at}.if`, p.error); else out.if = String(s.if).trim();
   }
-  if (s.retry !== undefined && s.retry !== null && (s.type === 'if' || s.type === 'each')) err(`${at}.retry`, 'Give the steps inside a retry instead');
+  if (s.retry !== undefined && s.retry !== null && CONTAINERS[s.type]) err(`${at}.retry`, 'Give the steps inside a retry instead');
   else if (s.retry !== undefined && s.retry !== null) {
     const times = s.retry.times ?? 0;
     const delaySec = s.retry.delaySec ?? 30;
@@ -209,7 +209,7 @@ function checkCommon(s, at, err) {
     else if (times > 0) out.retry = { times, delaySec };
   }
   if (s.timeoutMin !== undefined && s.timeoutMin !== null) {
-    if (s.type === 'if' || s.type === 'each') err(`${at}.timeoutMin`, 'Give the steps inside a time limit instead');
+    if (CONTAINERS[s.type]) err(`${at}.timeoutMin`, 'Give the steps inside a time limit instead');
     else if (!intIn(s.timeoutMin, 1, LIMITS.timeoutMin)) err(`${at}.timeoutMin`, `Time limit is 1-${LIMITS.timeoutMin} minutes`);
     else out.timeoutMin = s.timeoutMin;
   }
@@ -467,6 +467,31 @@ function checkStep(s, at, depth, ctx) {
       else if (script) step.script = script;
       break;
     }
+    case 'until': {
+      // Its steps run, then the check: a command that exits 0, or a test that
+      // holds. Until it passes, what the check reported goes back to Claude.
+      const hasCommand = typeof s.command === 'string' && s.command.trim() !== '';
+      const hasTest = typeof s.test === 'string' && s.test.trim() !== '';
+      if (hasCommand && hasTest) err(`${at}.command`, 'Check with a command or a test, not both');
+      else if (!hasCommand && !hasTest) err(`${at}.command`, 'Give it a check: a command that passes, or a test that comes true');
+      else if (hasCommand) {
+        step.command = text(s, 'command', at, err, { max: LIMITS.command, what: 'the check' });
+        if (step.command && expr.valuesInSingleQuotes(step.command)) err(`${at}.command`, 'A {{ value }} inside \'single quotes\' stays as text. Put it in "double quotes", or on its own.');
+        if (s.cwd) { const c = absPath(s.cwd); if (c === null) err(`${at}.cwd`, 'Folder must be a full path'); else if (c) step.cwd = c; }
+      } else {
+        const p = expr.parseCondition(s.test);
+        if (!p.ok) err(`${at}.test`, p.error);
+        step.test = s.test.trim();
+        const feedback = text(s, 'feedback', at, err, { max: LIMITS.text * 4, required: false, what: 'what to tell Claude' });
+        if (feedback) step.feedback = feedback;
+      }
+      const tries = s.tries ?? 3;
+      if (!intIn(tries, 1, LIMITS.tries)) err(`${at}.tries`, `Try 1-${LIMITS.tries} times`);
+      step.tries = intIn(tries, 1, LIMITS.tries) ? tries : 3;
+      // On unless the step says otherwise; Settings → Automate can turn them all off.
+      if (s.lessons === false) step.lessons = false;
+      break;
+    }
   }
 
   const kids = CONTAINERS[s.type] || [];
@@ -477,7 +502,7 @@ function checkStep(s, at, depth, ctx) {
     if (!Array.isArray(list)) { err(`${at}.${k}`, 'Must be a list of steps'); step[k] = []; continue; }
     step[k] = depth >= LIMITS.depth ? [] : list.map((c, i) => checkStep(c, `${at}.${k}[${i}]`, depth + 1, ctx)).filter(Boolean);
   }
-  if (s.type === 'each' && !step.steps.length) err(`${at}.steps`, 'Add a step to repeat');
+  if ((s.type === 'each' || s.type === 'until') && !step.steps.length) err(`${at}.steps`, 'Add a step to repeat');
   if (s.type === 'if' && !step.then.length && !step.else.length) err(`${at}.then`, 'Add a step for when it is true or false');
   return step;
 }
@@ -522,7 +547,7 @@ function checkRefs(wf, err) {
   walkSteps(wf.steps, (s, at, scope) => {
     const fields = [];
     const add = (key, value, kind = 'template') => { if (typeof value === 'string' && value) fields.push({ key, value, kind }); };
-    for (const k of ['prompt', 'command', 'url', 'body', 'args', 'question', 'text', 'title', 'message', 'path', 'content', 'over', 'cwd', 'repo', 'branch', 'folder', 'project', 'script']) add(k, s[k]);
+    for (const k of ['prompt', 'command', 'url', 'body', 'args', 'question', 'text', 'title', 'message', 'path', 'content', 'over', 'feedback', 'cwd', 'repo', 'branch', 'folder', 'project', 'script']) add(k, s[k]);
     for (const [k, v] of Object.entries(s.headers || {})) add(`headers.${k}`, v);
     for (const [k, v] of Object.entries(s.values || {})) add(`values.${k}`, v);
     for (const [k, v] of Object.entries(s.inputs || {})) add(`inputs.${k}`, v);
@@ -623,7 +648,7 @@ function capabilities(wf) {
     if (s.type === 'claude' && s.mcp?.length) say(`Let Claude use ${listOf(s.mcp)} without asking`);
     if (s.type === 'mcp') say(`Call ${s.tool} on the ${s.server} MCP server`);
     if (s.type === 'claude' && MODE[s.mode]) say(`Let Claude work in ${MODE[s.mode]} mode${s.mode === 'autonomous' ? ', with no permission prompts at all' : ''} in ${s.cwd || wf.cwd || 'your current folder'}`);
-    if (s.type === 'run') say(`Run a command: ${s.command.split('\n')[0].slice(0, 120)}${s.command.includes('\n') || s.command.length > 120 ? '…' : ''}`);
+    if (s.type === 'run' || (s.type === 'until' && s.command)) say(`Run a command: ${s.command.split('\n')[0].slice(0, 120)}${s.command.includes('\n') || s.command.length > 120 ? '…' : ''}`);
     if (s.type === 'http') {
       let host = s.url;
       try { host = new URL(s.url).host || s.url; } catch { /* templated */ }
@@ -655,6 +680,7 @@ function riskDetail(wf) {
     if (s.type === 'mcp') blocks.push(`▸ ${name}: calls ${s.tool} on the ${s.server} MCP server, in ${s.cwd || wf.cwd || 'your current folder'}${s.args ? `\nArguments:\n${s.args}` : ''}`);
     if (s.type === 'claude' && MODE[s.mode]) blocks.push(`▸ ${name}: Claude in ${MODE[s.mode]} mode, in ${s.cwd || wf.cwd || 'your current folder'}\n${s.prompt}`);
     if (s.type === 'run') blocks.push(`▸ ${name}: runs in ${s.cwd || wf.cwd || 'your current folder'}\n${s.command}`);
+    if (s.type === 'until' && s.command) blocks.push(`▸ ${name}: runs this check up to ${s.tries} times, in ${s.cwd || wf.cwd || 'your current folder'}\n${s.command}`);
     if (s.type === 'http') {
       const headers = Object.entries(s.headers || {}).map(([k, v]) => `${k}: ${v}`);
       blocks.push(`▸ ${name}: ${s.method} ${s.url}${headers.length ? `\nHeaders:\n${headers.join('\n')}` : ''}${s.body ? `\nBody:\n${s.body}` : ''}`);
@@ -688,6 +714,7 @@ function riskSignature(wf) {
     if (s.type === 'claude' && s.mcp?.length) parts.push(['claude-mcp', s.mcp, !!s.mcpOnly, s.prompt, s.cwd || wf.cwd || '']);
     if (s.type === 'mcp') parts.push(['mcp', s.server, s.tool, s.args || '', s.cwd || wf.cwd || '']);
     if (s.type === 'run') parts.push(['run', s.command, s.cwd || wf.cwd || '']);
+    if (s.type === 'until' && s.command) parts.push(['until', s.command, s.cwd || wf.cwd || '']);
     if (s.type === 'http') parts.push(['http', s.method, s.url, s.headers || {}, s.body || '']);
     if (s.type === 'file' && s.action !== 'read') parts.push(['file', s.action, s.path, s.content || '']);
     if (s.type === 'tell' && s.to === 'file') parts.push(['tell', s.path]);

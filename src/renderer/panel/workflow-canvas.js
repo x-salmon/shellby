@@ -177,8 +177,8 @@
         }
         return { el: h('div', { class: 'wfc-block' }, cell, lanes, join), inlet: cell, outlet: join };
       }
-      if (s.type === 'each') {
-        const label = h('div', { class: `wfc-lane-label b-each${info.ran ? ' ran' : ''}`, text: info.loopLabel || 'Each item' });
+      if (s.type === 'each' || s.type === 'until') {
+        const label = h('div', { class: `wfc-lane-label b-${s.type}${info.ran ? ' ran' : ''}`, text: info.loopLabel || (s.type === 'each' ? 'Each item' : 'Each try') });
         const inner = column(s.steps || [], `${place.at}.steps`, place.depth + 1, place.chain, G.childBase(s, place.key, 'steps'));
         const frame = h('div', { class: 'wfc-loop' }, label, inner.el);
         const out = h('div', { class: `wfc-dot${info.ran ? ' ran' : ''}` });

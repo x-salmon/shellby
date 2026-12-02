@@ -208,6 +208,9 @@ if (args.includes('--json-schema')) {
           return { project, sentences: [{ text: `Worked on ${(name || 'it').trim()}.`, sources: first ? [first] : [] }] };
         }).filter(l => l.project),
       };
+    } else if (schema.properties.rule) {
+      // A rule for CLAUDE.md (correction-draft.js): a loop's lesson says which check it learned from.
+      answer = { rule: /until the check «[^»]+» passed/.test(prompt) ? 'Run the check before you finish, and read its whole report.' : 'Ask before changing that.' };
     } else if (schema.properties.questions) {
       // "Quiz me" (quiz.js): three questions on the diff it was given, the right answer always first.
       const file = (/^diff --git a\/(\S+)/m.exec(prompt) || [])[1] || 'the file';

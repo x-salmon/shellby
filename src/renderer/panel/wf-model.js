@@ -52,6 +52,8 @@
     tell: () => ({ to: 'notification', text: '' }),
     if: () => ({ test: '', then: [], else: [] }),
     each: () => ({ over: '', as: 'item', max: 25, steps: [] }),
+    // Most loops are "Claude edits, the tests decide": start it that way.
+    until: () => ({ command: 'npm test', tries: 3, steps: [{ type: 'claude', prompt: '', mode: 'acceptEdits' }] }),
     set: () => ({ values: {} }),
     wait: () => ({ seconds: 300 }),
     workflow: () => ({ name: '' }),

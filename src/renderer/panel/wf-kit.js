@@ -38,6 +38,7 @@
     tell: { name: 'Tell me', sub: 'A notification, your phone, Shellby or a file' },
     if: { name: 'If', sub: 'Only do some steps when something is true' },
     each: { name: 'Repeat for each', sub: 'Go through a list one item at a time' },
+    until: { name: 'Keep going until it passes', sub: 'Repeat steps until a check passes, telling Claude what failed' },
     set: { name: 'Set values', sub: 'Remember values for later steps' },
     wait: { name: 'Wait', sub: 'Pause before the next step' },
     workflow: { name: 'Run a workflow', sub: 'Start another workflow and wait for it' },
@@ -46,8 +47,8 @@
     pr: { name: 'Open a pull request', sub: 'Push the copy\'s branch and open a draft pull request' },
     server: { name: 'Dev server', sub: 'Start, stop or restart a project\'s dev server' },
   };
-  const STEP_GROUPS = [['Claude', ['claude']], ['Do', ['run', 'http', 'mcp', 'file', 'server']], ['GitHub', ['worktree', 'pr']], ['Talk', ['ask', 'tell']], ['Logic', ['if', 'each', 'set', 'wait', 'workflow', 'stop']]];
-  const CONTAINERS = { if: ['then', 'else'], each: ['steps'] };
+  const STEP_GROUPS = [['Claude', ['claude']], ['Do', ['run', 'http', 'mcp', 'file', 'server']], ['GitHub', ['worktree', 'pr']], ['Talk', ['ask', 'tell']], ['Logic', ['if', 'each', 'until', 'set', 'wait', 'workflow', 'stop']]];
+  const CONTAINERS = { if: ['then', 'else'], each: ['steps'], until: ['steps'] };
 
   const TRIGGER_INFO = {
     schedule: { name: 'On a schedule', sub: 'Every day, certain days, or every few hours or minutes' },
@@ -92,6 +93,7 @@
     file: s => (s.action === 'read' || !s.action ? { text: 'What the file says' } : { path: 'The file' }),
     workflow: () => ({ status: 'ok or error', vars: 'Its values' }),
     each: () => ({ count: 'How many it went through' }),
+    until: () => ({ passed: 'true once the check passed', tries: 'How many tries it took' }),
     worktree: () => ({ path: 'The copy\'s folder', branch: 'Its branch', base: 'The branch it started from', repo: 'owner/name' }),
     pr: () => ({ url: 'Link to the pull request', number: 'Pull request number', branch: 'Its branch', repo: 'owner/name', draft: 'true if it\'s a draft' }),
     server: () => ({ status: 'up, starting or stopped', port: 'Its port, if known', url: 'Its address, if known', project: 'Project', script: 'The script it runs' }),
@@ -118,6 +120,7 @@
     tell: 'M4 11V7.5a4 4 0 0 1 8 0V11l1 1.5H3zM6.6 13.6a1.4 1.4 0 0 0 2.8 0',
     if: 'M4 2.5v11M4 8.5c0-2.2 1.8-3.5 4-3.5h4.5M10.5 3l2 2-2 2',
     each: 'M3 6.8a4.2 4.2 0 0 1 7.4-2.5l1.2 1.2M11.6 2.6v2.9H8.7M13 9.2a4.2 4.2 0 0 1-7.4 2.5l-1.2-1.2M4.4 13.4v-2.9h2.9',
+    until: 'M12.6 6.2A4.8 4.8 0 1 0 12.8 9.5M12.8 3v3.4H9.4M5.8 8.2l1.6 1.6 3-3.2',
     set: 'M3 5h10M3 11h10M6 3v4M10 9v4',
     wait: 'M4 2.5h8M4 13.5h8M5 2.5c0 3 6 2.9 6 5.5s-6 2.5-6 5.5M11 2.5c0 3-6 2.9-6 5.5s6 2.5 6 5.5',
     workflow: 'M2.5 3h4.5v3.5H2.5zM9 9.5h4.5V13H9zM4.8 6.5v4.8H9',
@@ -424,8 +427,11 @@
     onclick: e => SB.openFile(file, { reveal: e.shiftKey }),
   }, `Open ${SB.basename(file)}`);
 
+  // What the map writes on a loop's frame.
+  const loopLabelOf = s => (s.type === 'each' ? `Each ${s.as || 'item'}` : s.type === 'until' ? `Up to ${plural(s.tries || 3, 'try', 'tries')}, until it passes` : '');
+
   Object.assign(W, {
-    pref, PREF, CONTAINERS, clone, current, nav, go, focusFk, keepFocus, debounce, plural, fill, STEP_INFO,
+    loopLabelOf, pref, PREF, CONTAINERS, clone, current, nav, go, focusFk, keepFocus, debounce, plural, fill, STEP_INFO,
     setMapMode, screen, throttle, editing, uid, TRIGGER_INFO, icon, ICON, iconBtn, popup, menuItem, toInt,
     TRIGGER_FIELDS, STEP_OUTPUTS, menuLabel, putOrDrop, METHODS, FILE_ACTIONS, TELL_TO, FIELD_TYPES, MAX,
     WAIT_UNITS, backBtn, home, RUN_TRIGGER, runDuration, statusPill, firstLine, layoutSwitch, G, STATUS_WORD,

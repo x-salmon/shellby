@@ -107,6 +107,43 @@ function wireCorrections(d) {
     d.manager.on('tabs', () => { if (waiting.size) release(); });
   }
 
+  /**
+   * A workflow loop passed only after its check failed (workflows/engine.js
+   * until): offer the rule that would have saved those tries, on the same card
+   * as a correction, in the conversation the loop worked in. Claude words it
+   * first (Haiku, one call) when it can, since the plain rule only says "run
+   * the check". -> the offer, or null when it's off, too soon or not a project.
+   * @param {{ tabId?: string, cwd?: string, workflow?: string, check?: string, history?: any[] }} ev
+   */
+  async function offerLoop({ tabId, cwd, workflow, check, history = [] } = {}) {
+    try {
+      if (d.config.get('loopLessons') === false || d.CAPTURE) return null;
+      const project = await projectOf(cwd || '');
+      if (!project) return null;
+      const failed = history.filter(h => h && !h.passed);
+      const r = corrections.recordLoop(store(), {
+        root: project.root, project: project.name, workflow, check, tries: history.length,
+        evidence: failed.map(h => String(h.feedback || '').split('\n').filter(l => l.trim()).slice(-4).join(' / ')),
+      }, { id: d.randomUUID() });
+      if (!r.offer) return null;
+      save(r.store);
+      let o = r.offer;
+      if (!d.config.get('crabOnly') && d.claudeStatus?.installed && d.claudeStatus?.loggedIn && !drafting) {
+        drafting = true;
+        try {
+          const w = await correctionDraft.askClaude(o, { runClaude: d.runClaudeOnce, log: d.log });
+          if (w.ok) { o = { ...o, rule: w.rule }; save(corrections.reword(store(), o.id, w.rule)); }
+        } catch (err) { d.log.warn('loop lesson wording', err.message); } finally { drafting = false; }
+      }
+      if (d.isStr(tabId) && d.manager.tabs.has(tabId)) offer(tabId, o);
+      d.stat('lesson-loop');
+      return o;
+    } catch (err) {
+      d.log.warn('loop lesson', err.message);
+      return null;
+    }
+  }
+
   // ---- the card
 
   const shortFile = f => f.replace(os.homedir(), '~');
@@ -192,7 +229,7 @@ function wireCorrections(d) {
 
   return {
     addLesson, changeLearned, correctionFromTurns, createCorrections, dismissLesson, draftLesson,
-    learnedView, lessonPreview, lessonState, noteCorrection,
+    learnedView, lessonPreview, lessonState, noteCorrection, offerLoop,
   };
 }
 

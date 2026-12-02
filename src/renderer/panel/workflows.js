@@ -13,7 +13,7 @@
     wrap, STEP_INFO, countSteps, STEP_GROUPS, menuLabel, CONTAINERS, newStep, openSteps, stepSel, putOrDrop,
     STEP_FIELDS, advanced, copyStep, walk, stepFk, MODE_NAME, firstLine, TELL_TO, humanSeconds, FILE_ACTIONS,
     plural, roomBtn, workflows, current, refreshList, refreshRuns, refreshRun, applyView, leaveEditorIfNeeded,
-    openEditor, blankWorkflow, nav, home, focusDescribeSoon, resetNav, show, render, draftFrom,
+    openEditor, blankWorkflow, nav, home, focusDescribeSoon, resetNav, show, render, draftFrom, loopLabelOf,
   } = W;
 
   // ================================================================ the editor: screen
@@ -353,6 +353,7 @@
       ];
     }
     if (step.type === 'each') return [branch('Repeat', step.steps, `${ctx.at}.steps`, ctx, 'Add a step to repeat')];
+    if (step.type === 'until') return [branch('Each try', step.steps, `${ctx.at}.steps`, ctx, 'Add a step to try')];
     return [];
   }
 
@@ -412,6 +413,7 @@
       case 'set': return Object.keys(s.values || {}).join(', ') || 'Nothing set yet';
       case 'if': return `If ${s.test || '…'}`;
       case 'each': return `Each ${s.as || 'item'} in ${s.over || '…'}`;
+      case 'until': return `Until ${s.command ? firstLine(s.command) || '…' : s.test || '…'} passes · up to ${s.tries || 3} tries`;
       case 'wait': return `Wait ${humanSeconds(s.seconds)}`;
       case 'file': return `${(FILE_ACTIONS.find(([v]) => v === (s.action || 'read')) || [])[1] || s.action} · ${s.path || '…'}`;
       case 'workflow': return s.name ? `Run “${s.name}”` : 'No workflow picked';
@@ -474,7 +476,7 @@
           sub: stepSummary(s),
           badge: s.if ? 'only if' : '',
           note: s.if ? `Only if ${s.if}` : '',
-          loopLabel: s.type === 'each' ? `Each ${s.as || 'item'}` : '',
+          loopLabel: loopLabelOf(s),
         };
       },
       register: (at, cell) => { cards.push({ at, el: cell }); return slot(at, null); },
@@ -560,7 +562,7 @@
     const name = () => step.label || info.name;
     const titleEl = h('h3', { class: 'wfc-insp-title', text: name() });
     const more = iconBtn('more', `More for “${name()}”`, e => stepMapMenu(place, e.currentTarget), { 'aria-haspopup': 'menu', 'aria-expanded': 'false', 'data-fk': 'insp-more' });
-    const inside = { if: 'Its steps are on the map, in the Then and Otherwise lanes under it. Press + in a lane to add one.', each: 'The steps it repeats are on the map, inside the loop under it.' }[step.type];
+    const inside = { if: 'Its steps are on the map, in the Then and Otherwise lanes under it. Press + in a lane to add one.', each: 'The steps it repeats are on the map, inside the loop under it.', until: 'The steps it tries are on the map, inside the loop under it. After each try the check runs; when it fails, every Ask Claude step inside that can change things hears what it said. One in Plan or Ask can use {{ loop.feedback }}.' }[step.type];
     return inspRoot(step.type,
       inspHead(step.type, titleEl, more, close),
       h('p', { class: 'field-hint wfc-insp-sub', text: info.sub }),

@@ -139,7 +139,7 @@
           badge: a ? `${STATUS_GLYPH[a.status] || ''}${a.passes > 1 ? ` ×${a.passes}` : ''}` : '',
           note: a?.passes > 1 ? `${word}, ${a.passes} times` : word,
           branches: a?.branches,
-          loopLabel: s.type === 'each' ? `Each ${s.as || 'item'}` : '',
+          loopLabel: W.loopLabelOf(s),
         };
       },
       end: { sel: 'end', type: 'end', title: END_TITLE[r.status] || r.status, sub: runDuration(r), status: r.status, ran: r.status === 'ok' },
@@ -152,12 +152,31 @@
       canvas.el);
   }
 
+  // A loop's record: "Passed on try 2", "Try 2 of 3", "Ran out after 3 tries".
+  function triesText(o) {
+    if (o.passed) return o.tries === 1 ? 'Passed first time' : `Passed on try ${o.tries}`;
+    if (o.exhausted) return `Ran out after ${plural(o.tries, 'try', 'tries')}`;
+    return `Checked ${plural(o.tries, 'time')}`;
+  }
+
+  // Each try's check: whether it passed, and what it said when it didn't
+  // (what the Claude steps inside heard on the next try).
+  function checkHistory(list) {
+    return h('div', { class: 'wf-facts' }, h('h3', { class: 'wf-h3', text: 'The check' }),
+      h('ol', { class: 'wf-checks' }, list.map(c => h('li', { class: `wf-check ${c.passed ? 's-ok' : 's-error'}` },
+        h('div', { class: 'wf-check-head' },
+          h('span', { 'aria-hidden': 'true', text: c.passed ? STATUS_GLYPH.ok : STATUS_GLYPH.error }),
+          h('span', { text: `Try ${c.number}: ${c.passed ? 'passed' : 'failed'}` })),
+        !c.passed && c.feedback ? h('pre', { class: 'wf-check-said wf-mono', text: c.feedback }) : null))));
+  }
+
   // What a node says under its name during a run: how long, how many, which way.
   function runNodeSub(s, a) {
     if (!a) return stepSummary(s);
     const e = a.entries[a.entries.length - 1];
     if (s.type === 'if' && a.branches.length === 1) return a.branches[0] === 'then' ? 'Went to Then' : 'Went to Otherwise';
     if (s.type === 'each' && e.output && Number.isFinite(e.output.count)) return e.output.total > e.output.count ? `${e.output.count} of ${e.output.total}` : plural(e.output.count, 'item');
+    if (s.type === 'until' && e.output && Number.isFinite(e.output.tries)) return triesText(e.output);
     if (a.status === 'waiting') return e.question || (e.waitUntil ? `Until ${SB.untilTime(e.waitUntil)}` : 'Waiting for you');
     if (a.status === 'error' && e.error) return firstLine(e.error);
     return e.startedAt && e.endedAt ? SB.duration(e.endedAt - e.startedAt) : stepSummary(s);
@@ -196,13 +215,15 @@
     const a = stats.get(key);
     const items = [];
     for (const e of a?.entries || []) {
-      const pass = /.*\.each(\d+)\./.exec(e.key || ''); // the innermost loop's pass
-      if (a.passes > 1 && pass) items.push(h('li', { class: 'wf-tl-pass', style: '--depth: 0', text: `#${Number(pass[1]) + 1}` }));
+      const pass = /.*\.(each|try)(\d+)\./.exec(e.key || ''); // the innermost loop's pass
+      if (a.passes > 1 && pass) items.push(h('li', { class: 'wf-tl-pass', style: '--depth: 0', text: pass[1] === 'try' ? `Try ${Number(pass[2]) + 1}` : `#${Number(pass[2]) + 1}` }));
       items.push(timelineItem(r, e, 0));
     }
+    const checks = s.type === 'until' ? (a?.entries || []).flatMap(e => (Array.isArray(e.output?.history) ? e.output.history : [])) : [];
     fill(box, inspRoot(s.type, inspHead(s.type, s.label || STEP_INFO[s.type]?.name || s.type, null, close),
       h('p', { class: 'field-hint wfc-insp-sub', text: stepSummary(s) }),
-      items.length ? h('ol', { class: 'wf-tl wfc-insp-tl' }, items) : h('p', { class: 'field-hint', text: 'It didn\'t run.' })));
+      items.length ? h('ol', { class: 'wf-tl wfc-insp-tl' }, items) : h('p', { class: 'field-hint', text: 'It didn\'t run.' }),
+      checks.length ? checkHistory(checks) : null));
     return true;
   }
 
@@ -273,11 +294,11 @@
     for (const key of order) {
       const parts = key.split('.');
       for (let i = 1; i < parts.length; i += 2) {
-        const m = /^each(\d+)$/.exec(parts[i]);
+        const m = /^(each|try)(\d+)$/.exec(parts[i]);
         const pass = parts.slice(0, i + 1).join('.');
         if (m && !seenPass.has(pass)) {
           seenPass.add(pass);
-          items.push(h('li', { class: 'wf-tl-pass', style: `--depth: ${(i + 1) / 2}`, text: `#${Number(m[1]) + 1}` }));
+          items.push(h('li', { class: 'wf-tl-pass', style: `--depth: ${(i + 1) / 2}`, text: m[1] === 'try' ? `Try ${Number(m[2]) + 1}` : `#${Number(m[2]) + 1}` }));
         }
       }
       items.push(timelineItem(r, r.steps[key], (parts.length - 1) / 2));
@@ -291,6 +312,7 @@
     if (e.attempts > 1) meta.push(`${e.attempts} tries`);
     if (e.type === 'if' && e.output?.branch) meta.push(e.output.branch === 'then' ? 'went to Then' : 'went to Otherwise');
     if (e.type === 'each' && e.output && Number.isFinite(e.output.count)) meta.push(e.output.total > e.output.count ? `${e.output.count} of ${e.output.total}` : plural(e.output.count, 'item'));
+    if (e.type === 'until' && e.output && Number.isFinite(e.output.tries)) meta.push(triesText(e.output));
     if (e.status === 'waiting' && e.waitUntil) meta.push(`until ${SB.untilTime(e.waitUntil)}`);
     const waitingAsk = e.status === 'waiting' && (e.question || (r.waiting?.key === e.key && r.waiting.question));
     return h('li', { class: `wf-tl-item s-${e.status}`, style: `--depth: ${depth}` },

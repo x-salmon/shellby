@@ -7,6 +7,8 @@ const { Engine } = require('./engine');
 const { matchEvent } = require('./triggers');
 
 const MAX_ACTIVE = 4;              // top-level runs at once; the rest wait their turn
+// Settings → Automate: the most tries any loop may take (1-10), whatever its step says.
+const loopCap = v => (Number.isInteger(v) && v >= 1 && v <= 10 ? v : 5);
 const MAX_QUEUED = 20;
 const MAX_QUEUED_EACH = 5;
 const FOLDER_GRACE_MS = 10000;     // a folder workflow ignores its own changes for a moment after it ends
@@ -153,7 +155,7 @@ class RunQueue extends Base {
     run.engine = new Engine({
       workflow: wf, record: rec, effects: this.effectsFor(run), secrets: this.secrets.all(),
       onChange: r => { if (!this.frozen) { this.store.save(r); this.pushRun(r); } },
-      now: this.now, depth, budget,
+      now: this.now, depth, budget, maxTries: loopCap(this.deps.config?.get('loopMaxTries')),
     });
     this.active.set(rec.id, run);
     this.pushView();
@@ -228,6 +230,9 @@ class RunQueue extends Base {
     for (const [key, s] of Object.entries(rec.steps || {})) {
       // An If that chose its branch keeps it; a failure it was told to carry on past stays done.
       if (s.type === 'if' && (s.output?.branch === 'then' || s.output?.branch === 'else')) { s.status = 'ok'; continue; }
+      // A loop cut off partway keeps the tries it had; one that ran out of
+      // tries is dropped, and starts over with fresh ones (engine.js until).
+      if (s.type === 'until' && s.status !== 'ok' && Array.isArray(s.output?.history) && !s.output.exhausted) { s.status = 'pending'; continue; }
       if (s.status !== 'ok' && s.status !== 'skipped' && !(s.status === 'error' && s.tolerated)) delete rec.steps[key];
     }
     rec.order = (rec.order || []).filter(k => rec.steps[k]);
@@ -251,4 +256,4 @@ class RunQueue extends Base {
   }
 }
 
-module.exports = { RunQueue, MAX_ACTIVE, MAX_QUEUED, MAX_QUEUED_EACH, FOLDER_GRACE_MS };
+module.exports = { RunQueue, MAX_ACTIVE, MAX_QUEUED, MAX_QUEUED_EACH, FOLDER_GRACE_MS, loopCap };

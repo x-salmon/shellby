@@ -346,6 +346,7 @@ function wireProjects(d) {
       toPanel: (channel, payload) => d.send(d.panel, channel, payload),
       runCommand: (cwd, command, opts) => shellCmd.run(cwd, command, opts),
       runClaude: runClaudeOnce,
+      offerLesson: args => d.offerLoop?.(args) ?? null,
       makeCopy: d.makeIssueCopy,
       openPullRequest: d.openIssuePr,
       // A "dev server" step: a listed project's server, by the page's own doors (devservers/flow.js).

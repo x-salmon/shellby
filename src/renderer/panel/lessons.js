@@ -31,7 +31,8 @@
   function settle(el, state, rule, type) {
     el.classList.add('done');
     const text = state === 'added' ? `${isPerm(type) ? 'Blocked for good' : 'Added to CLAUDE.md'}: ${rule || 'a new rule'}`
-      : state === 'dismissed' ? "Not this one. He won't suggest it again."
+      // A loop's lesson can come back another day, as the code changes (corrections.js LOOP_QUIET_DAYS).
+      : state === 'dismissed' ? (type === 'loop' ? 'Not this one.' : "Not this one. He won't suggest it again.")
         : 'A rule he offered here. Rules he has learned are in Toolbox → Memory.';
     el.replaceChildren(h('div', { class: 'lesson-line' },
       h('span', { class: 'chg-icon', 'aria-hidden': 'true', text: state === 'added' ? '✓' : '·' }),

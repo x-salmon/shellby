@@ -1,4 +1,4 @@
-// ci: workflows: typed Claude output, the confirm window, ask/stop/resume, a web hook
+// ci: workflows: typed Claude output, the confirm window, ask/stop/resume, a web hook, a loop and its lesson
 // End-to-end check of workflows against the dev app over CDP, driven by the
 // fake Claude CLI (test/fixtures/fake-claude.js): no account, no usage.
 // Saves workflows through the panel's bridge, runs them, and checks the
@@ -185,6 +185,50 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     // 6. The run list on the page reflects what happened.
     await ev("SB.setView('workflows')");
     check(await until("/Hooked/.test(document.getElementById('workflowsView').innerText) && /Run it/.test(document.getElementById('workflowsView').innerText)"), 'all three are on the page');
+
+    // 7. Keep going until it passes: the check fails once, Claude hears what it
+    // said and goes again in the same conversation, and the loop that needed a
+    // second try offers a lesson on a card in that conversation.
+    const looped = {
+      name: 'Until green', cwd: work,
+      steps: [{
+        id: 'fixing', type: 'until', tries: 3,
+        command: 'if (Test-Path gate.txt) { Write-Output "all green"; exit 0 } else { Set-Content gate.txt x; Write-Output "FAIL gate.test.js: gate.txt is missing"; exit 1 }',
+        steps: [{ id: 'work', type: 'claude', mode: 'acceptEdits', prompt: 'Make the gate test pass.' }],
+      }],
+    };
+    const pendingLoop = ev(`shellby.saveWorkflow(${JSON.stringify(looped)}).then(r => JSON.stringify(r))`);
+    const loopShown = await answer(0);
+    check(loopShown !== null && /runs this check up to 3 times/.test(loopShown) && /gate\.txt/.test(loopShown), 'the confirmation window shows the check and how often it runs');
+    const loopSaved = JSON.parse(await pendingLoop);
+    check(loopSaved.ok === true, `the loop saves (${JSON.stringify(loopSaved.errors || '')})`);
+    const run3 = JSON.parse(await ev(`shellby.runWorkflow(${JSON.stringify(loopSaved.workflow.id)}).then(r => JSON.stringify(r))`));
+    const r3 = await waitRun(run3.runId, ['ok', 'error'], 30000);
+    check(r3?.status === 'ok', `the loop passes (${r3?.status}: ${r3?.error || ''})`);
+    check(r3?.steps?.fixing?.output?.tries === 2 && r3.steps.fixing.output.passed === true, `on its second try (${JSON.stringify(r3?.steps?.fixing?.output && { tries: r3.steps.fixing.output.tries, passed: r3.steps.fixing.output.passed })})`);
+    const first = r3?.steps?.['fixing.try0.work']?.output;
+    const second = r3?.steps?.['fixing.try1.work']?.output;
+    check(!!first && !!second && first.tabId === second.tabId, 'both tries were one conversation');
+    check(/This is try 2 of 3/.test(second?.reply || '') && /FAIL gate\.test\.js: gate\.txt is missing/.test(second?.reply || ''), 'the second try heard what the check said');
+    check(!/This is try/.test(first?.reply || ''), 'the first try heard nothing extra');
+    // The map: the loop's frame, how it went, and each check in the inspector.
+    await ev(`SB.wfKit.pref.set(SB.wfKit.PREF.runLayout, 'map'); SB.wfKit.go('run', { runId: ${JSON.stringify(run3.runId)} })`);
+    check(await until("[...document.querySelectorAll('#workflowsView .wfc-lane-label.b-until')].some(l => l.textContent === 'Up to 3 tries, until it passes')"), 'the map draws the loop with its tries');
+    check(await until("/Passed on try 2/.test(document.getElementById('workflowsView').innerText)"), 'its node says it passed on try 2');
+    await ev("document.querySelector('#workflowsView .wfc-cell[data-type=\"until\"] .wfc-node')?.click()");
+    check(await until("/Try 1: failed/.test(document.getElementById('workflowsView').innerText) && /Try 2: passed/.test(document.getElementById('workflowsView').innerText)"), 'its inspector lists each check');
+    // The lesson, worded by Claude, on a card in the loop's conversation; Add writes it to the project's CLAUDE.md.
+    const RULE = 'Run the check before you finish, and read its whole report.';
+    const card = "[...document.querySelectorAll('.lesson')].find(l => /needed 2 tries/.test(l.textContent))";
+    await ev(`SB.setView('chat'); SB.activate(${JSON.stringify(first?.tabId)})`);
+    check(await until(`!!${card}`, 15000), 'a lesson card comes up in its conversation');
+    check(await until(`${card}?.querySelector('.lesson-rule')?.textContent === ${JSON.stringify(RULE)}`), "with Claude's wording of the rule");
+    check(await until(`!!${card} && ![...${card}.querySelectorAll('button')].find(b => /Add to CLAUDE\\.md/.test(b.textContent))?.disabled`), 'and what it would add, ready to add');
+    await ev(`[...${card}.querySelectorAll('button')].find(b => /Add to CLAUDE\\.md/.test(b.textContent)).click()`);
+    const claudeMd = path.join(work, 'CLAUDE.md');
+    const added = async () => { const end = Date.now() + 10000; while (Date.now() < end) { if (fs.existsSync(claudeMd) && fs.readFileSync(claudeMd, 'utf8').includes(RULE)) return true; await wait(150); } return false; };
+    check(await added(), "Add writes the rule into the project's CLAUDE.md, where the next run reads it");
+    check(await until(`/Added to CLAUDE\\.md/.test(document.querySelector('.lesson.done')?.textContent || '')`), 'and the card says so');
   } catch (e) {
     console.log('FAIL  crashed:', e.stack || e.message);
     fails++;

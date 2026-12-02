@@ -3,16 +3,17 @@
 // where a step may be dragged to. Pure, no DOM. Works in the browser and in Node
 // (for tests).
 (function (root) {
-  const CONTAINERS = { if: ['then', 'else'], each: ['steps'] };
+  const CONTAINERS = { if: ['then', 'else'], each: ['steps'], until: ['steps'] };
   const kids = s => (CONTAINERS[s?.type] || []).map(k => [k, Array.isArray(s[k]) ? s[k] : []]);
 
   // ---- run records -> nodes
 
-  // The engine numbers loop passes (files.each3.move); the map has one node for all of them.
-  const keyTemplate = key => String(key).replace(/\.each\d+\./g, '.each*.');
+  // The engine numbers loop passes (files.each3.move) and tries (fixing.try1.fix);
+  // the map has one node for all of them.
+  const keyTemplate = key => String(key).replace(/\.each\d+\./g, '.each*.').replace(/\.try\d+\./g, '.try*.');
 
-  // Where a container's steps are keyed (engine.js: `${key}.then.`, `${key}.each${i}.`).
-  const childBase = (step, key, list) => (step.type === 'each' ? `${key}.each*.` : `${key}.${list}.`);
+  // Where a container's steps are keyed (engine.js: `${key}.then.`, `${key}.each${i}.`, `${key}.try${i}.`).
+  const childBase = (step, key, list) => (step.type === 'each' ? `${key}.each*.` : step.type === 'until' ? `${key}.try*.` : `${key}.${list}.`);
 
   // Most telling first: anything still going, then a failure, then done. A step
   // that ran on some passes of a loop and was skipped on others did run.

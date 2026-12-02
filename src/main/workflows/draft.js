@@ -56,6 +56,7 @@ Steps (each may have "id" (snake_case, how later steps refer to it), "label", "i
 - { "type": "set", "values": { "name": "{{ ... }}" } }  sets vars.name
 - { "type": "if", "test": "condition", "then": [steps], "else": [steps] }
 - { "type": "each", "over": "{{ a list }}", "as": "item", "max": 25, "steps": [steps] }
+- { "type": "until", "command": "npm test", "cwd": "", "tries": 1-10, "steps": [steps] }  keep going until it passes: runs its steps, then the check (the command exits 0). When it fails, every claude step inside that can edit (not plan or ask) is told what the check printed and tries again, in the same conversation. Instead of "command" it may have "test": "condition" (e.g. "review.approved", read from a claude step inside with output fields) and "feedback": "what to tell Claude when it's false, e.g. The reviewer said: {{ review.problems }}". "lessons": false stops it offering a CLAUDE.md rule after a loop that needed more than one try. Inside it: loop.number, loop.feedback (what the check said last try). output: passed, tries
 - { "type": "wait", "seconds": n }
 - { "type": "file", "action": "read"|"write"|"append", "path": "absolute", "content": "" }  output: text (read)
 - { "type": "workflow", "name": "another workflow", "inputs": { "name": "value" } }  output: status, vars
@@ -73,6 +74,7 @@ const RULES = `Rules:
 - Never use the "autonomous" mode.
 - Prefer few, clear steps. Give steps an "id" when later steps use their output.
 - Use a Claude step with "output" fields whenever a later "if" or "each" depends on what Claude found.
+- When Claude should fix or build something until it works ("until the tests pass", "until it builds", "until the review approves"), put the claude step (in "acceptEdits") inside an "until" step with an objective check, not a "retry". Use a "test" check with a reviewing claude step (mode "plan", output { "approved": boolean, "problems": string }) only when there's no command that can decide.
 - Ask before anything hard to undo (pushing, deleting, sending messages to other people): an "ask" step first.
 - Never tell Claude to delete files unless the person asked for that.
 - Commands are Windows PowerShell 5.1.`;

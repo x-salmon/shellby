@@ -106,7 +106,8 @@ to three times per message.
 The editor shows a workflow as a **map**: its triggers along the top, then
 every step as a node, joined by wires in the order they run. An **If** splits
 into a Then lane and an Otherwise lane side by side, and they join again
-below. A **Repeat for each** wraps the steps it repeats in a loop.
+below. A **Repeat for each** wraps the steps it repeats in a loop, and a
+**Keep going until it passes** wraps the steps it tries in an amber one.
 
 - **Press a node** to change it. Its fields open beside the map (or under it,
   when the panel is narrow). <kbd>Esc</kbd> closes them.
@@ -159,6 +160,7 @@ Every workflow can also be run by hand with **Run**.
 | **Set values** | names a value for later steps |
 | **If** | runs one list of steps or another |
 | **Repeat for each** | repeats steps for every item in a list (up to 100) |
+| **Keep going until it passes** | runs its steps, then a check, and goes again until the check passes (see [below](#keep-going-until-it-passes)) |
 | **Wait** | for up to 7 days, even across a restart |
 | **File** | reads, writes or adds to a file. In the run, its path is a link that opens the file. |
 | **Run a workflow** | runs another workflow and waits for it |
@@ -182,11 +184,54 @@ lists what's available there, so you rarely need to type one.
 {{ check.json.items | length }}   with a filter: json, upper, lower, trim, length,
                                   first, last, join ", ", default "x", lines, slice 0 100
 {{ item }}  {{ loop.number }}     inside Repeat for each
+{{ loop.feedback }}               inside Keep going until it passes: what the check said last try
 {{ now }}  {{ today }}  {{ secrets.API_KEY }}
 ```
 
 Conditions read like `diagnose.fixable and check.status != 200`, with
 `== != > >= < <= contains and or not` and brackets.
+
+## Keep going until it passes
+
+The step for "Claude, fix this until the tests pass". It runs the steps
+inside it, then its **check**, and if the check fails it runs them again, up
+to its **Tries** (3 unless you say, 10 at most, and never more than Settings →
+Code → Loops allows).
+
+- **The check** is a command that passes when it exits 0 (`npm test`, a
+  build, a script of your own), or a **test** on what a step inside found
+  (`review.approved`). A test can say what to tell Claude when it's false:
+  `The reviewer said: {{ review.problems }}`.
+- **Claude hears why.** On the next try, every Ask Claude step inside that can
+  change things (Smart, Auto-edit) is told which try it is and what the check
+  reported (its last lines), marked as data, and told not to weaken or skip the
+  check. It's the same conversation, so it remembers what it already tried. A
+  step in Plan or Ask isn't told to fix anything (a reviewer stays a
+  reviewer); give it `{{ loop.feedback }}` if it should see it.
+- **Out of tries**, the step fails with what the check said last. **Retry from
+  the failed step** starts it over with fresh tries. A run cut off partway
+  (Shellby closed, Stop) carries on from the try it was on.
+- In a run, its node says how it went ("Passed on try 2"), and pressing it
+  lists every check, with what it said each time it failed.
+- Hands on `{{ id.passed }}` and `{{ id.tries }}`.
+
+The **Fix until the tests pass** and **Build, review, repeat** templates show
+both kinds of check.
+
+### Lessons
+
+A loop that needed more than one try has something to teach. When it passes,
+Claude (Haiku, one short call) writes the one rule for the project's CLAUDE.md
+that would most likely have got it right first time, and it comes as a card in
+the loop's conversation, with a notification. It's the same card as a lesson
+from your own corrections: nothing is written until you press **Add to
+CLAUDE.md**, **Edit first** changes the words, and the rules you keep are in
+Toolbox → Memory. The next run, and every conversation in that project, starts
+out knowing it.
+
+A lesson for the same workflow and check isn't offered again for a day after
+you answer one (a week while one is waiting). Untick **Offer a lesson** on the
+step, or turn them all off in Settings → Code → Loops.
 
 ## Claude steps
 

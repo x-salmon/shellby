@@ -82,6 +82,9 @@ body[data-view="workflows"] .view-workflows.map-mode { display: flex; flex-direc
 }
 .wfc-lane-label.b-then { color: var(--glass); border-color: color-mix(in srgb, var(--glass) 40%, var(--line)); }
 .wfc-lane-label.b-each { color: var(--glass); }
+/* a loop that tries until a check passes: amber, the colour of "not yet" */
+.wfc-lane-label.b-until { color: var(--amber); border-color: color-mix(in srgb, var(--amber) 40%, var(--line)); }
+.wfc-loop:has(> .b-until) { border-color: color-mix(in srgb, var(--amber) 35%, transparent); background: color-mix(in srgb, var(--amber) 4%, transparent); }
 .wfc-lane-label.ran { background: var(--glass-dim); border-color: var(--glass); }
 
 .wfc-nothing { padding: 5px 10px; border: 1px dashed var(--line); border-radius: var(--r-sm); font-size: var(--fs-11); color: var(--sand-faint); }

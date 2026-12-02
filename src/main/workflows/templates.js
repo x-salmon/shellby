@@ -40,6 +40,55 @@ function templates({ home = '' } = {}) {
       },
     },
     {
+      key: 'until-green',
+      icon: '🔁',
+      name: 'Fix until the tests pass',
+      description: 'Tell Claude what to change. After each try the tests run, and until they pass Claude hears what failed and goes again, up to three times. Change the check to your project\'s own.',
+      workflow: {
+        name: 'Fix until the tests pass',
+        description: 'Claude works on a task, the tests decide when it is done.',
+        inputs: [{ name: 'task', label: 'What should Claude do?', required: true }],
+        steps: [
+          {
+            id: 'fixing', type: 'until', label: 'Until the tests pass', command: 'npm test', tries: 3,
+            steps: [
+              { id: 'work', type: 'claude', mode: 'acceptEdits', label: 'Work on it', prompt: '{{ inputs.task }}\n\nKeep the change focused. Don\'t edit, skip or delete tests to make them pass.' },
+            ],
+          },
+          { type: 'tell', to: 'crab', text: 'The tests pass, on try {{ fixing.tries }}.' },
+        ],
+      },
+    },
+    {
+      key: 'build-review',
+      icon: '🧐',
+      name: 'Build, review, repeat',
+      description: 'One Claude builds it, another reviews it without changing anything. Until the reviewer approves, the builder hears what was wrong and goes again.',
+      workflow: {
+        name: 'Build, review, repeat',
+        description: 'A builder and a reviewer take turns until the reviewer approves.',
+        inputs: [{ name: 'task', label: 'What should be built?', required: true }],
+        steps: [
+          {
+            id: 'rounds', type: 'until', label: 'Until the reviewer approves', test: 'review.approved', tries: 3,
+            feedback: 'The reviewer didn\'t approve yet. What they found:\n{{ review.problems }}',
+            steps: [
+              { id: 'build', type: 'claude', mode: 'acceptEdits', label: 'Build it', prompt: '{{ inputs.task }}\n\nRun the project\'s tests when you\'re done.' },
+              {
+                id: 'review', type: 'claude', mode: 'plan', label: 'Review it', fresh: true,
+                prompt: 'Review the uncommitted changes in this project (git diff) against this task: {{ inputs.task }}\n\nLook for bugs, missing tests and anything the task asked for that isn\'t done. Approve only if you would merge it as it is. Don\'t change anything.',
+                output: {
+                  approved: { type: 'boolean', description: 'True if you would merge it as it is' },
+                  problems: { type: 'string', description: 'What must change, most important first. Empty when approved.' },
+                },
+              },
+            ],
+          },
+          { type: 'tell', to: 'notification', title: 'Approved', text: 'The reviewer approved it after {{ rounds.tries }} round(s). The changes are uncommitted, ready for you to look at.' },
+        ],
+      },
+    },
+    {
       key: 'issue-helper',
       icon: '🦀',
       name: 'Issue helper',

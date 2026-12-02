@@ -39,7 +39,20 @@ class Steps extends Base {
       pullRequest: ({ folder, title, body, draft, workflow }) => (d.openPullRequest ? d.openPullRequest({ folder, title, body, draft, workflow }) : Promise.resolve({ ok: false, error: 'Pull requests need GitHub sign-in.' })),
       server: ({ action, project, script, signal }) => (d.devServer ? d.devServer({ action, project, script, signal }) : Promise.resolve({ ok: false, error: 'Dev servers need the Projects page.' })),
       sleep: (ms, signal) => fx.sleep(ms, signal),
+      lesson: args => this.lessonStep(args),
     };
+  }
+
+  /**
+   * A loop that passed after failing: the corrections card offers the rule
+   * that would have saved the failed tries (wiring/corrections.js offerLoop),
+   * and a notification says so. Never waited on by the run.
+   */
+  async lessonStep({ runId, workflow, check, cwd, history, tabId }) {
+    const d = this.deps;
+    if (!d.offerLesson || d.config.get('loopLessons') === false) return;
+    const o = await d.offerLesson({ tabId, cwd: cwd || d.currentCwd(), workflow, check, history });
+    if (o) d.notify('A lesson from a loop', String(o.headline || '').slice(0, 200), () => d.showWorkflows(runId), { action: 'Look' });
   }
 
   async claudeStep(run, { prompt, followUp, tabId: replyTo, mode, model, cwd, fresh, label, workflow, signal, onTab, mcp = [], mcpOnly = false }) {
