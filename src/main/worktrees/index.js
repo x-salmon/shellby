@@ -442,7 +442,7 @@ const { createThere, removeThere } = createRemoteCopies({
 });
 
 module.exports = {
-  git, setRemote, placeOf, create, createAt, startingPoint, branchOf, status, commitCopy, bringHome, moveBase, remove, branchName, workMessage, checkWorktree, BRANCH,
+  git, setRemote, remote: remoteService, placeOf, create, createAt, startingPoint, branchOf, status, commitCopy, bringHome, moveBase, remove, branchName, workMessage, checkWorktree, BRANCH,
   remoteStatus, pushBase, tipOf, bringAllHome, caughtUp, upstreamOf, copyRefusal,
   startsWork, onlyLooks, suggestedName, projectDirName, carryTranscript, copySession, findSession,
 };
