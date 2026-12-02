@@ -50,6 +50,19 @@ test("the turn's refused tool calls ride on its result, each with a short summar
   assert.equal(long.denials[0].target.length, 200, 'the target is whole, for matching rules');
 });
 
+test('a refused call stands unless the same call went through later in the turn', () => {
+  const { callKey, denialsLeft } = require('../src/main/stream-notices');
+  const denied = { toolName: 'Bash', toolUseId: 'tu_1', summary: 'ls docs' };
+  const call = (id, detail, ok) => ({ id, key: callKey('Bash', detail), ok });
+  assert.deepEqual(denialsLeft([denied], [call('tu_1', 'ls docs', false), call('tu_2', 'ls docs', true)]), [], 'ran again and went through');
+  assert.equal(denialsLeft([denied], [call('tu_1', 'ls docs', false), call('tu_2', 'ls docs', false)]).length, 1, 'refused again');
+  assert.equal(denialsLeft([denied], [call('tu_1', 'ls docs', false), call('tu_2', 'ls src', true)]).length, 1, 'a different command');
+  assert.equal(denialsLeft([denied], [call('tu_0', 'ls docs', true), call('tu_1', 'ls docs', false)]).length, 1, 'it went through before, not since');
+  assert.deepEqual(denialsLeft([{ ...denied, toolUseId: null }], [call('tu_2', 'ls docs', true)]), [], 'no id: any run that went through');
+  const long = 'x'.repeat(200);
+  assert.deepEqual(denialsLeft([{ toolName: 'Bash', toolUseId: null, summary: long.slice(0, 80) }], [call('tu_2', long, true)]), [], 'matched as the summary is cut');
+});
+
 test('assistant content becomes text, thinking and tool items', () => {
   const items = toItems({ type: 'assistant', parent_tool_use_id: null, message: { content: [
     { type: 'thinking', thinking: '...' },

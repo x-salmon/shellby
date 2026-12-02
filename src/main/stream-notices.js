@@ -256,4 +256,19 @@ function denialsOf(list) {
   });
 }
 
-module.exports = { taskItem, workflowOf, workflowLaunchOf, MOD_UI, modItem, commandsOf, oneLine, goalOf, contextUsageOf, tokenCount, partialOf, nextPromptOf, compactingOf, retryOf, hookRunningOf, hookFailedOf, modeOf, denialsOf };
+// A tool call as a denial names it (denialsOf's toolName and summary), so the two can be matched.
+const callKey = (toolName, detail) => `${toolName}\n${oneLine(detail, 80)}`;
+
+// The denials still standing at the turn's end. One Claude ran again later in
+// the same turn, and that went through (a hook that let go once the
+// conversation moved into its copy), is done: Try again would only have Claude
+// say so. calls: the turn's tool calls in order, [{ id, key, ok }].
+function denialsLeft(denials, calls) {
+  return denials.filter(d => {
+    const key = callKey(d.toolName, d.summary);
+    const at = d.toolUseId ? calls.findIndex(c => c.id === d.toolUseId) : -1;
+    return !calls.some((c, i) => i > at && c.ok && c.key === key);
+  });
+}
+
+module.exports = { taskItem, workflowOf, workflowLaunchOf, MOD_UI, modItem, commandsOf, oneLine, goalOf, contextUsageOf, tokenCount, partialOf, nextPromptOf, compactingOf, retryOf, hookRunningOf, hookFailedOf, modeOf, denialsOf, callKey, denialsLeft };
