@@ -8,7 +8,7 @@ const eng = require('../src/main/engineer');
 const gate = require('../src/main/engineer-gate');
 const words = require('../src/main/engineer-prompts');
 const changes = require('../src/main/changes');
-const { wireEngineer, NEEDS_SELF_AWARE, gitTop } = require('../src/main/wiring/engineer');
+const { wireEngineer, NEEDS_SELF_AWARE, gitTop, fromRemote } = require('../src/main/wiring/engineer');
 const worktrees = require('../src/main/worktrees');
 const crabmcp = require('../src/main/crabmcp');
 
@@ -925,4 +925,33 @@ test('text from Claude loses characters that would make it read as something els
   const rlo = String.fromCharCode(0x202e);
   const zw = String.fromCharCode(0x200b);
   assert.equal(eng.readDecision({ ...DECISION, title: `Cache${rlo}sj.exe${zw}` }).decision.title, 'Cachesj.exe');
+});
+
+test('a remote conversation\'s paths are read against its folder there', () => {
+  const place = { host: 'harbor', dir: '/home/harbor/app', anchor: path.join(os.tmpdir(), 'anchor') };
+  const inRepo = fromRemote({ file_path: '/home/harbor/app/docs/decisions/0001-x.md' }, place);
+  assert.equal(inRepo.file_path, path.join(place.anchor, 'docs', 'decisions', '0001-x.md'));
+  assert.equal(fromRemote({ file_path: '/tmp/scratch.txt' }, place).file_path, path.join(os.tmpdir(), 'scratch.txt'));
+  // Outside the folder there, and a climb out of it, stay outside.
+  assert.equal(fromRemote({ file_path: '/home/harbor/other/a.js' }, place).file_path, '/home/harbor/other/a.js');
+  assert.equal(fromRemote({ file_path: '/home/harbor/app/../other/a.js' }, place).file_path, '/home/harbor/app/../other/a.js');
+  // A conversation on this PC is untouched.
+  const local = { file_path: 'C:\repo\a.js' };
+  assert.equal(fromRemote(local, null), local);
+});
+
+test('looking up the machine counts as looking, not work', () => {
+  assert.equal(worktrees.startsWork('Bash', { command: 'nproc; free -g | head -2; uname -a; df -h /' }), false);
+});
+
+test('a step the gate refused gets no Try again', async () => {
+  const { control } = require('../src/main/session/control');
+  const writes = [];
+  const s = { ...control, denied: new Set(), write: m => writes.push(m), gate: () => gate.deny('no') };
+  await s.answerHook('r1', { tool_name: 'Write', tool_use_id: 'toolu_1' });
+  assert.ok(s.denied.has('toolu_1'));
+  assert.equal(writes[0].response.response.hookSpecificOutput.permissionDecision, 'deny');
+  const let_ = { ...control, denied: new Set(), write: () => {}, gate: () => null, beforeWork: async () => null };
+  await let_.answerHook('r2', { tool_name: 'Read', tool_use_id: 'toolu_2' });
+  assert.equal(let_.denied.size, 0);
 });

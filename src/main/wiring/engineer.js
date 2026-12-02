@@ -70,6 +70,29 @@ function withLongPath(input, cwd) {
   return key && input[key] ? { ...input, [key]: longPath(path.resolve(cwd || '.', input[key])) } : input;
 }
 
+/**
+ * A file tool's input in a conversation on another computer: its paths are
+ * that computer's (/home/me/repo/src/a.js), and the gate reads this PC's. A
+ * path in the folder there becomes the same path in its stand-in here
+ * (place.anchor), and one in /tmp there one in temp here; any other stays as
+ * it is, outside the project. place: remote/service placeOf. Pure.
+ */
+function fromRemote(input, place) {
+  if (!place || !input || typeof input !== 'object') return input;
+  const key = typeof input.file_path === 'string' ? 'file_path' : typeof input.notebook_path === 'string' ? 'notebook_path' : null;
+  const p = key ? input[key] : '';
+  if (!p || !p.startsWith('/')) return input;
+  const inside = (dir, there) => {
+    const rel = path.posix.relative(dir, path.posix.normalize(there));
+    return rel === '' || (rel !== '..' && !rel.startsWith('../') && !path.posix.isAbsolute(rel)) ? rel : null;
+  };
+  const rel = inside(place.dir, p);
+  if (rel !== null) return { ...input, [key]: path.join(place.anchor, ...rel.split('/').filter(Boolean)) };
+  const tmp = inside('/tmp', p);
+  if (tmp !== null) return { ...input, [key]: path.join(os.tmpdir(), ...tmp.split('/').filter(Boolean)) };
+  return input;
+}
+
 /** The repo a folder is in, found by its .git (a file in a copy, a folder in a clone), or null. */
 function gitTop(dir) {
   if (typeof dir !== 'string' || !path.isAbsolute(dir)) return null;
@@ -207,7 +230,9 @@ function wireEngineer(d, opts = {}) {
     tab.session.gate = active(tab)
       ? input => {
         const ctx = ctxOf(tab);
-        return gate.gate(stateOf(tab), input?.tool_name, withLongPath(input?.tool_input, ctx.cwd), worktrees.startsWork, ctx);
+        const place = d.remoteService?.placeOf?.(tab.session.cwd) || null;
+        const toolInput = fromRemote(input?.tool_input, place);
+        return gate.gate(stateOf(tab), input?.tool_name, withLongPath(toolInput, ctx.cwd), worktrees.startsWork, ctx);
       }
       : null;
   }
@@ -620,4 +645,4 @@ function wireEngineer(d, opts = {}) {
   return { set, arm, decorate, isTool, tool, act, stateOf, turnChanged, projectFor, setProject, engineerDefault };
 }
 
-module.exports = { wireEngineer, NEEDS_SELF_AWARE, gitTop };
+module.exports = { wireEngineer, NEEDS_SELF_AWARE, gitTop, fromRemote };
