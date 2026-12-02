@@ -996,6 +996,22 @@ function onLine(line) {
     ] });
     return;
   }
+  // "denied then ran" -> a hook refuses a command, Claude runs the same one again
+  // and it goes through: the result still lists the first in permission_denials.
+  if (content === 'denied then ran') {
+    const call = (id, ok) => {
+      out({ type: 'assistant', message: { content: [{ type: 'tool_use', id, name: 'Bash', input: { command: 'ls docs' } }] }, parent_tool_use_id: null, session_id: sessionId });
+      out({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: id, is_error: !ok, content: ok ? 'README.md' : 'Not yet' }] }, parent_tool_use_id: null, session_id: sessionId });
+    };
+    call(`tu_den_${turn}_1`, false);
+    call(`tu_den_${turn}_2`, true);
+    text('ran it the second time');
+    result(true, { permission_denials: [
+      { tool_name: 'Bash', tool_use_id: `tu_den_${turn}_1`, tool_input: { command: 'ls docs' } },
+      { tool_name: 'Edit', tool_use_id: `tu_den_${turn}_3`, tool_input: { file_path: 'C:\\x\\.env', old_string: 'a', new_string: 'b' } },
+    ] });
+    return;
+  }
   // "hook <name>" -> a hook runs on the main thread (hook_started, a progress line,
   // then hook_response), the way 2.1.303 reports one.
   if (content.startsWith('hook ')) {

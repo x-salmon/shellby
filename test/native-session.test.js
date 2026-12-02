@@ -208,6 +208,17 @@ test("what the turn was refused rides on its result, less what you refused yours
   s.close();
 });
 
+test('a refused call Claude ran again and got through in the same turn is left off its result', async () => {
+  const { s } = makeSession();
+  s.send('denied then ran');
+  const r = await result(s);
+  assert.deepEqual(r.denials.map(d => d.toolName), ['Edit'], 'the Bash call went through the second time: no Try again for it');
+  s.send('denied');
+  const r2 = await result(s);
+  assert.equal(r2.denials.length, 2, "the last turn's calls don't count for this one");
+  s.close();
+});
+
 test("a memory Claude writes down is marked as one, inside Claude Code's config folder only", async () => {
   const cfg = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'shellby-cfg-')));
   const saved = process.env.CLAUDE_CONFIG_DIR;

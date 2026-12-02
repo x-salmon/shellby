@@ -12,6 +12,7 @@ const readline = require('readline');
 const { EventEmitter } = require('events');
 const { randomUUID } = require('crypto');
 const { parseLine, spendFrom } = require('../stream');
+const { callKey, denialsLeft } = require('../stream-notices');
 const { troubleOf, remoteTroubleOf } = require('../trouble');
 const remoteSsh = require('../remote/ssh');
 const ctx = require('../context');
@@ -176,6 +177,7 @@ class ClaudeSession extends Base {
     this.sessionId = resumeId;
     this.pending = new Map(); // requestId -> permission item
     this.denied = new Set();  // tool use ids you clicked Deny on this turn: the result's denials leave those out
+    this.turnCalls = [];      // this turn's tool calls in order, [{ id, key, ok }]: the result's denials leave out any run again since (denialsLeft)
     // beforeWork(hookInput) -> hook output: set by main.js while a conversation
     // in a git project has no copy of its own yet. It sees every tool call that
     // could change files before it runs, and can hold it back (worktrees/index.js).
@@ -477,6 +479,7 @@ class ClaudeSession extends Base {
         if (isOwnHook(item.name)) return;
         break;
       case 'tool': {
+        this.turnCalls.push({ id: item.id, key: callKey(item.name, item.detail), ok: false });
         if (item.filePath) this.createdFiles.add(item.filePath);
         // Claude writing down something to remember (Claude Code's auto memory).
         const memory = item.filePath ? memoryOf(item.filePath) : null;
@@ -489,11 +492,14 @@ class ClaudeSession extends Base {
         if (item.edits?.length) return this.placeThenEmit(item);
         break;
       }
-      case 'tool_result':
+      case 'tool_result': {
+        const call = item.isError ? null : this.turnCalls.find(c => c.id === item.id);
+        if (call) call.ok = true;
         jobs.noteResult(this.jobs, item);
         if (item.workflowLaunch) this.noteLaunch(item.workflowLaunch);
         this.noteTodos(item);
         break;
+      }
       case 'task':
         // An ultracode run is a card and a crowd of crabs, not a helper (ultracode.js).
         if (ultracode.isRun(item, this.ultra)) return this.trackRun(item);
@@ -519,12 +525,14 @@ class ClaudeSession extends Base {
         this.pauseAtResult(item); // parked, or it finished before it could pause
         // What went wrong, in a sentence and a next step (trouble.js); the CLI's own words stay in `error`.
         if (!item.ok && !item.interrupted && item.error) item.trouble = troubleOf(item.error);
-        // What it was refused, less what you refused yourself: that's already a card with your answer on it.
+        // What it was refused, less what you refused yourself (that's already a card
+        // with your answer on it) and what Claude ran again and got through since.
         if (item.denials) {
-          item.denials = item.denials.filter(d => !d.toolUseId || !this.denied.has(d.toolUseId));
+          item.denials = denialsLeft(item.denials.filter(d => !d.toolUseId || !this.denied.has(d.toolUseId)), this.turnCalls);
           if (!item.denials.length) delete item.denials;
         }
         this.denied.clear();
+        this.turnCalls = [];
         // Where this turn ends in Claude Code's transcript: rewinding to the
         // message after it resumes up to here.
         if (this.lastUuid) item.anchor = this.lastUuid;
