@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.103.1: 0.103.0, delivered
+
+0.103.0 didn't make it out of the build. This release delivers it: workflows that keep going until a check passes, lessons from loops, and steps that run at the same time.
+
+### Fixed
+- Choosing a Local mode preset (Coding or Chat) just after a model finished downloading no longer does nothing. Shellby was still checking which models had arrived, and turned the preset away with "Still looking". It now waits for that check, then looks again, so the preset picks up the model that just came in.
+
 ## 0.103.0: Until it passes
 
 ### New
