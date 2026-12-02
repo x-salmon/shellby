@@ -205,6 +205,30 @@ test('Find models lists what the server has, and says plainly when it cannot', a
   assert.match((await local.listModels('http://localhost:1', async () => jsonRes({ data: [] }))).error, /no models yet/);
 });
 
+test('a second search while one is running waits its turn and sees what arrived since, one request at a time', async () => {
+  const have = ['qwen3:4b'];
+  let inFlight = 0;
+  let most = 0;
+  let release;
+  const gate = new Promise(r => { release = r; });
+  const fetchFn = async () => {
+    inFlight++;
+    most = Math.max(most, inFlight);
+    const data = have.map(id => ({ id }));
+    if (data.length === 1) await gate; // the first search is still waiting on the server
+    inFlight--;
+    return jsonRes({ data });
+  };
+  const first = local.listModels('http://localhost:11434', fetchFn);
+  await new Promise(r => setImmediate(r));
+  have.push('qwen3-coder:30b'); // a model lands while the first search runs
+  const second = local.listModels('http://localhost:11434', fetchFn);
+  release();
+  assert.deepEqual(await first, { ok: true, models: ['qwen3:4b'] });
+  assert.deepEqual(await second, { ok: true, models: ['qwen3:4b', 'qwen3-coder:30b'] });
+  assert.equal(most, 1);
+});
+
 test('a local answer says which model wrote it, and the drafts pass that on', async () => {
   const run = local.withLocal(fakeClaude(), { settings: () => ON, fetchFn: fakeFetch(reply('{"rule":"Keep it short."}')) });
   const res = await run(ARGS, 1000, { input: 'x', local: true });
@@ -292,13 +316,3 @@ test('with Node sending fetches through a proxy, no local model is used', async 
   assert.equal(fetched, 0);
 });
 
-test('Find models runs one search at a time', async () => {
-  let release;
-  const slow = () => new Promise(r => { release = () => r(jsonRes({ data: [{ id: 'm' }] })); });
-  const first = local.listModels('http://127.0.0.1:11434', slow);
-  const second = await local.listModels('http://127.0.0.1:11434', slow);
-  assert.match(second.error, /Still looking/);
-  release();
-  assert.deepEqual(await first, { ok: true, models: ['m'] });
-  assert.equal((await local.listModels('http://127.0.0.1:11434', async () => jsonRes({ data: [{ id: 'm' }] }))).ok, true, 'free again after');
-});

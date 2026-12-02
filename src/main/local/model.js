@@ -155,7 +155,11 @@ function cleanSettings(raw) {
 const LIST_TIMEOUT_MS = 5000;
 const MAX_MODELS = 200;
 const DEFAULT_URL = 'http://127.0.0.1:11434'; // not "localhost", which can mean ::1 first, where Ollama isn't
-let listing = false; // one search at a time: the panel never needs two, and a scan would
+// One search at a time. A second caller (a preset applied while the fit check is
+// still listing) waits its turn and then asks afresh, rather than being turned
+// away or handed a list from before a model arrived.
+/** @type {Promise<unknown>} */
+let listing = Promise.resolve();
 
 /**
  * The models a local server has, for Settings' Find models.
@@ -168,9 +172,9 @@ async function listModels(rawUrl, fetchFn = globalThis.fetch, env = process.env)
   if (proxied(env)) return { ok: false, error: 'Shellby is set to send web requests through a proxy (NODE_USE_ENV_PROXY), so it won\'t use a local model.' };
   const url = baseUrl(rawUrl);
   if (!url) return { ok: false, error: `Use the address of a server on this PC, like ${DEFAULT_URL}.` };
-  if (listing) return { ok: false, error: 'Still looking. Give it a moment.' };
-  listing = true;
-  try { return await listFrom(url, fetchFn); } finally { listing = false; }
+  const mine = listing.then(() => listFrom(url, fetchFn));
+  listing = mine.catch(() => {});
+  return mine;
 }
 
 /** @param {string} url @param {typeof fetch} fetchFn */
