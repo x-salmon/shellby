@@ -79,9 +79,7 @@
         h('div', { class: 'ask-actions' }, actions),
         isPlan ? null : h('div', { class: 'ask-keys' }, 'Keys: ', h('kbd', {}, 'Y'), ' allow · ', always ? [h('kbd', {}, 'A'), ' always · '] : null, h('kbd', {}, 'N'), ' deny'));
       tab.asks.set(item.requestId, card);
-      const laneId = item.agent?.toolUseId;
-      tab.append(card, laneId);
-      if (laneId) tab.lanes.get(laneId)?.setAsking(true);
+      this.placeAsk(card, item);
       if (!replay) {
         tab.setStatus('Waiting for your OK…');
         if (tab.isActive) {
@@ -168,9 +166,7 @@
         h('div', { class: 'ask-actions' }, instant ? null : sendBtn, h('button', { class: 'btn ghost', type: 'button', onclick: skip }, 'Skip')),
         h('div', { class: 'ask-keys' }, 'Keys: ', h('kbd', {}, '1'), '–', h('kbd', {}, String(Math.min(key, 9))), ' pick'));
       tab.asks.set(item.requestId, card);
-      const laneId = item.agent?.toolUseId;
-      tab.append(card, laneId);
-      if (laneId) tab.lanes.get(laneId)?.setAsking(true);
+      this.placeAsk(card, item);
       if (!replay) {
         tab.setStatus('Waiting for your answer…');
         if (tab.isActive) {
@@ -179,6 +175,25 @@
           card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
         }
       }
+    }
+
+    // Every card that waits on you goes at the end of the feed, a helper's too:
+    // its lane sits wherever the helper started, which can be a long scroll up.
+    // The card names the helper, and the lane lights up while it waits.
+    placeAsk(card, item) {
+      const tab = /** @type {any} */ (this);
+      const laneId = item.agent?.toolUseId;
+      tab.append(card);
+      if (!laneId) return;
+      card.dataset.lane = laneId;
+      tab.lanes.get(laneId)?.setAsking(true);
+    }
+
+    /** Whether the helper in this lane still has another card waiting on you. */
+    laneStillAsking(laneId, except) {
+      const tab = /** @type {any} */ (this);
+      for (const c of tab.asks.values()) if (c !== except && c.dataset.lane === laneId && !c.classList.contains('decided')) return true;
+      return false;
     }
 
     laneIndexForTask(taskId) {
@@ -202,7 +217,7 @@
         const v = F.decisionVerdict(item.decision, item.via);
         card.append(h('div', { class: `ask-verdict ${v.tone}` }, v.text, this.expandToggle(card)));
       }
-      for (const lane of tab.lanes.values()) if (lane.body.contains(card)) lane.setAsking(false);
+      if (card.dataset.lane && !this.laneStillAsking(card.dataset.lane, card)) tab.lanes.get(card.dataset.lane)?.setAsking(false);
       if (tab.busy) tab.setStatus('Working…');
     }
 

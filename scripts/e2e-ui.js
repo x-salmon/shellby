@@ -78,23 +78,24 @@ async function cdp(wsUrl) {
     await panel.evaluate(`SB.send(${JSON.stringify(`Use the Agent tool with a general-purpose subagent to do exactly this: "Use the Write tool to create ${fileB} containing the word crew, then reply done." Do nothing else yourself.`)})`);
     console.log('sent two tasks in two tabs');
 
-    const seen = { parallel: false, laneAsk: false, who: false, maxHelpers: 0, answered: 0 };
+    const seen = { parallel: false, helperAsk: false, askInLane: false, who: false, maxHelpers: 0, answered: 0 };
     const end = Date.now() + 180000;
     while (Date.now() < end) {
       const snap = JSON.parse(await panel.evaluate(`JSON.stringify([...SB.state.tabs.values()].filter(t => ${JSON.stringify(created)}.includes(t.id)).map(t => ({
         id: t.id, busy: t.busy, done: !!t.el.querySelector('.meta'),
         lanes: t.lanes.size, laneDone: [...t.lanes.values()].some(l => l.status === 'done'),
-        asks: [...t.asks.entries()].filter(([, c]) => !c.classList.contains('decided')).map(([id, c]) => ({ id, inLane: !!c.closest('.lane'), who: !!c.querySelector('.ask-who') })),
+        asks: [...t.asks.entries()].filter(([, c]) => !c.classList.contains('decided')).map(([id, c]) => ({ id, inLane: !!c.closest('.lane'), who: !!c.querySelector('.ask-who'), lit: !!(c.dataset.lane && t.lanes.get(c.dataset.lane)?.el.classList.contains('asking')) })),
       })))`));
       if (snap.filter(s => s.busy).length === 2) seen.parallel = true;
       seen.maxHelpers = Math.max(seen.maxHelpers, await critter.evaluate("document.querySelectorAll('#crew .helper:not(.leaving)').length"));
       for (const s of snap) {
         for (const a of s.asks) {
-          if (a.inLane) seen.laneAsk = true;
+          if (a.inLane) seen.askInLane = true;
+          if (a.who && a.lit && !a.inLane) seen.helperAsk = true;
           if (a.who) seen.who = true;
           await panel.evaluate(`(() => { const c = SB.state.tabs.get(${JSON.stringify(s.id)}).asks.get(${JSON.stringify(a.id)}); c.querySelector('.btn.allow').click(); })()`);
           seen.answered++;
-          console.log(`approved a request in tab ${s.id.slice(0, 8)}${a.inLane ? ' (inside a crew lane, from a helper)' : ''}`);
+          console.log(`approved a request in tab ${s.id.slice(0, 8)}${a.who ? ' (from a helper, at the end of the feed)' : ''}`);
         }
       }
       if (snap.length === 2 && snap.every(s => s.done)) {
@@ -112,7 +113,8 @@ async function cdp(wsUrl) {
 
     const results = {
       'ran in parallel': seen.parallel,
-      'helper prompt shown in its lane': seen.laneAsk,
+      'helper prompt shown at the end of the feed, its lane lit': seen.helperAsk,
+      'no prompt buried in a lane': !seen.askInLane,
       'prompt labelled with the helper': seen.who,
       'helper crab appeared on desktop': seen.maxHelpers > 0,
       'file from tab 1 written': fs.existsSync(fileA),

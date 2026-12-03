@@ -190,9 +190,7 @@
         h('div', { class: 'ask-actions' }, approve, sendBtn, keep));
       sync();
       this.asks.set(item.requestId, card);
-      const laneId = item.agent?.toolUseId;
-      this.append(card, laneId);
-      if (laneId) this.lanes.get(laneId)?.setAsking(true);
+      this.placeAsk(card, item);
       if (!replay) {
         this.setStatus('Waiting for you to read the plan…');
         if (this.isActive) {
