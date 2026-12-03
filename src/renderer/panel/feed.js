@@ -16,6 +16,7 @@
  *   stepUndos?: Map<string, StepUndo[]>,
  *   stepEnds?: Map<string, string>,
  *   append(el: Element, parent?: string): Element, setStatus(text: string): void,
+ *   placeAsk(card: HTMLElement, item: { agent?: { toolUseId?: string } }): void,
  *   changeRow(f: unknown, ref: unknown, read?: (file: string) => Promise<unknown>): HTMLElement,
  * }} FeedTab
  */
