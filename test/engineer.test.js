@@ -936,7 +936,7 @@ test('a remote conversation\'s paths are read against its folder there', () => {
   assert.equal(fromRemote({ file_path: '/home/harbor/other/a.js' }, place).file_path, '/home/harbor/other/a.js');
   assert.equal(fromRemote({ file_path: '/home/harbor/app/../other/a.js' }, place).file_path, '/home/harbor/app/../other/a.js');
   // A conversation on this PC is untouched.
-  const local = { file_path: 'C:\repo\a.js' };
+  const local = { file_path: 'C:\\repo\\a.js' };
   assert.equal(fromRemote(local, null), local);
 });
 
