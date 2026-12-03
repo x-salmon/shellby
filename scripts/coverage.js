@@ -10,11 +10,15 @@
 const { spawnSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');
+const { pathToFileURL } = require('url');
 const { scratchTmp } = require('./lib/scratch-tmp');
 
 const ROOT = path.join(__dirname, '..');
 const LCOV = path.join(ROOT, 'coverage', 'lcov.info');
 const FLOOR = path.join(__dirname, 'coverage-floor.json');
+// Node's dots, and its coverage warnings, which the dot reporter alone drops.
+// As a URL: Node loads reporters through its ESM loader, which reads C:\ as a URL scheme.
+const DOTS =pathToFileURL(path.join(__dirname, 'lib', 'coverage-warnings.js')).href;
 // A test that runs a line only sometimes moves the total by a little.
 const SLACK = 0.5;
 
@@ -40,7 +44,7 @@ function runTests() {
   const r = spawnSync(process.execPath, [
     '--test', '--test-concurrency=4', '--test-timeout=240000',
     '--experimental-test-coverage', '--test-coverage-include=src/**/*.js',
-    '--test-reporter=dot', '--test-reporter-destination=stdout',
+    `--test-reporter=${DOTS}`, '--test-reporter-destination=stdout',
     '--test-reporter=lcov', `--test-reporter-destination=${LCOV}`,
     'test/*.test.js',
   ], { stdio: 'inherit', cwd: ROOT, env: { ...process.env, ...tmp.env } });
@@ -53,7 +57,9 @@ function main(args) {
   const status = runTests();
   const { found, hit, percent } = summarize(fs.readFileSync(LCOV, 'utf8'));
   const { lines: floor } = JSON.parse(fs.readFileSync(FLOOR, 'utf8'));
-  const line = `Unit tests run ${percent}% of the src/ files they load (${hit} of ${found} lines); the floor is ${floor}%.`;
+  const line = found
+    ? `Unit tests run ${percent}% of the src/ files they load (${hit} of ${found} lines); the floor is ${floor}%.`
+    : "Node collected no coverage, so there's no total: its warning, above, says why.";
   console.log(`\n${line}`);
   const md = args[args.indexOf('--md') + 1];
   if (args.includes('--md') && md) fs.writeFileSync(md, `### Coverage\n\n${line}\n`);
