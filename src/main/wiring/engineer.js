@@ -80,7 +80,8 @@ function withLongPath(input, cwd) {
 function fromRemote(input, place) {
   if (!place || !input || typeof input !== 'object') return input;
   const key = typeof input.file_path === 'string' ? 'file_path' : typeof input.notebook_path === 'string' ? 'notebook_path' : null;
-  const p = key ? input[key] : '';
+  if (!key) return input;
+  const p = input[key];
   if (!p || !p.startsWith('/')) return input;
   const inside = (dir, there) => {
     const rel = path.posix.relative(dir, path.posix.normalize(there));
