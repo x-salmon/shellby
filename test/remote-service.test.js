@@ -339,12 +339,19 @@ test('an ssh that takes too long is ended with everything it started', async () 
     openTerminal: async () => ({ ok: true }), readSshConfig: () => '', writeSshConfig: () => {},
   });
   const alive = pid => { try { process.kill(pid, 0); return true; } catch { return false; } };
+  // On macOS a SIGKILLed process answers kill(pid, 0) until launchd reaps it,
+  // so give the reaping a moment rather than reading it the same instant.
+  const goneWithin = async (pid, ms) => {
+    const until = Date.now() + ms;
+    while (alive(pid) && Date.now() < until) await new Promise(res => setTimeout(res, 25));
+    return !alive(pid);
+  };
   const r = await svc.git({ host: 'sandbox', dir: '~/app' }, ['status'], { timeout: 1500 });
   const jumpPid = Number(fs.readFileSync(pidFile, 'utf8'));
   try {
     assert.equal(r.ok, false);
     assert.match(r.error, /too long/);
-    assert.equal(alive(jumpPid), false, "the jump host's ssh is gone too");
+    assert.equal(await goneWithin(jumpPid, 3000), true, "the jump host's ssh is gone too");
   } finally {
     if (alive(jumpPid)) process.kill(jumpPid);
   }
