@@ -152,6 +152,42 @@
     return 'Working';
   }
 
+  // A tool's name, as the beach line says it. Unknown ones (an MCP tool) keep their own short name.
+  const STEP_WORDS = {
+    Bash: 'Running a command', PowerShell: 'Running a command', Read: 'Reading', Grep: 'Searching', Glob: 'Looking for files',
+    Edit: 'Editing', MultiEdit: 'Editing', Write: 'Writing a file', NotebookEdit: 'Editing a notebook', WebFetch: 'Reading a page',
+    WebSearch: 'Searching the web', Agent: 'Sending a helper', Task: 'Sending a helper', TodoWrite: 'Updating his list', Skill: 'Using a skill',
+  };
+  /** The step a working conversation is on, in words, or '' when it isn't on one. */
+  function stepLabel(tool) {
+    if (typeof tool !== 'string' || !tool) return '';
+    if (Object.hasOwn(STEP_WORDS, tool)) return STEP_WORDS[tool];
+    const mcp = /^mcp__[^_]+(?:_[^_]+)*?__(.+)$/.exec(tool);
+    return `Using ${(mcp ? mcp[1] : tool).replace(/_/g, ' ').slice(0, 30)}`;
+  }
+
+  /** What a working conversation is doing: the to-do step or a question beats the tool it's in. */
+  const stepLine = t => (t?.pending || t?.compacting || t?.todos?.current || t?.planning ? doingLine(t) : stepLabel(t?.tool) || doingLine(t || {}));
+
+  // The context meter's marks: main sends its own level (turncost.js contextLevel);
+  // a level it didn't send is worked out from the same two marks.
+  const CONTEXT_FILLING_PCT = 60;
+  const CONTEXT_CROWDED_PCT = 80;
+  /** { pct, level, label, compact } for an open conversation's meter, or null when unknown. compact: worth offering Compact. */
+  function contextMeter(context) {
+    const pct = Number.isFinite(context?.pct) ? Math.max(0, Math.min(100, Math.round(context.pct))) : null;
+    if (pct === null) return null;
+    const level = ['filling', 'crowded'].includes(context.level) ? context.level
+      : pct >= CONTEXT_CROWDED_PCT ? 'crowded' : pct >= CONTEXT_FILLING_PCT ? 'filling' : '';
+    return { pct, level, label: `${pct}% of his context`, compact: !!level };
+  }
+
+  // "Short version": offered under a finished reply this long or longer.
+  const SHORT_VERSION_MIN = 1200;
+  const SHORT_VERSION_ASK = 'Give me the short version of your last reply: three or four plain sentences, no code, no lists. Use no tools.';
+  /** Whether a reply is long enough to offer the short version of. */
+  const longReply = text => typeof text === 'string' && text.trim().length >= SHORT_VERSION_MIN;
+
   const LANE_SAID_MAX = 1200; // of a helper's last words, the tail an opened lane shows
 
   /**
@@ -611,6 +647,7 @@
     OUTBOX_MAX, SAVED_MAX, SETTLE_MS, STANDING, ago, announcements, awayLine, backoff, byDay, clock, day, dayLabel, doingLine, dropPrompt, duration, endLine, fold, formatCode, headline, holdRedraw, inline,
     isIos, keepItem, keyBytes, laneRows, lineComment, markdown, modeLabel, newKey, outboxDrop, outboxOf, outboxPut, parsePatch, plural, promptChip, route, savePrompt, savedOf, sections, spokenText, sseParser,
     tappedHash, tokens,
+    SHORT_VERSION_ASK, SHORT_VERSION_MIN, contextMeter, longReply, stepLabel, stepLine,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.PocketLogic = api;

@@ -169,6 +169,7 @@ const untilTrue = async (fn, ms = 12000) => { const end = Date.now() + ms; while
     const promptOf = () => phone.last()?.prompts?.find(p => p.tabId === tabId);
     check(await untilTrue(() => !!promptOf()), 'its permission prompt reaches the phone');
     const p = promptOf();
+    check(typeof tab()?.tool === 'string' && tab().tool.length > 0, `the beach knows the step it's on (${tab()?.tool})`);
     check(p?.deskOnly === null, `the phone may answer it (${p?.deskOnly})`);
     check((await api('answer', { token, body: { tabId, requestId: p.requestId, decision: 'always' } })).json?.ok === false, 'Always allow is refused when Claude Code offers none');
     const allowed = await api('answer', { token, body: { tabId, requestId: p.requestId, decision: 'allow' } });

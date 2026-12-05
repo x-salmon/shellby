@@ -160,6 +160,17 @@ body.offline-mode .btn:not(.ghost):not(.link) { filter: saturate(.5); opacity: .
 .bar > i.hot { background: var(--coral); }
 .prog { height: 3px; border-radius: 99px; background: var(--abyss); overflow: hidden; }
 .prog > i { background: var(--coral); }
+/* An open conversation's context: how full, as the desk's meter reads it (pocket-tab.js contextBar). */
+.ctx-meter { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+.ctx-bar { flex: 1; height: 4px; border-radius: 99px; background: var(--abyss); overflow: hidden; }
+.ctx-bar > i { display: block; height: 100%; border-radius: 99px; background: var(--glass); transition: width .5s var(--ease-out); }
+.ctx-meter.filling .ctx-bar > i { background: var(--amber); }
+.ctx-meter.crowded .ctx-bar > i { background: var(--coral); }
+.ctx-l { font: 600 11px/1 var(--font-mono); font-stretch: 87%; color: var(--sand-faint); white-space: nowrap; }
+.ctx-meter.crowded .ctx-l { color: var(--coral); }
+.short-slot:empty { display: none; }
+.short-slot { display: flex; padding: 0 2px 8px; }
+.card-m .spent { color: var(--sand-faint); }
 .w0 { width: 0; } .w5 { width: 5%; } .w10 { width: 10%; } .w15 { width: 15%; } .w20 { width: 20%; } .w25 { width: 25%; } .w30 { width: 30%; }
 .w35 { width: 35%; } .w40 { width: 40%; } .w45 { width: 45%; } .w50 { width: 50%; } .w55 { width: 55%; } .w60 { width: 60%; } .w65 { width: 65%; }
 .w70 { width: 70%; } .w75 { width: 75%; } .w80 { width: 80%; } .w85 { width: 85%; } .w90 { width: 90%; } .w95 { width: 95%; } .w100 { width: 100%; }

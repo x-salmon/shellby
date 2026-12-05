@@ -241,3 +241,13 @@ test("your other PCs: what's waiting there, each prompt marked with its PC, and 
   assert.deepEqual(v.phoneView({ others: rows }).others.length, 2);
   assert.deepEqual(v.phoneView({}).others, []);
 });
+
+test('a working conversation carries the step it is on; its context goes with the level the desk uses', () => {
+  const t = v.phoneTab(tab({ busy: true, tool: 'Bash', context: { tokens: 170000, window: 200000, pct: 85 } }));
+  assert.equal(t.tool, 'Bash');
+  assert.deepEqual(t.context, { pct: 85, level: 'crowded' });
+  assert.equal(v.phoneTab(tab({ busy: false, tool: 'Bash' })).tool, null, 'an idle one is on no step');
+  assert.equal(v.phoneTab(tab({ busy: true, tool: 'x\u0000'.repeat(50) })).tool.length <= 40, true);
+  assert.equal(v.phoneTab(tab()).context, null);
+  assert.deepEqual(v.phoneTab(tab({ context: { pct: 30 } })).context, { pct: 30, level: '' });
+});

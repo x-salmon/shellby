@@ -310,3 +310,34 @@ test('pictures fold onto your message and onto the step that made them', () => {
   assert.equal(blocks[1].pics, 0);
   assert.deepEqual(blocks[2].tools.map(t => t.pics), [['a-0.png'], []]);
 });
+
+test('a working conversation says the step it is on, and its to-do step beats the tool', () => {
+  assert.equal(L.stepLabel('Bash'), 'Running a command');
+  assert.equal(L.stepLabel('mcp__github__create_issue'), 'Using create issue');
+  assert.equal(L.stepLabel('SomeTool'), 'Using SomeTool');
+  assert.equal(L.stepLabel(null), '');
+  assert.equal(L.stepLine({ tool: 'Edit' }), 'Editing');
+  assert.equal(L.stepLine({ tool: 'Edit', todos: { current: 'Fix the tests' } }), 'Fix the tests');
+  assert.equal(L.stepLine({ tool: 'Bash', pending: 1 }), 'Waiting on your yes');
+  assert.equal(L.stepLine({}), 'Working');
+});
+
+test('the context meter reads main\'s level, or works it out from the same marks', () => {
+  assert.equal(L.contextMeter(null), null);
+  assert.equal(L.contextMeter({ pct: NaN }), null);
+  assert.deepEqual(L.contextMeter({ pct: 42, level: '' }), { pct: 42, level: '', label: '42% of his context', compact: false });
+  assert.equal(L.contextMeter({ pct: 65 }).level, 'filling');
+  assert.equal(L.contextMeter({ pct: 85 }).level, 'crowded');
+  assert.equal(L.contextMeter({ pct: 85 }).compact, true);
+  assert.equal(L.contextMeter({ pct: 140 }).pct, 100);
+  assert.equal(L.contextMeter({ pct: 50, level: 'crowded' }).level, 'crowded');
+  assert.equal(L.contextMeter({ pct: 50, level: 'bogus' }).level, '');
+});
+
+test('the short version is offered only under a long reply', () => {
+  assert.equal(L.longReply('short'), false);
+  assert.equal(L.longReply(' '.repeat(5000)), false);
+  assert.equal(L.longReply('x'.repeat(L.SHORT_VERSION_MIN)), true);
+  assert.equal(L.longReply(null), false);
+  assert.match(L.SHORT_VERSION_ASK, /short version/);
+});

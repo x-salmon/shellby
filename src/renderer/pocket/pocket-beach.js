@@ -26,8 +26,10 @@
       const go1 = () => go(`#/tab/${encodeURIComponent(t.id)}`);
       const meta = [];
       if (t.standing === 'working') {
-        meta.push(h('span', { class: 'doing', text: L.doingLine(t) }));
+        // One line: the step, the clock (ticked in place) and what the turn has spent so far.
+        meta.push(h('span', { class: 'doing', text: L.stepLine(t) }));
         if (t.busySince) meta.push(h('span', { class: 'mono since', dataset: { since: t.busySince }, text: L.duration((Date.now() - t.busySince) / 1000) }));
+        if (t.tokens > 0) meta.push(h('span', { class: 'mono spent', text: L.tokens(t.tokens) }));
       }
       if (t.ready) meta.push(h('span', { class: 'add', text: `+${t.ready.added}` }), h('span', { class: 'del', text: `−${t.ready.removed}` }), h('span', { text: L.plural(t.ready.files, 'file') }));
       if (t.copy) meta.push(h('span', { class: 'pill', text: 'own copy' }));
