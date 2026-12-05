@@ -70,7 +70,11 @@
     setTimeout(() => { t.classList.remove('in'); setTimeout(() => t.remove(), 300); }, ms);
   }
 
-  const buzz = pattern => { try { navigator.vibrate?.(pattern); } catch { /* not here */ } };
+  // A buzz, where the phone has one (not iPhones), and never in quiet hours.
+  const buzz = pattern => {
+    if (L.inQuiet(S.view?.quiet)) return;
+    try { navigator.vibrate?.(pattern); } catch { /* not here */ }
+  };
 
   // What a screen reader hears as things change (L.announcements): emptied
   // first, so the same words twice are read twice.
@@ -171,7 +175,7 @@
   const { promptScreen, quietCard, pushState, turnOnPush, turnOffPush } = window.PocketPhone({ S, L, D, h, ios, standalone, icon, live, tabOf, go, toast, act, topbar, offlineBanner, promptCard, canAct });
   const Pages = window.PocketPages({ S, L, D, N, h, icon, live, go, toast, buzz, act, actButton, topbar, offlineBanner, dock, openSheet, canAct, lookOnly, refresh });
   // The beach: the tide, what's waiting on you and a card per conversation; the queue borrows its steady list (pocket-beach.js).
-  const { beachScreen, steadyList } = window.PocketBeach({ S, L, D, N, h, icon, live, go, buzz, canAct, topbar, dock, offlineBanner, promptCard, celebrate, Later, Find, Pages });
+  const { beachScreen, steadyList } = window.PocketBeach({ S, L, D, N, h, icon, live, go, buzz, canAct, reduced, reconnect: () => stream?.start(), topbar, dock, offlineBanner, promptCard, celebrate, Later, Find, Pages });
 
   // A tablet or a computer's browser: the beach and a conversation side by side (pocket-wide.js).
   const Wide = window.PocketWide({ S, D, h, live, show, wake, beachScreen, tabScreen, remount: () => { if (N.token() && stream) { S.screen = null; mount(); } } });
@@ -435,6 +439,7 @@
       view(v) {
         const prev = S.view;
         S.view = v;
+        S.viewAt = Date.now();
         D.setSkin(v.skin);
         for (const id of [...S.answering.keys()]) if (!v.prompts?.some(p => p.requestId === id)) S.answering.delete(id);
         try { N.store.set(VIEW_KEY, JSON.stringify({ ...v, skin: v.skin })); } catch { /* full */ }

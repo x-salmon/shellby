@@ -54,6 +54,10 @@ Those say why at the top of the card (*"It changes your hooks."*), and **Allow**
 
 **Pages**, the tab after the Beach, are your [pages](PAGES.md#on-your-phone): the small apps Claude builds for you. One made for a phone opens full screen with its data live from the PC, and every call it makes is checked on the PC. One built for the desk says so, with **Change with Claude** to make it fit. Pinned pages are a row on the Beach, and when the PC is asleep a page shows how it last looked, dated and read-only.
 
+**Pull the beach down** from the top and let go to reconnect to your PC there and then: it says "Updated 09:12" once it has, or that it couldn't reach your PC yet (it keeps trying by itself either way).
+
+**Light or dark** follows your phone's own setting, and **the text follows your phone's text size** (Dynamic Type on an iPhone). On Android, an answer that reached your PC gives a short buzz and one that didn't buzzes three times; nothing buzzes in quiet hours.
+
 **While you were away.** Open the app after ten minutes or more and a card at the top of the beach says what happened meanwhile: "2 finished, 1 hit a problem, 1 waiting on you, 4% of your window spent", with a tap to each. It's worked out from the time the phone last looked, which it keeps to itself, and it goes when you dismiss it.
 
 **New task** starts one in any project Shellby knows: the folder you're working in, the ones open in a conversation, and every one he's seen you work in. Long-press the app's icon on Android for **New task**, **Queue** and **Notes** straight away. Tasks from the app follow much the same rules as [phone tasks over Telegram or ntfy](CONNECTIONS.md#-your-phone), with more room, since the app is paired to this PC:

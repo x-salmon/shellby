@@ -40,8 +40,8 @@
         run: async () => {
           S.answering.set(p.requestId, decision);
           const r = await answerAct(p, { tabId: p.tabId, requestId: p.requestId, decision });
-          if (!r.ok) S.answering.delete(p.requestId);
-          else buzz(decision === 'deny' ? 12 : [6, 30, 6]);
+          if (!r.ok) { S.answering.delete(p.requestId); buzz(L.HAPTIC.fail); }
+          else buzz(decision === 'deny' ? L.HAPTIC.deny : L.HAPTIC.allow);
           refresh();
           if (r.ok) after?.();
         },

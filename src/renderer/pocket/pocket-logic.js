@@ -606,8 +606,32 @@
   /** Whether to mark agents at all: only once a conversation runs on another one. "Claude" on every card says nothing. */
   const mixedAgents = view => (view?.tabs || []).some(t => agentOf(t?.harness).key !== 'claude');
 
+  // ---------------------------------------------------------------- feel
+  /** How a buzz feels: a light tap that it went, a heavier three that it didn't. */
+  const HAPTIC = Object.freeze({ allow: [6, 30, 6], deny: 12, fail: [40, 60, 40, 60, 40] });
+  const minutesOf = hhmm => {
+    const m = /^(\d{1,2}):(\d{2})$/.exec(String(hhmm || ''));
+    return m && +m[1] < 24 && +m[2] < 60 ? +m[1] * 60 + +m[2] : null;
+  };
+  /** Whether quiet hours ({ enabled, from, to }, "HH:MM") cover a time; a window over midnight does too. */
+  function inQuiet(quiet, at = new Date()) {
+    if (!quiet?.enabled) return false;
+    const from = minutesOf(quiet.from), to = minutesOf(quiet.to);
+    if (from == null || to == null || from === to) return false;
+    const now = at.getHours() * 60 + at.getMinutes();
+    return from < to ? now >= from && now < to : now >= from || now < to;
+  }
+
+  /** Pull to refresh: how far the beach has to come down, in CSS px, before letting go refreshes it. */
+  const PULL_AT = 72;
+  /** Where a pull stands: the drag damped by half, and whether it's far enough. */
+  function pullOf(dy) {
+    const d = Math.max(0, Math.min(PULL_AT * 1.5, (Number(dy) || 0) / 2));
+    return { shift: Math.round(d), ready: d >= PULL_AT / 2, label: d >= PULL_AT / 2 ? 'Let go to refresh' : 'Pull to refresh' };
+  }
+
   const api = {
-    agentOf, clashPrompt, mixedAgents,
+    agentOf, clashPrompt, mixedAgents, HAPTIC, PULL_AT, inQuiet, pullOf,
     OUTBOX_MAX, SAVED_MAX, SETTLE_MS, STANDING, ago, announcements, awayLine, backoff, byDay, clock, day, dayLabel, doingLine, dropPrompt, duration, endLine, fold, formatCode, headline, holdRedraw, inline,
     isIos, keepItem, keyBytes, laneRows, lineComment, markdown, modeLabel, newKey, outboxDrop, outboxOf, outboxPut, parsePatch, plural, promptChip, route, savePrompt, savedOf, sections, spokenText, sseParser,
     tappedHash, tokens,

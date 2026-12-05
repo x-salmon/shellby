@@ -5,7 +5,7 @@
    what it shares with the other screens. */
 'use strict';
 (function (root) {
-  root.PocketBeach = ({ S, L, D, N, h, icon, live, go, buzz, canAct, topbar, dock, offlineBanner, promptCard, celebrate, Later, Find, Pages }) => {
+  root.PocketBeach = ({ S, L, D, N, h, icon, live, go, buzz, canAct, reduced, reconnect, topbar, dock, offlineBanner, promptCard, celebrate, Later, Find, Pages }) => {
     // Your other PCs, one line each: reachable or not, what's working there, its
     // conversations' titles, and a link to its own page for anything more.
     function otherPcs(others) {
@@ -119,14 +119,71 @@
       };
     }
 
+    /** How long a pull waits for the PC before saying it couldn't reach it. */
+    const PULL_WAIT_MS = 8000;
+    /** How long "Updated 09:12" stays after a pull. */
+    const PULL_SHOW_MS = 2500;
+
+    // Pull the beach down from the top and let go: the connection to the PC
+    // starts again and the line says when what you see is from. Follows the
+    // finger only; with reduced motion nothing eases.
+    function pullToRefresh(scroll, pull, onRefresh) {
+      const text = pull.querySelector('span');
+      /** @type {number | null} */ let from = null;
+      /** @type {'ready' | 'busy' | null} */ let state = null;
+      /** @type {ReturnType<typeof setTimeout> | undefined} */ let hideTimer;
+      /** @type {ReturnType<typeof setTimeout> | undefined} */ let waitTimer;
+      const set = (shift, label, cls = '') => {
+        pull.className = `pull ${cls}${reduced() ? ' still' : ''}`;
+        pull.style.transform = `translateY(${shift - L.PULL_AT / 2}px)`;
+        pull.hidden = shift <= 0 && !cls;
+        text.textContent = label;
+      };
+      const settle = (label, cls) => {
+        set(L.PULL_AT * 0.6, label, cls);
+        clearTimeout(hideTimer);
+        hideTimer = setTimeout(() => { state = null; set(0, ''); }, PULL_SHOW_MS);
+      };
+      scroll.addEventListener('touchstart', e => { from = scroll.scrollTop <= 0 && state !== 'busy' ? e.touches[0].clientY : null; }, { passive: true });
+      scroll.addEventListener('touchmove', e => {
+        if (from == null) return;
+        if (scroll.scrollTop > 0) { from = null; set(0, ''); return; }
+        const p = L.pullOf(e.touches[0].clientY - from);
+        state = p.ready ? 'ready' : null;
+        set(p.shift, p.label, p.ready ? 'ready' : '');
+      }, { passive: true });
+      const end = () => {
+        if (from == null) return;
+        from = null;
+        if (state !== 'ready') { state = null; set(0, ''); return; }
+        state = 'busy';
+        const asked = Date.now();
+        set(L.PULL_AT * 0.6, 'Refreshing…', 'busy');
+        onRefresh();
+        clearTimeout(waitTimer);
+        waitTimer = setTimeout(() => { if (state === 'busy') settle('Couldn’t reach your PC. It’ll keep trying.', 'fail'); }, PULL_WAIT_MS);
+        pull.done = () => {
+          if (state !== 'busy' || !(S.viewAt >= asked)) return;
+          clearTimeout(waitTimer);
+          buzz(6);
+          settle(`Updated ${L.clock(S.viewAt)}`, 'done');
+        };
+      };
+      scroll.addEventListener('touchend', end, { passive: true });
+      scroll.addEventListener('touchcancel', () => { from = null; if (state !== 'busy') { state = null; set(0, ''); } }, { passive: true });
+    }
+
     function beachScreen() {
       const scroll = h('div', { class: 'scroll beach' });
       const draw = steadyList(scroll);
       const fab = h('a', { href: '#/new', class: 'fab', 'aria-label': 'New task' }, icon('plus'), h('span', { text: 'New task' }));
-      const el = h('div', { class: 'screen' }, topbar(), h('div', { class: 'offline-slot' }), scroll, fab, dock('beach'));
+      const pull = h('div', { class: 'pull', role: 'status', 'aria-live': 'polite', hidden: true }, h('span'));
+      const el = h('div', { class: 'screen' }, topbar(), h('div', { class: 'offline-slot' }), h('div', { class: 'pull-wrap' }, pull, scroll), fab, dock('beach'));
+      pullToRefresh(scroll, pull, reconnect);
       let quietOpen = false;
       function update(now = false) {
         const v = S.view;
+        pull.done?.();
         el.replaceChild(topbar(), el.firstChild);
         el.querySelector('.offline-slot').replaceChildren(offlineBanner() || '');
         fab.hidden = !canAct();
