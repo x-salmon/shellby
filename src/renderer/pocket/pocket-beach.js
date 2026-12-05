@@ -5,7 +5,7 @@
    what it shares with the other screens. */
 'use strict';
 (function (root) {
-  root.PocketBeach = ({ S, L, D, N, h, icon, live, go, buzz, canAct, topbar, dock, offlineBanner, promptCard, celebrate, Later, Find, Pages }) => {
+  root.PocketBeach = ({ S, L, D, N, h, icon, live, go, buzz, canAct, topbar, dock, offlineBanner, promptCard, sameRow, celebrate, Later, Find, Pages }) => {
     // Your other PCs, one line each: reachable or not, what's working there, its
     // conversations' titles, and a link to its own page for anything more.
     function otherPcs(others) {
@@ -135,6 +135,8 @@
         const prompts = v.prompts || [];
         if (prompts.length) {
           parts.push(h('h3', { class: 'sect asking' }, h('i'), h('span', { text: 'Waiting on you' }), h('b', { text: prompts.length })));
+          // Several asking exactly the same thing: one row answers them all, above their cards.
+          for (const g of L.sameGroups(prompts)) parts.push(sameRow(g));
           for (const p of prompts) parts.push(promptCard(p));
         }
         // What's waiting on your other PCs, answered through this one (main's pocket/view.js phoneOthers).

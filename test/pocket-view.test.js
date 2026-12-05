@@ -241,3 +241,15 @@ test("your other PCs: what's waiting there, each prompt marked with its PC, and 
   assert.deepEqual(v.phoneView({ others: rows }).others.length, 2);
   assert.deepEqual(v.phoneView({}).others, []);
 });
+
+test('a prompt says whether it is allowed once only, and what it shares with others asking the same', () => {
+  const plain = v.phonePrompt({ tabId: 't', requestId: 'a', toolName: 'Bash', input: { command: 'npm test' } }, () => 'T');
+  const again = v.phonePrompt({ tabId: 'u', requestId: 'b', toolName: 'Bash', input: { command: 'npm test' } }, () => 'U');
+  const warned = v.phonePrompt({ tabId: 't', requestId: 'c', toolName: 'Bash', input: { command: 'node b.js' }, runsCreated: ['b.js'] }, () => 'T');
+  assert.equal(plain.once, false);
+  assert.equal(warned.once, true);
+  assert.equal(warned.same, null);
+  assert.equal(typeof plain.same, 'string');
+  assert.equal(plain.same, again.same);
+  assert.equal(v.phonePrompt({ tabId: 't', requestId: 'p', toolName: 'ExitPlanMode', input: {} }, () => 'T').same, null);
+});

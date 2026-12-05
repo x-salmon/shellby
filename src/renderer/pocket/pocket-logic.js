@@ -594,6 +594,41 @@
   /** What Claude is asked when Bring it home clashes: the same words as the desk's "Ask him to sort it out" (tab-git.js). */
   const clashPrompt = base => `Merge ${base} into this branch (git merge ${base}), resolve the conflicts so both sides' intent survives, run the tests if there are any, and commit. Then tell me it's ready to bring home.`;
 
+  // ---------------------------------------------------------------- answering several at once, and with a swipe
+
+  /**
+   * Prompts on this PC that ask exactly the same thing (the PC's own key,
+   * main's pocket/batch.js), two or more, in the order they came: "Allow all 3".
+   * One from another PC, or with no key (a question, a plan, a warned one), is never in one.
+   */
+  function sameGroups(prompts) {
+    const by = new Map();
+    for (const p of Array.isArray(prompts) ? prompts : []) {
+      if (!p || p.pcId || typeof p.same !== 'string' || !p.same) continue;
+      if (!by.has(p.same)) by.set(p.same, []);
+      by.get(p.same).push(p);
+    }
+    return [...by.values()].filter(g => g.length >= 2);
+  }
+
+  // How far a card goes before it answers: a third of its width, at least this.
+  const SWIPE_MIN_PX = 96;
+  const SWIPE_SHARE = 0.35;
+  // Under this it's still a tap or a scroll, not a swipe yet.
+  const SWIPE_START_PX = 12;
+  /** Whether a prompt answers with a swipe: only a plain Allow-or-Deny one, on a phone that may answer. */
+  const swipeable = (p, canAct) => !!canAct && !!p && !p.deskOnly && !p.once && !p.questions && !p.planText && !p.pcId;
+  /**
+   * Where a swipe is: 'scroll' (more up and down than across: the list scrolls),
+   * 'none' (not far enough yet), or 'allow' / 'deny' once past the line.
+   */
+  function swipeAnswer(dx, dy, width) {
+    if (Math.abs(dy) > Math.abs(dx)) return 'scroll';
+    const line = Math.max(SWIPE_MIN_PX, (Number(width) || 0) * SWIPE_SHARE);
+    if (Math.abs(dx) < line) return 'none';
+    return dx > 0 ? 'allow' : 'deny';
+  }
+
   // ---------------------------------------------------------------- which agent runs it
 
   // Named as harness/registry.js names them; anything else reads as Claude Code, the default.
@@ -607,7 +642,7 @@
   const mixedAgents = view => (view?.tabs || []).some(t => agentOf(t?.harness).key !== 'claude');
 
   const api = {
-    agentOf, clashPrompt, mixedAgents,
+    agentOf, clashPrompt, mixedAgents, sameGroups, swipeable, swipeAnswer, SWIPE_START_PX,
     OUTBOX_MAX, SAVED_MAX, SETTLE_MS, STANDING, ago, announcements, awayLine, backoff, byDay, clock, day, dayLabel, doingLine, dropPrompt, duration, endLine, fold, formatCode, headline, holdRedraw, inline,
     isIos, keepItem, keyBytes, laneRows, lineComment, markdown, modeLabel, newKey, outboxDrop, outboxOf, outboxPut, parsePatch, plural, promptChip, route, savePrompt, savedOf, sections, spokenText, sseParser,
     tappedHash, tokens,

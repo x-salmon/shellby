@@ -306,6 +306,34 @@ test('a prompt the card warns about is allowed once from the phone, never always
   } finally { stop(w); }
 });
 
+test('Allow all answers prompts asking exactly the same thing, and never one that needs its own answer', async () => {
+  const t = tabOf('t1');
+  const u = tabOf('t2');
+  const npm = id => ({ requestId: id, toolName: 'Bash', input: { command: 'npm test' } });
+  t.session.pending.set('a', npm('a'));
+  t.session.pending.set('b', npm('b'));
+  u.session.pending.set('c', npm('c'));
+  t.session.pending.set('other', { requestId: 'other', toolName: 'Bash', input: { command: 'npm run lint' } });
+  t.session.pending.set('warned', { requestId: 'warned', toolName: 'Bash', input: { command: 'npm test' }, runsCreated: ['build.js'] });
+  t.session.pending.set('plan', { requestId: 'plan', toolName: 'ExitPlanMode', input: {} });
+  const w = await paired({ tabs: [t, u] });
+  try {
+    const all = body => w.d.pocket.onAction(w.device, 'answer-all', body);
+    const p = (tabId, requestId) => ({ tabId, requestId });
+    assert.match((await all({ decision: 'always', prompts: [p('t1', 'a'), p('t1', 'b')] })).error, /not one the phone/);
+    assert.match((await all({ decision: 'allow', prompts: [p('t1', 'a')] })).error, /between 2 and 20/);
+    assert.match((await all({ decision: 'allow', prompts: Array.from({ length: 21 }, () => p('t1', 'a')) })).error, /between 2 and 20/);
+    assert.match((await all({ decision: 'allow', prompts: [p('t1', 'a'), p('t1', 'other')] })).error, /same thing/);
+    // One the card warns about is read and allowed on its own, even when its command matches.
+    assert.match((await all({ decision: 'allow', prompts: [p('t1', 'a'), p('t1', 'warned')] })).error, /its own answer/);
+    assert.match((await all({ decision: 'deny', prompts: [p('t1', 'plan'), p('t1', 'a')] })).error, /its own answer/);
+    assert.equal(w.of('answerPermission').length, 0);
+    const r = await all({ decision: 'allow', prompts: [p('t1', 'a'), p('t1', 'b'), p('t2', 'c'), p('t1', 'gone'), p('t1', 'a')] });
+    assert.deepEqual(r, { ok: true, answered: 3 });
+    assert.deepEqual(w.of('answerPermission').map(c => c.slice(0, 3)), [['t1', 'a', 'allow'], ['t1', 'b', 'allow'], ['t2', 'c', 'allow']]);
+  } finally { stop(w); }
+});
+
 test('home and push from the phone waits for Settings to allow pushing', async () => {
   const w = await paired({ tabs: [tabOf('t1')] });
   try {
@@ -629,7 +657,7 @@ test('a phone set to read-only at the desk may look, and nothing else', async ()
     // The stream opened before the change still gets the view with the new level on it.
     assert.equal(w.d.pocket.onOpen(w.device, { tab: null }).view.rights, 'readonly');
     const act = (name, body) => w.d.pocket.onAction(w.device, name, body);
-    for (const [name, body] of [['answer', { tabId: 't1', requestId: 'r1', decision: 'allow' }], ['task', { project: PROJECT, text: 'do it' }], ['reply', { tabId: 't1', text: 'hi' }], ['stop', { tabId: 't1' }], ['undo', { tabId: 't1', after: 'a1' }], ['home', { tabId: 't1' }], ['focus', { minutes: 25 }], ['quiet', { enabled: true }]]) {
+    for (const [name, body] of [['answer', { tabId: 't1', requestId: 'r1', decision: 'allow' }], ['answer-all', { decision: 'allow', prompts: [{ tabId: 't1', requestId: 'r1' }, { tabId: 't1', requestId: 'r2' }] }], ['task', { project: PROJECT, text: 'do it' }], ['reply', { tabId: 't1', text: 'hi' }], ['stop', { tabId: 't1' }], ['undo', { tabId: 't1', after: 'a1' }], ['home', { tabId: 't1' }], ['focus', { minutes: 25 }], ['quiet', { enabled: true }]]) {
       assert.match((await act(name, body)).error, /only look/, name);
     }
     assert.equal(w.of('answerPermission').length, 0);

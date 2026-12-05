@@ -16,6 +16,7 @@ const { standing } = require('../../renderer/panel/tab-sort');
 const { appDeskOnlyReason, appCaution, PLAN_MAX: MAX_PLAN, APP_SHOW_MAX } = require('../channels/replies');
 const { normalizeQuiet } = require('./quiet');
 const { normalizeRights } = require('./rights');
+const { batchKey } = require('./batch');
 const { validPicture } = require('../tool-pictures');
 const { originOf, MAX_PEERS } = require('../hub/peers');
 
@@ -140,6 +141,10 @@ function phonePrompt(p, titleOf) {
     // The whole plan, to be read before it's approved (the phone keeps Approve shut until you reach the end).
     planText: p.toolName === 'ExitPlanMode' ? clip(p.plan ?? p.input?.plan, MAX_PLAN) || null : null,
     deskOnly,
+    // Allowed once, after reading what the card says it can't show: no swipe, no batch.
+    once: !!caution,
+    // Prompts asking exactly the same thing share this (pocket/batch.js): "Allow all 3".
+    same: batchKey(p),
     // Questions and plans are answered on their own sheets: no always-allow there.
     always: deskOnly || caution || ['AskUserQuestion', 'ExitPlanMode'].includes(p.toolName) ? null : alwaysLabel(suggestion),
   };

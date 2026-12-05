@@ -170,6 +170,9 @@ const untilTrue = async (fn, ms = 12000) => { const end = Date.now() + ms; while
     check(await untilTrue(() => !!promptOf()), 'its permission prompt reaches the phone');
     const p = promptOf();
     check(p?.deskOnly === null, `the phone may answer it (${p?.deskOnly})`);
+    check(p?.once === false && typeof p?.same === 'string', 'a plain prompt swipes and may be answered with others asking the same');
+    const lone = await api('answer-all', { token, body: { decision: 'allow', prompts: [{ tabId, requestId: p.requestId }] } });
+    check(lone.json?.ok === false && /between 2/.test(lone.json?.error || ''), `Allow all needs two or more (${lone.json?.error})`);
     check((await api('answer', { token, body: { tabId, requestId: p.requestId, decision: 'always' } })).json?.ok === false, 'Always allow is refused when Claude Code offers none');
     const allowed = await api('answer', { token, body: { tabId, requestId: p.requestId, decision: 'allow' } });
     check(allowed.json?.ok === true, 'Allow from the phone answers it');
