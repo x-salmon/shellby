@@ -19,6 +19,7 @@ const { normalizeRights } = require('./rights');
 const { batchKey } = require('./batch');
 const { validPicture } = require('../tool-pictures');
 const { originOf, MAX_PEERS } = require('../hub/peers');
+const { contextLevel } = require('../turncost');
 
 const VERSION = 1;
 const MAX_TABS = 40;
@@ -69,6 +70,9 @@ function phoneTab(t, extra = {}) {
     checks: t.checks || extra.checksRunning ? { status: extra.checksRunning ? 'running' : line(t.checks.status, 20), after: line(extra.checksRunning?.after ?? t.checks?.after, 80) || null } : null,
     todos: t.todos ? { total: t.todos.total || 0, done: t.todos.done || 0, current: line(t.todos.current, 140) || null } : null,
     tokens: num(t.turnTokens),
+    // The step it's on (a tool's name) and how full its context is, as the desk's meter reads it.
+    tool: t.busy ? line(t.tool, 40) || null : null,
+    context: Number.isFinite(t.context?.pct) ? { pct: Math.max(0, Math.min(100, Math.round(t.context.pct))), level: contextLevel(t.context.pct) } : null,
     planning: !!t.planning,
     compacting: !!t.compacting,
     mode: extra.mode || null,

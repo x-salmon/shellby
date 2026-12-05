@@ -133,8 +133,8 @@
         run: async () => {
           for (const p of group) S.answering.set(p.requestId, decision);
           const r = await act('answer-all', { decision, prompts: group.map(p => ({ tabId: p.tabId, requestId: p.requestId })) });
-          if (!r.ok) for (const p of group) S.answering.delete(p.requestId);
-          else buzz(decision === 'deny' ? 12 : [6, 30, 6, 30, 6]);
+          if (!r.ok) { for (const p of group) S.answering.delete(p.requestId); buzz(L.HAPTIC.fail); }
+          else buzz(decision === 'deny' ? L.HAPTIC.deny : [6, 30, 6, 30, 6]);
           refresh();
         },
       });
