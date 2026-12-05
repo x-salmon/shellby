@@ -322,6 +322,8 @@ test('a swipe answers past a third of the card, and up and down is a scroll', ()
   assert.equal(L.swipeAnswer(10, 40, 360), 'scroll');
   assert.equal(L.swipeAnswer(100, 5, 360), 'none');   // 126 is the line on a 360 card
   assert.equal(L.swipeAnswer(130, 5, 360), 'allow');
+  assert.equal(L.swipeAnswer(130, 70, 360), 'none');   // a diagonal drag lets go as nothing
+  assert.equal(L.swipeAnswer(-130, -66, 360), 'none');
   assert.equal(L.swipeAnswer(-130, 5, 360), 'deny');
   assert.equal(L.swipeAnswer(100, 0, 200), 'allow');   // a narrow card still needs 96
   assert.equal(L.swipeAnswer(90, 0, 200), 'none');
@@ -329,6 +331,8 @@ test('a swipe answers past a third of the card, and up and down is a scroll', ()
 
 test('only a plain prompt on a phone that may answer swipes', () => {
   assert.equal(L.swipeable({}, true), true);
+  assert.equal(L.swipeable({ warnings: [] }, true), true);
+  assert.equal(L.SWIPE_EDGE_PX, 24);
   assert.equal(L.swipeable({}, false), false);
-  for (const more of [{ deskOnly: 'x' }, { once: true }, { questions: [] }, { planText: 'p' }, { pcId: 'pc2' }]) assert.equal(L.swipeable(more, true), false, JSON.stringify(more));
+  for (const more of [{ deskOnly: 'x' }, { once: true }, { warnings: ['It deletes files.'] }, { questions: [] }, { planText: 'p' }, { pcId: 'pc2' }]) assert.equal(L.swipeable(more, true), false, JSON.stringify(more));
 });

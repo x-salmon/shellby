@@ -119,11 +119,16 @@ function createPocketActions(d, { settings, save, devices, saveDevices, vapidKey
   // "Allow all 3": prompts asking exactly the same thing, each checked again
   // here (pocket/batch.js), then answered one by one under answer()'s own rules.
   function answerAll(body) {
-    const plan = planBatch(body, (tabId, requestId) => d.manager.tabs.get(tabId)?.session.pending.get(requestId));
-    if (plan.error || !plan.items) return no(plan.error || 'Those were already answered.');
+    const plan = planBatch(body, (tabId, requestId) => {
+      const tab = d.manager.tabs.get(tabId);
+      const item = tab?.session.pending.get(requestId);
+      return item ? { item, cwd: tab.session.cwd } : undefined;
+    });
+    if (plan.error !== undefined) return no(plan.error);
     let answered = 0;
     for (const { tabId, requestId } of plan.items) if (answer({ tabId, requestId, decision: plan.decision, answers: undefined, notes: undefined, read: undefined }).ok) answered++;
-    return answered ? ok({ answered }) : no('Those were already answered.');
+    d.log.info(`pocket: answer-all ${plan.decision} ${answered}`);
+    return answered ? ok({ answered, skipped: plan.skipped + plan.items.length - answered }) : no('Those were already answered.');
   }
 
   // Your own words into a conversation (a typed answer, notes on a plan) go

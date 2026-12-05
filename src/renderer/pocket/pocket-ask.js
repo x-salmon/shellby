@@ -89,7 +89,7 @@
         card.style.transform = '';
       };
       card.addEventListener('touchstart', e => {
-        if (e.touches.length !== 1 || e.target.closest('pre, .diff, .edit-pv, button, a')) { start = null; return; }
+        if (e.touches.length !== 1 || e.touches[0].clientX < L.SWIPE_EDGE_PX || e.target.closest('pre, .diff, .edit-pv, button, a')) { start = null; return; }
         start = { x: e.touches[0].clientX, y: e.touches[0].clientY, width: card.offsetWidth };
         going = null;
       }, { passive: true });
@@ -104,7 +104,7 @@
         if (going === 'scroll') return;
         card.classList.add('swiping');
         card.style.transform = `translateX(${Math.round(dx)}px)`;
-        const where = L.swipeAnswer(dx, 0, start.width);
+        const where = L.swipeAnswer(dx, dy, start.width);
         card.classList.toggle('to-allow', where === 'allow');
         card.classList.toggle('to-deny', where === 'deny');
         hint.textContent = where === 'allow' ? 'Let go to allow' : where === 'deny' ? 'Let go to deny' : 'Swipe right to allow, left to deny';
@@ -112,7 +112,7 @@
       card.addEventListener('touchend', e => {
         if (!start || going !== 'across') { reset(); return; }
         const t = e.changedTouches[0];
-        const where = L.swipeAnswer(t.clientX - start.x, 0, start.width);
+        const where = L.swipeAnswer(t.clientX - start.x, t.clientY - start.y, start.width);
         reset();
         hint.textContent = 'Swipe right to allow, left to deny';
         if (where === 'allow' || where === 'deny') send(where);

@@ -38,9 +38,9 @@ Settings walks you through it a step at a time, ticking each one off as it works
 
 Those say why at the top of the card (*"It changes your hooks."*), and **Allow** and **Deny** still answer them from the phone, so nothing waits until you're back. They're allowed once only: no **Always allow**, and the notification's own buttons open the app instead of answering.
 
-**Swipe to answer.** A plain prompt answers with a swipe too: right to **Allow**, left to **Deny**, once the card is a third of the way across ("Let go to allow" says when). The buttons stay. A prompt with a warning, a question, a plan, one for the desk and one from another PC need a tap, and a read-only phone can't swipe.
+**Swipe to answer.** A plain prompt answers with a swipe too: right to **Allow**, left to **Deny**, once the card is a third of the way across ("Let go to allow" says when). The buttons stay. A prompt with a warning or a Heads up, a question, a plan, one for the desk and one from another PC need a tap, and a read-only phone can't swipe. A swipe from the very left edge of the screen is left to your phone's own Back.
 
-**Allow all at once.** When two or more prompts on this PC ask to do exactly the same thing (the same tool with the same command or edit, word for word), a row above their cards offers **Allow all 3** and **Deny all 3**. Your PC checks each prompt again before answering it. A prompt with a warning, a question or a plan is never part of one, and one that was answered meanwhile is skipped.
+**Allow all at once.** When two or more prompts on this PC ask to do exactly the same thing (the same tool with the same command or edit, word for word, in the same folder or copy, from the same helper), a row above their cards offers **Allow all 3** and **Deny all 3**. Your PC checks each prompt again before answering it. A prompt with a warning or a Heads up, a question or a plan is never part of one, and one that was answered meanwhile is skipped.
 
 **Questions and plans** open in a sheet. A question shows its options as buttons, with a box for your own answer, and **Skip** lets him carry on with his best judgement. A plan shows in full, and **Approve** stays shut until you've scrolled to the end. **Keep planning** sends your notes back with it.
 
