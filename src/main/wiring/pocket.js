@@ -288,7 +288,7 @@ function wirePocket(d) {
   // ---- push notifications (pocket/notices.js)
 
   const settingsChanged = () => d.send(d.panel, 'pocket', pocketViewNow());
-  const { notify, notifyPage, noticeWork, testPush, badge } = createPocketNotices(d, {
+  const { notify, notifyPage, noticeWork, testPush, sendTab, badge } = createPocketNotices(d, {
     settings, devices, saveDevices, vapidKeys, waitingPrompts,
     changed: settingsChanged,
   });
@@ -461,7 +461,7 @@ function wirePocket(d) {
 
   return {
     createPocket, forgetPocketDevice: forgetDevice, newPocketCode: newPairCode, pocketNotify: notify, pocketView, pocketViewNow, pocketCurrentView: currentView,
-    setPocket, testPocketPush: testPush,
+    setPocket, testPocketPush: testPush, sendTabToPhone: sendTab,
   };
 }
 

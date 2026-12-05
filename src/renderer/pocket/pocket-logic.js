@@ -420,7 +420,7 @@
   // ---------------------------------------------------------------- the phone
 
   /**
-   * Where the app is: #/, #/tab/<id>, #/prompt/<id>/<requestId>, #/diff/<id>/<after>, #/branch/<id>, #/past/<id>,
+   * Where the app is: #/, #/tab/<id>, #/prompt/<id>/<requestId>, #/diff/<id>/<after>, #/branch/<id>, #/commits/<id>, #/past/<id>,
    * #/files/<id>/<path>, #/pages, #/page/<id>, #/queue, #/phone, #/new, #/find, #/history, #/more and its screens.
    */
   function route(hash) {
@@ -431,6 +431,7 @@
     if (parts[0] === 'prompt' && ok(parts[1]) && ok(parts[2])) return { name: 'prompt', tabId: parts[1], requestId: parts[2] };
     if (parts[0] === 'diff' && ok(parts[1]) && ok(parts[2])) return { name: 'diff', tabId: parts[1], after: parts[2] };
     if (parts[0] === 'branch' && ok(parts[1])) return { name: 'branch', tabId: parts[1] };
+    if (parts[0] === 'commits' && ok(parts[1])) return { name: 'commits', tabId: parts[1] };
     if (parts[0] === 'past' && ok(parts[1])) return { name: 'past', id: parts[1] };
     // One page (pocket-pages.js): its id is a host-like slug (pages/format.js), and the PC says whether it opens here.
     if (parts[0] === 'page' && /^[a-z0-9][a-z0-9-]{0,39}$/.test(parts[1] || '')) return { name: 'page', id: parts[1] };

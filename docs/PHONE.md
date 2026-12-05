@@ -44,7 +44,7 @@ Those say why at the top of the card (*"It changes your hooks."*), and **Allow**
 
 **Its checks** sit under the title: passed, failed or running, as the desk last ran them, with **Run again** to run them now on the conversation's last change (after a Fix it, say). A failed one shows the tail of what each command said, and **Fix it** sends that back to Claude as a reply, in the mode you pick. It follows the reply's rules: not while he's working, not while a prompt is waiting, and not for a conversation that's gone to a terminal.
 
-**See everything** is on a conversation in its own copy: the whole branch against the commit it started from, which is exactly what Bring it home would bring, uncommitted work included. It's the same viewer as See the changes, file by file, and no bigger than a phone can read.
+**See everything** is on a conversation in its own copy: the whole branch against the commit it started from, which is exactly what Bring it home would bring, uncommitted work included. It's the same viewer as See the changes, file by file, and no bigger than a phone can read. **Commits** beside it lists each commit on the branch since it started, newest first (the last hundred); open one for its diff, file by file. Only what's committed: See everything has the rest.
 
 **Read aloud**, on a conversation, reads his last reply out and every reply after it while a conversation is open, until you turn it off. Code is skipped ("some code"), and links are just "a link". Handy on a walk.
 
@@ -64,7 +64,7 @@ Those say why at the top of the card (*"It changes your hooks."*), and **Allow**
 - At most 30 start an hour and 10 at once. At your usage limit, or past what the spending guard keeps for you, a task waits for the reset and says when it'll start.
 - `!` commands and settings never come from the phone. A new task can't start with a `/` command, and a reply can run only `/compact`, `/context` or `/goal`; the rest stay at the desk.
 - You can reply to any conversation, in the mode you pick under the reply box. The conversation keeps that mode until you change it at the desk.
-- **Speak** fills the box using your phone's own dictation, and **Picture** adds up to four photos. They're shrunk to a JPEG on the phone first and kept on the PC like a pasted picture.
+- **Speak** fills the box using your phone's own dictation, **Picture** adds up to four photos, and **Paste** brings in what you copied, text and pictures (the iPhone's way in, since its web apps can't be shared into; the phone asks the first time). They're shrunk to a JPEG on the phone first and kept on the PC like a pasted picture.
 - **When**: Now, **After the reset** (your 5-hour window's) or **Tonight** (1am). A task for later goes in the Queue, as one queued on the Routines page does, and keeps its mode and model. Pictures only go with a task that starts now.
 - **Saved** tasks sit above the box: **Save this** keeps what you've typed as a chip ("Run the tests and fix what fails"), a tap on one fills the box, and **Edit** lets you take them away. They're kept on this phone, twelve at most.
 
@@ -120,6 +120,8 @@ Notifications come from your PC, encrypted, through your phone's own push servic
 - **The events you pick:** he needs permission, a task finished, the usage limit, a queued task, a red build and the rest.
 - **Guard my focus** holds them back, unless you say otherwise. **Quiet hours** hold them back overnight, except a permission prompt, which comes quietly.
 - **A four-second task doesn't buzz you.** A task the phone started always says when it's done.
+
+**He looks stuck** comes once a turn when a conversation runs the same command on the same thing six times, or has been busy fifteen minutes with nothing new and no prompt waiting on you. **Continue on phone**, in a conversation tab's right-click menu at the desk, sends a notification to every phone with full rights and notifications on; tap it and you carry on there.
 
 Tap one and the app opens on that conversation. On Android, once you allow it (below), **"He needs you"** has **Allow** and **Deny** on it, which answer without opening the app, for the prompts the beach could answer with those two buttons (not a question, a plan, one for the desk, or a command too long to read in a notification, which a tap opens in the app instead) and only on a phone with full rights. If the answer doesn't go, a notification says why, and a tap on it opens the prompt. On an iPhone there are no buttons on a web app's notification, so a tap on **"He needs you"** opens straight onto that one prompt instead: the plain sentence, the command or the edit, and big **Allow** and **Deny** (and **Always allow** when the desk would offer it). Answer it and you're back on the beach. If it was answered at the desk meanwhile, or is one that waits for the desk, the screen says so. The app icon's badge counts the prompts waiting.
 

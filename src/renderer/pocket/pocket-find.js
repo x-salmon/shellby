@@ -227,6 +227,81 @@
       return { el, update, title: 'Everything' };
     }
 
+    // ---------------------------------------------------------------- the branch's commits
+
+    // A patch from the PC into the diff viewer: every file, or the one asked for.
+    function patchInto(body, r, path) {
+      const parsed = L.parsePatch(r.patch);
+      const one = path ? parsed.find(f => f.path === path) || parsed[0] : null;
+      body.replaceChildren(...(path ? [one ? D.diffFile(one) : h('p', { class: 'muted small pad', text: 'No line changes.' })] : parsed.map(f => h('div', {}, h('p', { class: 'file-name mono', text: f.path }), D.diffFile(f)))));
+      if (r.truncated) body.append(h('p', { class: 'muted small pad', text: 'That’s as much as fits on a phone. The rest is on your PC.' }));
+    }
+
+    // One commit, opened: its files, each loaded as it's opened (three or fewer come whole).
+    async function commitBody(tabId, sha, body) {
+      body.replaceChildren(h('p', { class: 'muted small pad', text: 'Loading…' }));
+      const r = await N.post('commits', { tabId, sha }, { timeoutMs: 60000 });
+      if (!r.ok) { body.replaceChildren(h('p', { class: 'warn small pad', text: r.error || "Couldn't read that commit." })); return; }
+      if (!r.files.length) { body.replaceChildren(h('p', { class: 'muted small pad', text: 'No file changes.' })); return; }
+      if (typeof r.patch === 'string') { patchInto(body, r); return; }
+      body.replaceChildren();
+      for (const f of r.files) {
+        const fb = h('div', { class: 'file-body' });
+        const det = h('details', { class: 'file' },
+          h('summary', {}, h('span', { class: 'mono file-path', text: shortPath(f.path) }), h('span', { class: 'add', text: f.binary ? 'bin' : `+${f.added}` }), h('span', { class: 'del', text: f.binary ? '' : `−${f.removed}` })),
+          fb);
+        det.addEventListener('toggle', async () => {
+          if (!det.open || det.classList.contains('loaded')) return;
+          fb.replaceChildren(h('p', { class: 'muted small pad', text: 'Loading…' }));
+          const one = await N.post('commits', { tabId, sha, file: f.path }, { timeoutMs: 60000 });
+          if (!one.ok) { fb.replaceChildren(h('p', { class: 'warn small pad', text: one.error || "Couldn't read that change." })); return; }
+          patchInto(fb, one, f.path);
+          det.classList.add('loaded');
+        });
+        body.append(det);
+      }
+      if (r.more) body.append(h('p', { class: 'muted small pad', text: `And ${r.more} more on your PC.` }));
+    }
+
+    function commitsScreen(tabId) {
+      const t = S.view?.tabs?.find(x => x.id === tabId);
+      const back = `#/tab/${encodeURIComponent(tabId)}`;
+      const scroll = h('div', { class: 'scroll' });
+      const bar = () => topbar({ back, backLabel: 'Conversation' });
+      const el = h('div', { class: 'screen' }, bar(), h('div', { class: 'offline-slot' }), scroll);
+      const head = h('div', { class: 'tab-head' }, h('h2', { class: 'tab-title', text: t?.title || 'Commits' }));
+      const list = h('div', { class: 'files' });
+      scroll.append(head, list);
+      let asked = false;
+      async function load() {
+        asked = true;
+        list.replaceChildren(h('div', { class: 'loading small' }, D.crab({ px: 2.5, state: 'working' }), h('p', { text: 'Reading the commits…' })));
+        const r = await N.post('commits', { tabId }, { timeoutMs: 60000 });
+        if (!r.ok) { list.replaceChildren(h('div', { class: 'empty' }, h('p', { text: r.error || 'Your PC didn’t answer.' }))); return; }
+        head.replaceChildren(h('h2', { class: 'tab-title', text: t?.title || 'Commits' }),
+          h('p', { class: 'muted' }, h('span', { class: 'mono', text: r.branch }), ` since it left ${r.base} · ${L.plural(r.commits.length, 'commit')}${r.more ? '+' : ''}`),
+          h('p', { class: 'muted small', text: 'Only what’s committed. See everything shows uncommitted work too.' }));
+        list.replaceChildren();
+        if (!r.commits.length) { list.append(h('div', { class: 'empty' }, h('p', { text: 'No commits on this branch yet.' }))); return; }
+        for (const c of r.commits) {
+          const body = h('div', { class: 'file-body' });
+          const det = h('details', { class: 'file commit' },
+            h('summary', {}, h('span', { class: 'mono commit-sha', text: c.short }), h('span', { class: 'commit-subject', text: c.subject || '(no message)' }), h('span', { class: 'muted small', text: c.at ? L.ago(c.at) : '' })),
+            body);
+          det.addEventListener('toggle', () => { if (det.open && !det.classList.contains('loaded')) { det.classList.add('loaded'); commitBody(tabId, c.sha, body); } });
+          list.append(det);
+        }
+        if (r.more) list.append(h('p', { class: 'muted small pad', text: 'Older ones are on your PC.' }));
+      }
+      const update = () => {
+        el.replaceChild(bar(), el.firstChild);
+        el.querySelector('.offline-slot').replaceChildren(offlineBanner() || '');
+        if (!asked && live()) load();
+      };
+      update();
+      return { el, update, title: 'Commits' };
+    }
+
     // ---------------------------------------------------------------- checks, with Fix it
 
     const details = new Map(); // `${tabId}:${after}:${status}` -> what the PC said, or a promise of it
@@ -302,6 +377,6 @@
       });
     }
 
-    return { searchRow, awayCard, onView, findScreen, historyScreen, pastScreen, branchScreen, checksCard };
+    return { searchRow, awayCard, onView, findScreen, historyScreen, pastScreen, branchScreen, commitsScreen, checksCard };
   };
 })(window);

@@ -3,7 +3,7 @@
    shared), and Look over my changes. pocket.js hands in what it shares. */
 'use strict';
 (function (root) {
-  root.PocketNew = ({ S, L, N, h, icon, go, toast, act, actButton, voiceButton, photoButton, later }) => {
+  root.PocketNew = ({ S, L, N, h, icon, go, toast, act, actButton, voiceButton, photoButton, pasteButton, later }) => {
     // ---------------------------------------------------------------- the mode a message runs in
 
     const MODE_NAME = { ask: 'Ask first', smart: 'Smart', acceptEdits: 'Auto-edit', plan: 'Plan only', autonomous: 'Autonomous' };
@@ -124,7 +124,7 @@
           later.savedRow(text),
           prefill.shared ? h('p', { class: 'flag' }, icon('warn'), h('span', { text: 'Shared from another app. Read it through before you send him off with it.' })) : null,
           text,
-          h('div', { class: 'task-tools' }, voiceButton(text), photoButton(photos, strip, { given: prefill.photos || [] })),
+          (() => { const pics = photoButton(photos, strip, { given: prefill.photos || [] }); return h('div', { class: 'task-tools' }, voiceButton(text), pics, pasteButton(text, pics)); })(),
           strip,
           h('label', { class: 'mode-row' }, h('span', { text: 'Mode' }), mode),
           (S.view?.models || []).length || (S.view?.locals || []).length ? h('label', { class: 'mode-row' }, h('span', { text: 'Model' }), model) : null,

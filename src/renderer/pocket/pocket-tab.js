@@ -257,7 +257,7 @@
         const tools = [];
         if (S.view?.allow?.files) tools.push(h('a', { class: 'btn ghost slim', href: `#/files/${encodeURIComponent(tabId)}/` }, icon('folder'), h('span', { class: 'btn-label', text: 'Files' })));
         // The whole branch against where it started: what Bring it home would bring (pocket-find.js).
-        if (t.copy) tools.push(h('a', { class: 'btn ghost slim', href: `#/branch/${encodeURIComponent(tabId)}` }, icon('files'), h('span', { class: 'btn-label', text: 'See everything' })));
+        if (t.copy) tools.push(h('a', { class: 'btn ghost slim', href: `#/branch/${encodeURIComponent(tabId)}` }, icon('files'), h('span', { class: 'btn-label', text: 'See everything' })), h('a', { class: 'btn ghost slim', href: `#/commits/${encodeURIComponent(tabId)}` }, icon('files'), h('span', { class: 'btn-label', text: 'Commits' })));
         if (['review', 'finished'].includes(t.standing) && t.outcome !== 'error') tools.push(h('button', { type: 'button', class: 'btn ghost slim', onclick: () => shareTurn(t) }, icon('share'), h('span', { class: 'btn-label', text: 'Share' })));
         if (canAct()) tools.push(h('button', { type: 'button', class: 'btn ghost slim', 'aria-label': 'Rename, effort, look over or close', onclick: () => openSheet(tabMenu(tabId, t)) }, icon('more'), h('span', { class: 'btn-label', text: 'Options' })));
         const awake = awakeButton();

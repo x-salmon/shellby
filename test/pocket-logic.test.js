@@ -134,6 +134,8 @@ test('the hash says which screen, and anything odd is the beach', () => {
   assert.deepEqual(L.route('#/diff/t1/a1b2'), { name: 'diff', tabId: 't1', after: 'a1b2' });
   assert.deepEqual(L.route('#/queue'), { name: 'queue' });
   assert.deepEqual(L.route('#/branch/t1'), { name: 'branch', tabId: 't1' });
+  assert.deepEqual(L.route('#/commits/t1'), { name: 'commits', tabId: 't1' });
+  assert.deepEqual(L.route('#/commits/..'), { name: 'beach' });
   assert.deepEqual(L.route('#/past/abc-1'), { name: 'past', id: 'abc-1' });
   assert.deepEqual(L.route('#/past/../x'), { name: 'beach' });
   assert.deepEqual(L.route('#/find'), { name: 'find' });

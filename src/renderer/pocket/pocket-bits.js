@@ -231,7 +231,45 @@
         draw();
       }
       const b = h('button', { type: 'button', class: 'btn ghost slim', onclick: () => pick.click() }, icon('camera'), h('span', { class: 'btn-label', text: 'Picture' }));
-      return h('span', {}, b, pick);
+      const wrap = h('span', {}, b, pick);
+      // Paste hands its pictures in here, as if they'd been picked.
+      /** @type {any} */ (wrap).addPhoto = add;
+      return wrap;
+    }
+
+    // Paste: what you copied, into the task. iPhone web apps can't be shared into,
+    // so copying in the other app and pasting here is the way across.
+    function pasteButton(box, photos) {
+      const cb = navigator.clipboard;
+      if (!cb || (!cb.read && !cb.readText)) return null;
+      const refused = () => toast('Shellby wasn’t allowed to read what you copied. Press Paste again and choose Allow, or long-press the box and paste there.', { tone: 'warn', ms: 5600 });
+      const putText = t => {
+        const said = String(t || '').trim();
+        if (!said) return false;
+        box.value = `${box.value ? `${box.value.trimEnd()}\n` : ''}${said}`.slice(0, 4000);
+        box.dispatchEvent(new Event('input'));
+        return true;
+      };
+      const b = h('button', { type: 'button', class: 'btn ghost slim' }, icon('paste'), h('span', { class: 'btn-label', text: 'Paste' }));
+      b.addEventListener('click', async () => {
+        let got = false;
+        try {
+          if (cb.read) {
+            for (const item of await cb.read()) {
+              const pic = item.types.find(t => t.startsWith('image/'));
+              if (pic && photos?.addPhoto) { photos.addPhoto(await item.getType(pic)); got = true; continue; }
+              if (item.types.includes('text/plain')) got = putText(await (await item.getType('text/plain')).text()) || got;
+            }
+          } else got = putText(await cb.readText());
+        } catch (err) {
+          if (err?.name === 'NotAllowedError' || err?.name === 'SecurityError') { refused(); return; }
+          // read() can't take this kind of thing on some phones: plain text may still come.
+          try { got = cb.readText ? putText(await cb.readText()) : false; } catch { refused(); return; }
+        }
+        if (!got) toast('There’s nothing copied to paste.');
+        else buzz(8);
+      });
+      return b;
     }
 
 
@@ -294,6 +332,6 @@
       },
     };
 
-    return { questionSheet, planSheet, usageDetail, shareTurn, voiceButton, photoButton, takeShared, wake };
+    return { questionSheet, planSheet, usageDetail, shareTurn, voiceButton, photoButton, pasteButton, takeShared, wake };
   };
 })(window);
