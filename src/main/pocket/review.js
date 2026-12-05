@@ -22,6 +22,7 @@ const checks = require('../checks');
 const { rank, textOf } = require('../history/search');
 const { git, checkWorktree } = require('../worktrees');
 const { line, clip, phoneItems } = require('./view');
+const { SECRET } = require('./extras');
 
 const PAGE = 10;                      // search results a page
 const HISTORY_PAGE = 30;              // a project's conversations a page
@@ -36,6 +37,12 @@ const MAX_PATCH = 200000;             // a phone needs a page or two, not a whol
 const BRANCH_CACHE_MS = 30 * 1000;    // the branch's snapshot, kept while its files are tapped through
 const MAX_COMMITS = 100;              // commits listed on a branch, newest first
 const SHA_RE = /^[0-9a-f]{40,64}$/;
+const COMMITS_CACHE_MS = 30 * 1000;   // a branch's commit list, kept while they're tapped through
+const SECRET_SAYS = 'That file may hold secrets, so it stays on your PC.';
+// The branch by its full name, so a tag or a remote called the same can't stand in for it.
+const headRef = name => `refs/heads/${name}`;
+// What the phone may see of a diff: likely secrets are named in hidden, never shown.
+const shown = files => files.filter(f => !SECRET.test(f.path));
 
 const ok = extra => ({ ok: true, ...extra });
 const no = error => ({ ok: false, error });
@@ -262,11 +269,24 @@ function createPocketReview(d, { projects, prompts, reply, maxText = 4000, now =
 
   // Only a copy in Shellby's own folder, as ipc/repo.js allows: a History entry
   // edited by hand can't point this at some other worktree of yours.
-  function copyOf(tab) {
+  // And only one that is a worktree of the repository it names (w.root), as ipc/repo.js checks.
+  async function copyOf(tab) {
     const w = tab?.worktree;
     if (!w || checkWorktree(w)) return null;
     const home = path.resolve(d.worktreeHome()).toLowerCase() + path.sep;
-    return path.resolve(w.path).toLowerCase().startsWith(home) ? w : null;
+    if (!path.resolve(w.path).toLowerCase().startsWith(home)) return null;
+    return (await sameRepo(w.path, w.root)) ? w : null;
+  }
+
+  async function commonDir(dir) {
+    if (!fs.existsSync(dir)) return null;
+    const r = await git(dir, ['rev-parse', '--path-format=absolute', '--git-common-dir'], { timeout: 5000 });
+    return r.ok ? path.resolve(r.out.trim()).toLowerCase() : null;
+  }
+
+  async function sameRepo(a, b) {
+    const [x, y] = await Promise.all([commonDir(a), commonDir(b)]);
+    return !!x && x === y;
   }
 
   // Where the branch stands against where it started: the commit it left the
@@ -274,7 +294,7 @@ function createPocketReview(d, { projects, prompts, reply, maxText = 4000, now =
   // (as Bring it home commits it). -> { base, tree, files, added, removed } | { error }
   async function standing(w) {
     if (!fs.existsSync(w.path)) return { error: 'The copy is gone (deleted outside Shellby).' };
-    const mb = await git(w.root, ['merge-base', w.base, w.branch], { timeout: 15000 });
+    const mb = await git(w.root, ['merge-base', '--end-of-options', w.base, headRef(w.branch)], { timeout: 15000 });
     const base = mb.ok ? mb.out.trim() : '';
     if (!/^[0-9a-f]{40,64}$/.test(base)) return { error: `Couldn't find where ${w.branch} left ${w.base}.` };
     const snap = await changes.snapshot(w.path, null, { hooks: false, noFetch: true });
@@ -296,9 +316,10 @@ function createPocketReview(d, { projects, prompts, reply, maxText = 4000, now =
   async function branch({ tabId, file }) {
     const tab = tabOf(tabId);
     if (!tab) return no('That conversation has closed.');
-    const w = copyOf(tab);
+    const w = await copyOf(tab);
     if (!w) return no('That conversation has no copy of its own.');
     const want = typeof file === 'string' ? file.slice(0, 500) : null;
+    if (want && SECRET.test(want)) return no(SECRET_SAYS);
     let s = branches.get(tab.id);
     if (!s || s.w !== w || now() - s.at > BRANCH_CACHE_MS) {
       const r = await standing(w);
@@ -307,14 +328,16 @@ function createPocketReview(d, { projects, prompts, reply, maxText = 4000, now =
       branches.set(tab.id, s);
       while (branches.size > 20) branches.delete(branches.keys().next().value);
     }
-    if (want && !s.files.some(f => f.path === want)) return no("That file isn't on this branch.");
+    const visible = shown(s.files);
+    if (want && !visible.some(f => f.path === want)) return no("That file isn't on this branch.");
     const head = {
-      branch: line(w.branch, 120), base: line(w.base, 120), added: s.added, removed: s.removed, more: Math.max(0, s.files.length - MAX_FILES),
-      files: s.files.slice(0, MAX_FILES).map(f => ({ path: line(f.path, 300), added: f.added, removed: f.removed, binary: f.binary })),
+      branch: line(w.branch, 120), base: line(w.base, 120), added: s.added, removed: s.removed, more: Math.max(0, visible.length - MAX_FILES),
+      hidden: s.files.length - visible.length,
+      files: visible.slice(0, MAX_FILES).map(f => ({ path: line(f.path, 300), added: f.added, removed: f.removed, binary: f.binary })),
     };
-    if (!want && s.files.length > 3) return ok(head); // the phone asks for each file as it's opened, as See the changes does
-    if (!s.files.length) return ok({ ...head, patch: '', truncated: false });
-    const p = await changes.patchFor({ root: w.root, before: s.base, after: s.tree, ...(want ? { file: want } : {}) }, { noFetch: true });
+    if (!want && visible.length > 3) return ok(head); // the phone asks for each file as it's opened, as See the changes does
+    if (!visible.length) return ok({ ...head, patch: '', truncated: false });
+    const p = await changes.patchFor({ root: w.root, before: s.base, after: s.tree, ...(want ? { file: want } : { paths: visible.map(f => f.path) }) }, { noFetch: true });
     if (p.error) return no(p.error);
     const patch = String(p.patch || '');
     return ok({ ...head, patch: patch.slice(0, MAX_PATCH), truncated: !!p.truncated || patch.length > MAX_PATCH });
@@ -322,14 +345,16 @@ function createPocketReview(d, { projects, prompts, reply, maxText = 4000, now =
 
   // ---- the branch's commits, one at a time
 
-  /** The commits on w.branch since it left w.base, newest first. -> { base, list, more } | { error } */
+  const commitCache = new Map(); // tabId -> { at, w, base, list, more }
+
+  /** The commits on w.branch since it left w.base, newest first, merges left out. -> { base, list, more } | { error } */
   async function commitList(w) {
     if (!fs.existsSync(w.path)) return { error: 'The copy is gone (deleted outside Shellby).' };
-    const mb = await git(w.root, ['merge-base', w.base, w.branch], { timeout: 15000 });
+    const mb = await git(w.root, ['merge-base', '--end-of-options', w.base, headRef(w.branch)], { timeout: 15000 });
     const base = mb.ok ? mb.out.trim() : '';
     if (!SHA_RE.test(base)) return { error: `Couldn't find where ${w.branch} left ${w.base}.` };
     // Arguments, never a shell; --end-of-options keeps a branch named like a flag a name.
-    const r = await git(w.root, ['log', '--no-color', '--format=%H%x1f%ct%x1f%s', `--max-count=${MAX_COMMITS + 1}`, '--end-of-options', `${base}..${w.branch}`], { timeout: 15000 });
+    const r = await git(w.root, ['log', '--no-color', '--no-merges', '--format=%H%x1f%ct%x1f%s', `--max-count=${MAX_COMMITS + 1}`, '--end-of-options', `${base}..${headRef(w.branch)}`], { timeout: 15000 });
     if (!r.ok) return { error: "Couldn't read the branch's commits." };
     const list = parseCommits(r.out);
     return { base, list: list.slice(0, MAX_COMMITS), more: list.length > MAX_COMMITS };
@@ -338,10 +363,16 @@ function createPocketReview(d, { projects, prompts, reply, maxText = 4000, now =
   async function commits({ tabId, sha, file }) {
     const tab = tabOf(tabId);
     if (!tab) return no('That conversation has closed.');
-    const w = copyOf(tab);
+    const w = await copyOf(tab);
     if (!w) return no('That conversation has no copy of its own.');
-    const c = await commitList(w);
-    if (c.error || !c.list) return no(c.error || "Couldn't read the branch's commits.");
+    let c = commitCache.get(tab.id);
+    if (!c || c.w !== w || now() - c.at > COMMITS_CACHE_MS) {
+      const r = await commitList(w);
+      if (r.error || !r.list) return no(r.error || "Couldn't read the branch's commits.");
+      c = { at: now(), w, base: r.base, list: r.list, more: r.more };
+      commitCache.set(tab.id, c);
+      while (commitCache.size > 20) commitCache.delete(commitCache.keys().next().value);
+    }
     const head = { branch: line(w.branch, 120), base: line(w.base, 120), more: c.more };
     if (sha == null) return ok({ ...head, commits: c.list });
     // Only a commit this branch has: the phone can't name any other object.
@@ -349,17 +380,19 @@ function createPocketReview(d, { projects, prompts, reply, maxText = 4000, now =
     if (!pick) return no("That commit isn't on this branch.");
     const stat = await git(w.root, ['diff', '--numstat', '--no-renames', `${pick.sha}^`, pick.sha], { timeout: 30000 });
     if (!stat.ok) return no("Couldn't read that commit.");
-    const files = parseNumstat(stat.out);
+    const all = parseNumstat(stat.out);
+    const files = shown(all);
     const want = typeof file === 'string' ? file.slice(0, 500) : null;
+    if (want && SECRET.test(want)) return no(SECRET_SAYS);
     if (want && !files.some(f => f.path === want)) return no("That file isn't in that commit.");
     const added = files.reduce((n, f) => n + f.added, 0), removed = files.reduce((n, f) => n + f.removed, 0);
-    const out = { ...head, commit: pick, added, removed, more: Math.max(0, files.length - MAX_FILES), files: files.slice(0, MAX_FILES).map(f => ({ ...f, path: line(f.path, 300) })) };
+    const out = { ...head, commit: pick, added, removed, hidden: all.length - files.length, more: Math.max(0, files.length - MAX_FILES), files: files.slice(0, MAX_FILES).map(f => ({ ...f, path: line(f.path, 300) })) };
     if (!want && files.length > 3) return ok(out);
     if (!files.length) return ok({ ...out, patch: '', truncated: false });
     const parent = await git(w.root, ['rev-parse', '--verify', '--end-of-options', `${pick.sha}^`], { timeout: 15000 });
     const before = parent.ok ? parent.out.trim() : '';
     if (!SHA_RE.test(before)) return no("Couldn't read that commit.");
-    const p = await changes.patchFor({ root: w.root, before, after: pick.sha, ...(want ? { file: want } : {}) }, { noFetch: true });
+    const p = await changes.patchFor({ root: w.root, before, after: pick.sha, ...(want ? { file: want } : { paths: files.map(f => f.path) }) }, { noFetch: true });
     if (p.error) return no(p.error);
     const patch = String(p.patch || '');
     return ok({ ...out, patch: patch.slice(0, MAX_PATCH), truncated: !!p.truncated || patch.length > MAX_PATCH });

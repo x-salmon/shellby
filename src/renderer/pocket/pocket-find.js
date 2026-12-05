@@ -217,6 +217,7 @@
           list.append(det);
         }
         if (r.more) list.append(h('p', { class: 'muted small pad', text: `And ${r.more} more on your PC.` }));
+        if (r.hidden) list.append(h('p', { class: 'muted small pad', text: `${L.plural(r.hidden, 'file')} that may hold secrets stay on your PC.` }));
       }
       const update = () => {
         el.replaceChild(bar(), el.firstChild);
@@ -242,8 +243,9 @@
       body.replaceChildren(h('p', { class: 'muted small pad', text: 'Loading…' }));
       const r = await N.post('commits', { tabId, sha }, { timeoutMs: 60000 });
       if (!r.ok) { body.replaceChildren(h('p', { class: 'warn small pad', text: r.error || "Couldn't read that commit." })); return; }
-      if (!r.files.length) { body.replaceChildren(h('p', { class: 'muted small pad', text: 'No file changes.' })); return; }
-      if (typeof r.patch === 'string') { patchInto(body, r); return; }
+      const kept = r.hidden ? h('p', { class: 'muted small pad', text: `${L.plural(r.hidden, 'file')} that may hold secrets stay on your PC.` }) : null;
+      if (!r.files.length) { body.replaceChildren(kept || h('p', { class: 'muted small pad', text: 'No file changes.' })); return; }
+      if (typeof r.patch === 'string') { patchInto(body, r); if (kept) body.append(kept); return; }
       body.replaceChildren();
       for (const f of r.files) {
         const fb = h('div', { class: 'file-body' });
@@ -261,6 +263,7 @@
         body.append(det);
       }
       if (r.more) body.append(h('p', { class: 'muted small pad', text: `And ${r.more} more on your PC.` }));
+      if (kept) body.append(kept);
     }
 
     function commitsScreen(tabId) {

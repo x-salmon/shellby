@@ -295,3 +295,34 @@ test('parseCommits and parseNumstat read what git prints', () => {
     { path: 'logo.png', added: 0, removed: 0, binary: true },
   ]);
 });
+
+test('Commits and See everything keep likely secrets on the PC', async () => {
+  let repo;
+  try { repo = repoWithCopy(); } catch (err) { test.skip(`git is not here: ${err.message}`); return; }
+  fs.writeFileSync(path.join(repo.w.path, '.env'), 'API_KEY=hunter2');
+  fs.writeFileSync(path.join(repo.w.path, 'f.txt'), 'fine');
+  git(repo.w.path, 'add', '.env', 'f.txt');
+  git(repo.w.path, 'commit', '-q', '-m', 'feat: config');
+  const { x, d } = reviewFor({ entries: [entry('t1')], tabs: [tab('t1', { worktree: repo.w })] });
+  d.worktreeHome = () => repo.home;
+  const list = await x.actions.commits({ tabId: 't1' });
+  const one = await x.actions.commits({ tabId: 't1', sha: list.commits[0].sha });
+  assert.equal(one.ok, true, one.error);
+  assert.deepEqual(one.files.map(f => f.path), ['f.txt']);
+  assert.equal(one.hidden, 1);
+  assert.ok(!one.patch.includes('hunter2'));
+  assert.match((await x.actions.commits({ tabId: 't1', sha: list.commits[0].sha, file: '.env' })).error, /may hold secrets/);
+  const all = await x.actions.branch({ tabId: 't1' });
+  assert.ok(!all.files.some(f => f.path === '.env'));
+  assert.equal(all.hidden, 1);
+  assert.match((await x.actions.branch({ tabId: 't1', file: '.env' })).error, /may hold secrets/);
+});
+
+test('a copy that names some other repository as its root is not this one’s', async () => {
+  let repo, other;
+  try { repo = repoWithCopy(); other = repoWithCopy(); } catch (err) { test.skip(`git is not here: ${err.message}`); return; }
+  const { x, d } = reviewFor({ entries: [entry('t1')], tabs: [tab('t1', { worktree: { ...repo.w, root: other.root } })] });
+  d.worktreeHome = () => repo.home;
+  assert.match((await x.actions.commits({ tabId: 't1' })).error, /no copy/);
+  assert.match((await x.actions.branch({ tabId: 't1' })).error, /no copy/);
+});

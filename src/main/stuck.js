@@ -15,23 +15,26 @@ const signature = item => `${String(item.name ?? '')}\n${String(item.detail ?? i
  * where stuck = { tabId, reason: 'repeat' | 'quiet', tool?, times?, minutes? }.
  * @param {{ now?: () => number, repeats?: number, quietMs?: number }} [o] */
 function createStuckWatch({ now = Date.now, repeats = STUCK_REPEATS, quietMs = STUCK_QUIET_MS } = {}) {
-  /** @type {Map<string, { counts: Map<string, number>, last: number, told: boolean }>} */
+  /** @type {Map<string, { counts: Map<string, number>, open: Set<string>, last: number, told: boolean }>} */
   const turns = new Map();
 
   const turnOf = tabId => {
     let t = turns.get(tabId);
-    if (!t) { t = { counts: new Map(), last: now(), told: false }; turns.set(tabId, t); }
+    if (!t) { t = { counts: new Map(), open: new Set(), last: now(), told: false }; turns.set(tabId, t); }
     return t;
   };
 
   function onItem(tabId, item) {
     if (!item || typeof item !== 'object' || !tabId) return null;
-    if (item.kind === 'user') { turns.set(tabId, { counts: new Map(), last: now(), told: false }); return null; }
+    if (item.kind === 'user') { turns.set(tabId, { counts: new Map(), open: new Set(), last: now(), told: false }); return null; }
     if (item.kind === 'result') { turns.delete(tabId); return null; }
     // A helper's tools count too: one going round in circles keeps the turn going round with it.
     const t = turnOf(tabId);
     t.last = now();
+    // A tool still running (a long build, a test run) is him at work, not him stuck.
+    if (item.kind === 'tool_result') { t.open.delete(String(item.id ?? '')); return null; }
     if (item.kind !== 'tool') return null;
+    if (item.id) t.open.add(String(item.id));
     const key = signature(item);
     const times = (t.counts.get(key) || 0) + 1;
     t.counts.set(key, times);
@@ -50,7 +53,7 @@ function createStuckWatch({ now = Date.now, repeats = STUCK_REPEATS, quietMs = S
     for (const tabId of busy) {
       const t = turns.get(tabId);
       if (!t || t.told) continue;
-      if (waiting(tabId)) { t.last = at; continue; }
+      if (waiting(tabId) || t.open.size) { t.last = at; continue; }
       if (at - t.last < quietMs) continue;
       t.told = true;
       out.push({ tabId, reason: 'quiet', minutes: Math.round((at - t.last) / 60000) });

@@ -65,10 +65,22 @@ test('anything new keeps it from looking stuck, and a turn no longer busy is dro
   assert.deepEqual(w.sweep(['t1']), [], 'forgotten once it stopped being busy');
 });
 
-test('the notification: its own event, off by the tick, and plain words', () => {
-  assert.equal(EVENTS.stuck.default, true);
+test('the notification: its own event, off until ticked (like health and ci), and plain words', () => {
+  assert.equal(EVENTS.stuck.default, false);
   const m = composeMessage({ kind: 'stuck', project: 'Fix the upload', body: stuckBody({ reason: 'repeat', tool: 'Ran', times: 6 }) });
   assert.equal(m.title, 'He looks stuck in Fix the upload');
   assert.match(m.body, /Ran, 6 times this turn/);
   assert.match(stuckBody({ reason: 'quiet', minutes: 15 }), /Nothing new for 15 minutes/);
+});
+
+test('a tool still running is him at work: no "quiet" until its result is in', () => {
+  const c = clock();
+  const w = createStuckWatch({ now: c.now });
+  w.onItem('t1', { kind: 'user', text: 'go' });
+  w.onItem('t1', { kind: 'tool', id: 'b1', name: 'Bash', detail: 'npm run build' });
+  c.add(STUCK_QUIET_MS * 2);
+  assert.deepEqual(w.sweep(['t1']), [], 'the build is still going');
+  w.onItem('t1', { kind: 'tool_result', id: 'b1' });
+  c.add(STUCK_QUIET_MS + 1000);
+  assert.equal(w.sweep(['t1']).length, 1, 'silent after it ended');
 });
