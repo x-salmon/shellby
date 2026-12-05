@@ -53,7 +53,7 @@ const ACTIONS = [
   'focus', 'routines', 'routine-run', 'routine-toggle', 'workflow-run', 'notes', 'note-add', 'note-tick',
   'wardrobe', 'wear', 'pet', 'files', 'file',
   // pocket/review.js
-  'find', 'project-history', 'past', 'away', 'checks', 'checks-fix', 'branch',
+  'find', 'project-history', 'past', 'away', 'checks', 'checks-fix', 'branch', 'commits',
   // pocket/later.js
   'held-edit', 'held-move', 'checks-run', 'branch-from',
   // pocket/quiet.js

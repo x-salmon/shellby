@@ -153,6 +153,30 @@ function createPocketNotices(d, { settings, devices, saveDevices, vapidKeys, wai
     return true;
   }
 
+  /**
+   * Continue on phone: the desk hands one conversation to every phone that may
+   * act on it (full rights, notifications on). A tap opens it there. Asked for
+   * there and then, so quiet hours and Guard my focus don't hold it.
+   * -> { ok, phones } | { ok: false, error }
+   */
+  function sendTab(tabId) {
+    if (!settings().enabled) return no('Shellby on your phone is off. Turn it on in Settings → Alerts → On your phone.');
+    if (!ID_RE.test(String(tabId ?? ''))) return no('Which conversation?');
+    const tab = d.manager?.tabs.get(tabId);
+    if (!tab) return no('That conversation has closed.');
+    const paired = devices();
+    if (!paired.length) return no('No phone is paired yet. Pair one in Settings → Alerts → On your phone.');
+    const targets = paired.filter(dv => dv.push && rightsOf(dv) === 'full');
+    if (!targets.length) return no('No phone that can carry on has notifications on. Turn them on in the app, on a phone with full rights.');
+    const keys = vapidKeys();
+    if (!keys) return no("Windows can't keep the notification key safe on this PC.");
+    sendToPhones(targets, {
+      title: 'Carry on here', body: String(tab.title || 'Your conversation').replace(/[\u0000-\u001f\u007f]+/g, ' ').slice(0, 200),
+      tag: `tab-${tabId}`, url: urlFor({ kind: 'handoff', tabId }), badge: waitingPrompts().length, at: Date.now(),
+    }, { keys, ttl: 30 * 60, urgency: 'high' });
+    return ok({ phones: targets.length });
+  }
+
   async function testPush() {
     const targets = devices().filter(dv => dv.push);
     if (!targets.length) return no('No paired phone has notifications on yet. Turn them on in the app.');
@@ -166,7 +190,7 @@ function createPocketNotices(d, { settings, devices, saveDevices, vapidKeys, wai
     return bad ? no(bad.gone ? 'That phone has turned notifications off.' : `It didn't go: ${bad.error || bad.status}`) : ok();
   }
 
-  return { notify, notifyPage, noticeWork, testPush, badge };
+  return { notify, notifyPage, noticeWork, testPush, sendTab, badge };
 }
 
 module.exports = { createPocketNotices, PUSH_SUBJECT, answerable, urlFor };

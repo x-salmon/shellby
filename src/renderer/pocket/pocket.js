@@ -121,11 +121,11 @@
   const { openSheet, closeSheet, confirmSheet } = window.PocketSheets({ S, h, reduced, sheetRoot, actButton });
   // Questions and plans, usage, sharing a moment, and speaking or snapping a task (pocket-bits.js).
   // What another app shared, and keeping the screen on while you watch, too.
-  const { questionSheet, planSheet, usageDetail, shareTurn, voiceButton, photoButton, takeShared, wake } = window.PocketBits({ S, L, D, N, h, icon, toast, buzz, act, actButton });
+  const { questionSheet, planSheet, usageDetail, shareTurn, voiceButton, photoButton, pasteButton, takeShared, wake } = window.PocketBits({ S, L, D, N, h, icon, toast, buzz, act, actButton });
   // The outbox for while the PC is away, saved prompts and reading aloud (pocket-later.js).
   const Later = window.PocketLater({ S, L, N, h, icon, toast, buzz, live, act, actButton, openSheet });
   // The mode and model pickers, New task and Look over my changes (pocket-new.js).
-  const { modePicker, newTaskSheet, lookOverSheet } = window.PocketNew({ S, L, N, h, icon, go, toast, act, actButton, voiceButton, photoButton, later: Later });
+  const { modePicker, newTaskSheet, lookOverSheet } = window.PocketNew({ S, L, N, h, icon, go, toast, act, actButton, voiceButton, photoButton, pasteButton, later: Later });
 
   /** A line for what a read-only phone can't press. */
   const lookOnly = () => h('p', { class: 'desk-only' }, icon('eye'), h('span', { text: LOOK_ONLY }));
@@ -371,7 +371,7 @@
     }
     if (r.name === 'tab') { Wide.tab(r.tabId); stream.watch(r.tabId); return; }
     if (r.name === 'page') { show(Pages.pageScreen(r.id)); stream.watch(null, r.id); return; }
-    stream.watch(r.name === 'diff' || r.name === 'branch' ? r.tabId : null);
+    stream.watch(r.name === 'diff' || r.name === 'branch' || r.name === 'commits' ? r.tabId : null);
     if (r.name === 'prompt') show(promptScreen(r.tabId, r.requestId));
     else if (r.name === 'diff') show(diffScreen(r.tabId, r.after));
     else if (r.name === 'queue') show(queueScreen());
@@ -386,6 +386,7 @@
     else if (r.name === 'project-history') show(Find.historyScreen());
     else if (r.name === 'past') show(Find.pastScreen(r.id));
     else if (r.name === 'branch') show(Find.branchScreen(r.tabId));
+    else if (r.name === 'commits') show(Find.commitsScreen(r.tabId));
     else if (r.name === 'pages') show(Pages.pagesScreen());
     else if (r.name === 'phone') show(phoneScreen());
     else Wide.beach();

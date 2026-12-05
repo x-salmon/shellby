@@ -10,6 +10,7 @@
 //   checks      a conversation's last checks, command by command, with the tail of what failed
 //   checks-fix  a reply asking Claude to fix them, through the phone's own reply path
 //   branch      a copy's whole branch against where it started: what Bring it home would bring
+//   commits     the commits on a copy's branch since it started, and one commit's diff
 //
 // Nothing here takes a path from the phone. A conversation is named by its id,
 // a project by one from the list the phone was given, and a file by its place
@@ -33,6 +34,8 @@ const MAX_TAIL = 3000;
 const MAX_FILES = 60;                 // files named in a branch's diff
 const MAX_PATCH = 200000;             // a phone needs a page or two, not a whole refactor
 const BRANCH_CACHE_MS = 30 * 1000;    // the branch's snapshot, kept while its files are tapped through
+const MAX_COMMITS = 100;              // commits listed on a branch, newest first
+const SHA_RE = /^[0-9a-f]{40,64}$/;
 
 const ok = extra => ({ ok: true, ...extra });
 const no = error => ({ ok: false, error });
@@ -317,8 +320,74 @@ function createPocketReview(d, { projects, prompts, reply, maxText = 4000, now =
     return ok({ ...head, patch: patch.slice(0, MAX_PATCH), truncated: !!p.truncated || patch.length > MAX_PATCH });
   }
 
-  const actions = { find, 'project-history': history, past, away, checks: checksOf, 'checks-fix': fixChecks, branch };
+  // ---- the branch's commits, one at a time
+
+  /** The commits on w.branch since it left w.base, newest first. -> { base, list, more } | { error } */
+  async function commitList(w) {
+    if (!fs.existsSync(w.path)) return { error: 'The copy is gone (deleted outside Shellby).' };
+    const mb = await git(w.root, ['merge-base', w.base, w.branch], { timeout: 15000 });
+    const base = mb.ok ? mb.out.trim() : '';
+    if (!SHA_RE.test(base)) return { error: `Couldn't find where ${w.branch} left ${w.base}.` };
+    // Arguments, never a shell; --end-of-options keeps a branch named like a flag a name.
+    const r = await git(w.root, ['log', '--no-color', '--format=%H%x1f%ct%x1f%s', `--max-count=${MAX_COMMITS + 1}`, '--end-of-options', `${base}..${w.branch}`], { timeout: 15000 });
+    if (!r.ok) return { error: "Couldn't read the branch's commits." };
+    const list = parseCommits(r.out);
+    return { base, list: list.slice(0, MAX_COMMITS), more: list.length > MAX_COMMITS };
+  }
+
+  async function commits({ tabId, sha, file }) {
+    const tab = tabOf(tabId);
+    if (!tab) return no('That conversation has closed.');
+    const w = copyOf(tab);
+    if (!w) return no('That conversation has no copy of its own.');
+    const c = await commitList(w);
+    if (c.error || !c.list) return no(c.error || "Couldn't read the branch's commits.");
+    const head = { branch: line(w.branch, 120), base: line(w.base, 120), more: c.more };
+    if (sha == null) return ok({ ...head, commits: c.list });
+    // Only a commit this branch has: the phone can't name any other object.
+    const pick = typeof sha === 'string' ? c.list.find(x => x.sha === sha) : null;
+    if (!pick) return no("That commit isn't on this branch.");
+    const stat = await git(w.root, ['diff', '--numstat', '--no-renames', `${pick.sha}^`, pick.sha], { timeout: 30000 });
+    if (!stat.ok) return no("Couldn't read that commit.");
+    const files = parseNumstat(stat.out);
+    const want = typeof file === 'string' ? file.slice(0, 500) : null;
+    if (want && !files.some(f => f.path === want)) return no("That file isn't in that commit.");
+    const added = files.reduce((n, f) => n + f.added, 0), removed = files.reduce((n, f) => n + f.removed, 0);
+    const out = { ...head, commit: pick, added, removed, more: Math.max(0, files.length - MAX_FILES), files: files.slice(0, MAX_FILES).map(f => ({ ...f, path: line(f.path, 300) })) };
+    if (!want && files.length > 3) return ok(out);
+    if (!files.length) return ok({ ...out, patch: '', truncated: false });
+    const parent = await git(w.root, ['rev-parse', '--verify', '--end-of-options', `${pick.sha}^`], { timeout: 15000 });
+    const before = parent.ok ? parent.out.trim() : '';
+    if (!SHA_RE.test(before)) return no("Couldn't read that commit.");
+    const p = await changes.patchFor({ root: w.root, before, after: pick.sha, ...(want ? { file: want } : {}) }, { noFetch: true });
+    if (p.error) return no(p.error);
+    const patch = String(p.patch || '');
+    return ok({ ...out, patch: patch.slice(0, MAX_PATCH), truncated: !!p.truncated || patch.length > MAX_PATCH });
+  }
+
+  const actions = { find, 'project-history': history, past, away, checks: checksOf, 'checks-fix': fixChecks, branch, commits };
   return { actions };
 }
 
-module.exports = { createPocketReview, gistOf, phoneEntry, sinceThen, fixText, tailOf, PAGE, HISTORY_PAGE, AWAY_MAX_MS };
+/** git log --format=%H%x1f%ct%x1f%s -> [{ sha, short, at, subject }]. Pure. */
+function parseCommits(out) {
+  const list = [];
+  for (const row of String(out || '').split('\n')) {
+    const [sha, ct, ...rest] = row.split('\x1f');
+    if (!SHA_RE.test(sha || '')) continue;
+    list.push({ sha, short: sha.slice(0, 7), at: Number(ct) * 1000 || null, subject: line(rest.join(' '), 200) });
+  }
+  return list;
+}
+
+/** git diff --numstat -> [{ path, added, removed, binary }]. Pure. */
+function parseNumstat(out) {
+  const files = [];
+  for (const row of String(out || '').split('\n')) {
+    const m = /^(\d+|-)\t(\d+|-)\t(.+)$/.exec(row.trimEnd());
+    if (m) files.push({ path: m[3], added: m[1] === '-' ? 0 : Number(m[1]), removed: m[2] === '-' ? 0 : Number(m[2]), binary: m[1] === '-' });
+  }
+  return files;
+}
+
+module.exports = { createPocketReview, parseCommits, parseNumstat, gistOf, phoneEntry, sinceThen, fixText, tailOf, PAGE, HISTORY_PAGE, AWAY_MAX_MS };

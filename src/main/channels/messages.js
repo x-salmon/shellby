@@ -15,6 +15,8 @@ const EVENTS = Object.freeze({
   queue: { label: 'A task you queued for the reset finished, with its result', default: true, priority: 'normal' },
   health: { label: 'Something is overheating or filling up', default: false, priority: 'high' },
   ci: { label: 'A build goes red or green', default: false, priority: 'normal' },
+  // A turn going round in circles, or silent for a long while (stuck.js): once a turn.
+  stuck: { label: 'He looks stuck', default: true, priority: 'normal' },
   // A workflow's own "tell me on my phone" step: asked for by name, so on by default.
   workflow: { label: 'A workflow sends you a message', default: true, priority: 'normal' },
   // Claude's own PushNotification tool: it decided this was worth a buzz.
@@ -23,7 +25,7 @@ const EVENTS = Object.freeze({
 
 const clip = (s, n) => String(s ?? '').replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
 
-const EMOJI = { asking: '🦀', done: '✅', limit: '😴', queue: '🌙', health: '🥵', ci: '🔴', workflow: '⚡', phone: '📱', claude: '🔔' };
+const EMOJI = { asking: '🦀', done: '✅', limit: '😴', queue: '🌙', health: '🥵', ci: '🔴', workflow: '⚡', stuck: '🌀', phone: '📱', claude: '🔔' };
 
 /**
  * One event -> what every provider sends.
@@ -110,6 +112,12 @@ function describeEvent(event) {
         ...base, tags: ['crab', 'iphone'],
         title: clip(e.title, MAX_TITLE) || 'Shellby',
         body: String(e.body ?? '').split('\n').map(l => clip(l, MAX_BODY)).filter(Boolean).join('\n').slice(0, MAX_BODY * 2),
+      };
+    case 'stuck':
+      return {
+        ...base, tags: ['crab', 'cyclone'],
+        title: project ? `He looks stuck in ${project}` : 'He looks stuck',
+        body: clip(e.body, MAX_BODY) || 'He may be going round in circles.',
       };
     case 'claude':
       return {

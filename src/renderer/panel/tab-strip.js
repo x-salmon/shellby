@@ -207,6 +207,7 @@
         h('span', { class: 'mi-check', text: '✎' }), h('span', { class: 'mi-title', text: 'Rename  (F2)' })),
       windowItem(tabId),
       handoffItem(tabId),
+      phoneItem(tabId),
       safeItem(tabId),
       h('button', { class: 'menu-item', role: 'menuitem', onclick: () => { SB.closeMenus(); SB.closeTab(tabId); } },
         h('span', { class: 'mi-check', text: '×' }), h('span', { class: 'mi-title', text: `Close  (${SB.shortcuts.primary('closeTab')})` })),
@@ -230,6 +231,19 @@
     return h('button', { class: 'menu-item', role: 'menuitem', onclick: () => { SB.closeMenus(); (back ? SB.pickUpHere : SB.continueInTerminal)(tabId); } },
       h('span', { class: 'mi-check', text: back ? '↩' : '›_' }), h('span', { class: 'mi-title', text: back ? 'Pick it up here' : 'Continue in a terminal' }));
   }
+
+  // Continue on phone: a notification on your paired phones that opens this conversation there (pocket/notices.js).
+  function phoneItem(tabId) {
+    if (!state.tabs.get(tabId)) return null;
+    return h('button', { class: 'menu-item', role: 'menuitem', title: 'A notification on your phone that opens this conversation', onclick: () => { SB.closeMenus(); SB.sendTabToPhone(tabId); } },
+      h('span', { class: 'mi-check', text: '📱' }), h('span', { class: 'mi-title', text: 'Continue on phone' }));
+  }
+
+  SB.sendTabToPhone = async (tabId) => {
+    const r = await api.sendTabToPhone(tabId).catch(() => null);
+    if (!r?.ok) return SB.toast(r?.error || "Couldn't reach your phone.", { ms: 6000 });
+    SB.toast(r.phones === 1 ? 'Sent to your phone. Tap the notification to carry on.' : `Sent to ${r.phones} phones. Tap the notification to carry on.`, { ms: 4000 });
+  };
 
   // ------------------------------------------------------------ safe mode (claude --safe-mode)
 

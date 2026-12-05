@@ -167,6 +167,8 @@ function registerSurroundingsIpc(ipcMain, d, { fetchImpl = undefined } = {}) {
   ipcMain.handle('pocket:pair', () => d.newPocketCode());
   ipcMain.handle('pocket:forget', (_e, id) => d.forgetPocketDevice(typeof id === 'string' ? id.slice(0, 40) : ''), [opt(text(300))]);
   ipcMain.handle('pocket:test', () => d.testPocketPush());
+  // Continue on phone, from a tab's menu: one conversation, to the phones that may carry it on.
+  ipcMain.handle('pocket:send-tab', (_e, tabId) => d.sendTabToPhone(tabId), [ID]);
 
   // ---- the desk lighting (rgb.js)
   ipcMain.handle('rgb:get', () => d.rgbView());

@@ -84,3 +84,28 @@ test('a page’s notify is a push named after the page, to every phone, and a ta
     assert.equal(sent.length, 2);
   } finally { restore(); }
 });
+
+test('Continue on phone: a push that opens the conversation, only to phones that may carry it on', () => {
+  const { n, sent, restore } = notices([
+    { id: 'a', rights: 'full', push: { endpoint: 'https://fcm.googleapis.com/a' } },
+    { id: 'b', rights: 'readonly', push: { endpoint: 'https://fcm.googleapis.com/b' } },
+    { id: 'c', rights: 'full', push: null },
+  ]);
+  try {
+    const r = n.sendTab('t1');
+    assert.deepEqual(r, { ok: true, phones: 1 });
+    assert.equal(sent.length, 1);
+    assert.ok(sent[0].to.endsWith('/a'));
+    assert.equal(sent[0].payload.url, '/#/tab/t1');
+    assert.equal(sent[0].payload.tag, 'tab-t1');
+    assert.match(n.sendTab('gone').error, /closed/);
+    assert.match(n.sendTab('../x').error, /Which conversation/);
+  } finally { restore(); }
+});
+
+test('Continue on phone says why when there is no phone to send to', () => {
+  let x = notices([]);
+  try { assert.match(x.n.sendTab('t1').error, /No phone is paired/); } finally { x.restore(); }
+  x = notices([{ id: 'b', rights: 'readonly', push: { endpoint: 'https://fcm.googleapis.com/b' } }]);
+  try { assert.match(x.n.sendTab('t1').error, /full rights/); } finally { x.restore(); }
+});

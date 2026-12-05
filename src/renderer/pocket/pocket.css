@@ -446,6 +446,8 @@ body.sheet-open .fab { opacity: 0; pointer-events: none; }
 .file summary { display: flex; gap: 10px; align-items: center; padding: 12px; cursor: pointer; list-style: none; }
 .file summary::-webkit-details-marker { display: none; }
 .file-path { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.commit-sha { flex: none; color: var(--sand-dim); }
+.commit-subject { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .file-name { margin: 10px 12px 6px; }
 .file-body { border-top: 1px solid var(--line); }
 .diff { background: var(--abyss); font: 400 0.7188rem/1.55 var(--font-mono); font-stretch: 87%; padding: 4px 0; }
