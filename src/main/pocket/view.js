@@ -16,6 +16,7 @@ const { standing } = require('../../renderer/panel/tab-sort');
 const { appDeskOnlyReason, appCaution, PLAN_MAX: MAX_PLAN, APP_SHOW_MAX } = require('../channels/replies');
 const { normalizeQuiet } = require('./quiet');
 const { normalizeRights } = require('./rights');
+const { batchKey } = require('./batch');
 const { validPicture } = require('../tool-pictures');
 const { originOf, MAX_PEERS } = require('../hub/peers');
 
@@ -118,7 +119,8 @@ function alwaysLabel(s) {
 }
 
 /** A permission prompt waiting on you. deskOnly: why the phone may only look (channels/replies.js). */
-function phonePrompt(p, titleOf) {
+/** @param {any} p @param {(id: string) => string | undefined} titleOf @param {(id: string) => string | null | undefined} [cwdOf] where its conversation runs */
+function phonePrompt(p, titleOf, cwdOf = () => null) {
   const deskOnly = appDeskOnlyReason(p);
   // Allowed from here all the same, once, with what the card can't show said first.
   const caution = deskOnly ? null : appCaution(p);
@@ -140,6 +142,10 @@ function phonePrompt(p, titleOf) {
     // The whole plan, to be read before it's approved (the phone keeps Approve shut until you reach the end).
     planText: p.toolName === 'ExitPlanMode' ? clip(p.plan ?? p.input?.plan, MAX_PLAN) || null : null,
     deskOnly,
+    // Allowed once, after reading what the card says it can't show: no swipe, no batch.
+    once: !!caution || !!p.warnings?.length,
+    // Prompts asking exactly the same thing share this (pocket/batch.js): "Allow all 3".
+    same: batchKey(p, cwdOf(p.tabId)),
     // Questions and plans are answered on their own sheets: no always-allow there.
     always: deskOnly || caution || ['AskUserQuestion', 'ExitPlanMode'].includes(p.toolName) ? null : alwaysLabel(suggestion),
   };
@@ -284,6 +290,7 @@ function phoneOthers(rows) {
 /** @param {Record<string, any>} [input] */
 function phoneView({ pc = '', pcs = [], tabs = [], prompts = [], crab = null, extras = {}, outlook = null, lastUsage = null, held = [], projects = [], skin = null, limits = null, pushKey = null, allow = null, focus = null, guard = null, rights = null, quiet = null, mode = null, models = [], model = null, locals = [], health = null, mood = null, host = null, others = [], now = Date.now() } = {}) {
   const titleOf = id => tabs.find(t => t.id === id)?.title;
+  const cwdOf = id => tabs.find(t => t.id === id)?.cwd;
   const order = id => STANDINGS.indexOf(id);
   const shown = tabs.slice(0, MAX_TABS).map(t => phoneTab(t, extras[t.id] || {}));
   // The panel's order: what's waiting on you first, then what's ready to look at.
@@ -299,7 +306,7 @@ function phoneView({ pc = '', pcs = [], tabs = [], prompts = [], crab = null, ex
       crew: (crab.crew || []).slice(0, 6).map(c => ({ label: line(c.label, 60), type: line(c.type, 40) })),
     } : { state: 'idle', work: null, say: null, crew: [] },
     tabs: sorted,
-    prompts: prompts.slice(0, 20).map(p => phonePrompt(p, titleOf)),
+    prompts: prompts.slice(0, 20).map(p => phonePrompt(p, titleOf, cwdOf)),
     usage: { ...phoneUsage(lastUsage, outlook, now), ...usageDetail(lastUsage, outlook, guard, now) },
     focus: phoneFocus(focus, now),
     mode: line(mode, 20) || null, // the desk's mode: where a new task's picker starts

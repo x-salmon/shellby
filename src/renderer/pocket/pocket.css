@@ -233,6 +233,18 @@ ul.plain li::marker { color: var(--coral); }
 }
 .ask.desk { border-color: rgba(255, 193, 94, .4); background: var(--reef); }
 .ask.sending { opacity: .7; }
+/* A swipe answers a plain prompt (pocket-ask.js swipeToAnswer): the list still scrolls up and down. */
+.ask.swipes { touch-action: pan-y; transition: transform .18s ease-out, border-color .12s; }
+.ask.swiping { transition: border-color .12s; }
+.ask.to-allow { border-color: var(--glass); }
+.ask.to-deny { border-color: var(--coral); }
+.swipe-hint { margin: 0; font-size: 12px; color: var(--sand-dim); text-align: center; }
+.ask.to-allow .swipe-hint { color: var(--glass); font-weight: 700; }
+.ask.to-deny .swipe-hint { color: var(--coral); font-weight: 700; }
+/* "Allow all 3": prompts asking exactly the same thing, over their cards. */
+.same-row { display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px dashed var(--glass); border-radius: 14px; }
+.same-what { margin: 0; display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
+.same-what code { font-family: var(--font-mono); font-size: 12px; color: var(--sand-dim); overflow-wrap: anywhere; }
 .ask.in-sheet { box-shadow: none; border: 0; background: transparent; padding: 0; animation: none; }
 .ask-head { display: flex; gap: 12px; align-items: center; }
 .ask-what { min-width: 0; }

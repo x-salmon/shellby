@@ -241,3 +241,21 @@ test("your other PCs: what's waiting there, each prompt marked with its PC, and 
   assert.deepEqual(v.phoneView({ others: rows }).others.length, 2);
   assert.deepEqual(v.phoneView({}).others, []);
 });
+
+test('a prompt says whether it is allowed once only, and what it shares with others asking the same', () => {
+  const here = () => 'C:/work/app';
+  const plain = v.phonePrompt({ tabId: 't', requestId: 'a', toolName: 'Bash', input: { command: 'npm test' } }, () => 'T', here);
+  const again = v.phonePrompt({ tabId: 'u', requestId: 'b', toolName: 'Bash', input: { command: 'npm test' } }, () => 'U', here);
+  const elsewhere = v.phonePrompt({ tabId: 'x', requestId: 'e', toolName: 'Bash', input: { command: 'npm test' } }, () => 'X', () => 'C:/work/other');
+  const warned = v.phonePrompt({ tabId: 't', requestId: 'c', toolName: 'Bash', input: { command: 'node b.js' }, runsCreated: ['b.js'] }, () => 'T', here);
+  const headsUp = v.phonePrompt({ tabId: 't', requestId: 'd', toolName: 'Bash', input: { command: 'rm -rf dist' }, warnings: ['It deletes files.'] }, () => 'T', here);
+  assert.notEqual(plain.same, elsewhere.same);
+  assert.equal(headsUp.once, true);
+  assert.equal(headsUp.same, null);
+  assert.equal(plain.once, false);
+  assert.equal(warned.once, true);
+  assert.equal(warned.same, null);
+  assert.equal(typeof plain.same, 'string');
+  assert.equal(plain.same, again.same);
+  assert.equal(v.phonePrompt({ tabId: 't', requestId: 'p', toolName: 'ExitPlanMode', input: {} }, () => 'T', here).same, null);
+});

@@ -310,3 +310,29 @@ test('pictures fold onto your message and onto the step that made them', () => {
   assert.equal(blocks[1].pics, 0);
   assert.deepEqual(blocks[2].tools.map(t => t.pics), [['a-0.png'], []]);
 });
+
+test('prompts asking the same thing on this PC group for Allow all, and nothing else does', () => {
+  const p = (requestId, same, more = {}) => ({ requestId, same, ...more });
+  const groups = L.sameGroups([p('a', 'k1'), p('b', 'k2'), p('c', 'k1'), p('d', null), p('e', 'k1', { pcId: 'pc2' }), p('f', 'k2', { pcId: 'pc2' }), null]);
+  assert.deepEqual(groups.map(g => g.map(x => x.requestId)), [['a', 'c']]);
+  assert.deepEqual(L.sameGroups(undefined), []);
+});
+
+test('a swipe answers past a third of the card, and up and down is a scroll', () => {
+  assert.equal(L.swipeAnswer(10, 40, 360), 'scroll');
+  assert.equal(L.swipeAnswer(100, 5, 360), 'none');   // 126 is the line on a 360 card
+  assert.equal(L.swipeAnswer(130, 5, 360), 'allow');
+  assert.equal(L.swipeAnswer(130, 70, 360), 'none');   // a diagonal drag lets go as nothing
+  assert.equal(L.swipeAnswer(-130, -66, 360), 'none');
+  assert.equal(L.swipeAnswer(-130, 5, 360), 'deny');
+  assert.equal(L.swipeAnswer(100, 0, 200), 'allow');   // a narrow card still needs 96
+  assert.equal(L.swipeAnswer(90, 0, 200), 'none');
+});
+
+test('only a plain prompt on a phone that may answer swipes', () => {
+  assert.equal(L.swipeable({}, true), true);
+  assert.equal(L.swipeable({ warnings: [] }, true), true);
+  assert.equal(L.SWIPE_EDGE_PX, 24);
+  assert.equal(L.swipeable({}, false), false);
+  for (const more of [{ deskOnly: 'x' }, { once: true }, { warnings: ['It deletes files.'] }, { questions: [] }, { planText: 'p' }, { pcId: 'pc2' }]) assert.equal(L.swipeable(more, true), false, JSON.stringify(more));
+});

@@ -34,17 +34,18 @@
       else if (pv?.kind === 'url') card.append(h('pre', { class: 'cmd', text: pv.url }));
       else if (pv?.file) card.append(h('div', { class: 'cmd-file', text: shortPath(pv.file) }));
       for (const w of p.warnings || []) card.append(h('p', { class: 'flag' }, icon('warn'), h('span', { text: `Heads up: ${w}` })));
+      const send = async decision => {
+        S.answering.set(p.requestId, decision);
+        const r = await answerAct(p, { tabId: p.tabId, requestId: p.requestId, decision });
+        if (!r.ok) { S.answering.delete(p.requestId); buzz(L.HAPTIC.fail); }
+        else buzz(decision === 'deny' ? L.HAPTIC.deny : L.HAPTIC.allow);
+        refresh();
+        if (r.ok) after?.();
+      };
       const answer = decision => actButton({
         label: decision === 'always' ? p.always : decision === 'allow' ? (sending === 'allow' ? 'Allowing…' : 'Allow') : (sending === 'deny' ? 'Denying…' : 'Deny'),
         cls: decision === 'allow' ? 'allow big' : decision === 'always' ? 'always' : 'big',
-        run: async () => {
-          S.answering.set(p.requestId, decision);
-          const r = await answerAct(p, { tabId: p.tabId, requestId: p.requestId, decision });
-          if (!r.ok) { S.answering.delete(p.requestId); buzz(L.HAPTIC.fail); }
-          else buzz(decision === 'deny' ? L.HAPTIC.deny : L.HAPTIC.allow);
-          refresh();
-          if (r.ok) after?.();
-        },
+        run: () => send(decision),
       });
       // A phone that may only look sees the prompt, and no way to answer it.
       if (!canAct()) {
@@ -69,7 +70,77 @@
       }
       card.append(h('div', { class: 'btns' }, answer('deny'), answer('allow')));
       if (p.always) card.append(answer('always'));
+      if (L.swipeable(p, canAct()) && !sending) swipeToAnswer(card, send);
       return card;
+    }
+
+    // Right to Allow, left to Deny, once it's past the line (pocket-logic.js swipeAnswer).
+    // The buttons stay: a swipe is a shortcut, never the only way. A start on a box that
+    // scrolls sideways (a long command, an edit) or on a button is left to it.
+    function swipeToAnswer(card, send) {
+      card.classList.add('swipes');
+      const hint = h('p', { class: 'swipe-hint', 'aria-hidden': 'true', text: 'Swipe right to allow, left to deny' });
+      card.append(hint);
+      /** @type {{ x: number, y: number, width: number } | null} */ let start = null;
+      /** @type {string | null} */ let going = null;
+      const reset = () => {
+        start = null;
+        card.classList.remove('swiping', 'to-allow', 'to-deny');
+        card.style.transform = '';
+      };
+      card.addEventListener('touchstart', e => {
+        if (e.touches.length !== 1 || e.touches[0].clientX < L.SWIPE_EDGE_PX || e.target.closest('pre, .diff, .edit-pv, button, a')) { start = null; return; }
+        start = { x: e.touches[0].clientX, y: e.touches[0].clientY, width: card.offsetWidth };
+        going = null;
+      }, { passive: true });
+      card.addEventListener('touchmove', e => {
+        if (!start) return;
+        const dx = e.touches[0].clientX - start.x;
+        const dy = e.touches[0].clientY - start.y;
+        if (!going) {
+          if (Math.max(Math.abs(dx), Math.abs(dy)) < L.SWIPE_START_PX) return;
+          going = Math.abs(dy) > Math.abs(dx) ? 'scroll' : 'across';
+        }
+        if (going === 'scroll') return;
+        card.classList.add('swiping');
+        card.style.transform = `translateX(${Math.round(dx)}px)`;
+        const where = L.swipeAnswer(dx, dy, start.width);
+        card.classList.toggle('to-allow', where === 'allow');
+        card.classList.toggle('to-deny', where === 'deny');
+        hint.textContent = where === 'allow' ? 'Let go to allow' : where === 'deny' ? 'Let go to deny' : 'Swipe right to allow, left to deny';
+      }, { passive: true });
+      card.addEventListener('touchend', e => {
+        if (!start || going !== 'across') { reset(); return; }
+        const t = e.changedTouches[0];
+        const where = L.swipeAnswer(t.clientX - start.x, t.clientY - start.y, start.width);
+        reset();
+        hint.textContent = 'Swipe right to allow, left to deny';
+        if (where === 'allow' || where === 'deny') send(where);
+      }, { passive: true });
+      card.addEventListener('touchcancel', reset, { passive: true });
+    }
+
+    // "Allow all 3": prompts on this PC asking exactly the same thing (pocket-logic.js sameGroups),
+    // each checked again on the PC (main's pocket/batch.js). Nothing for a phone that may only look.
+    function sameRow(group) {
+      if (!canAct() || group.length < 2) return null;
+      const n = group.length;
+      const first = group[0];
+      const what = first.preview?.kind === 'command' ? first.preview.command : first.ask || first.label;
+      const run = decision => actButton({
+        label: `${decision === 'allow' ? 'Allow' : 'Deny'} all ${n}`,
+        cls: decision === 'allow' ? 'allow' : '',
+        run: async () => {
+          for (const p of group) S.answering.set(p.requestId, decision);
+          const r = await act('answer-all', { decision, prompts: group.map(p => ({ tabId: p.tabId, requestId: p.requestId })) });
+          if (!r.ok) for (const p of group) S.answering.delete(p.requestId);
+          else buzz(decision === 'deny' ? 12 : [6, 30, 6, 30, 6]);
+          refresh();
+        },
+      });
+      return h('div', { class: 'same-row', role: 'group', 'aria-label': `${n} prompts ask the same thing` },
+        h('p', { class: 'same-what' }, h('b', { text: `${n} ask the same thing` }), h('code', { text: String(what || '').slice(0, 120) })),
+        h('div', { class: 'btns' }, run('deny'), run('allow')));
     }
 
     function editPreview(pv) {
@@ -88,6 +159,6 @@
       return parts.length > 3 ? `…/${parts.slice(-3).join('/')}` : parts.join('/');
     };
 
-    return { promptCard, shortPath };
+    return { promptCard, sameRow, shortPath };
   };
 })(window);

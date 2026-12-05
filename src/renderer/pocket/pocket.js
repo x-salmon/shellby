@@ -130,7 +130,7 @@
   /** A line for what a read-only phone can't press. */
   const lookOnly = () => h('p', { class: 'desk-only' }, icon('eye'), h('span', { text: LOOK_ONLY }));
   // The permission card, drawn on the beach, in a conversation and on the prompt screen (pocket-ask.js).
-  const { promptCard, shortPath } = window.PocketAsk({ S, L, D, h, icon, go, buzz, act, actButton, canAct, lookOnly, refresh, openSheet, questionSheet, planSheet });
+  const { promptCard, sameRow, shortPath } = window.PocketAsk({ S, L, D, h, icon, go, buzz, act, actButton, canAct, lookOnly, refresh, openSheet, questionSheet, planSheet });
 
   // ---------------------------------------------------------------- the frame
 
@@ -175,7 +175,7 @@
   const { promptScreen, quietCard, pushState, turnOnPush, turnOffPush } = window.PocketPhone({ S, L, D, h, ios, standalone, icon, live, tabOf, go, toast, act, topbar, offlineBanner, promptCard, canAct });
   const Pages = window.PocketPages({ S, L, D, N, h, icon, live, go, toast, buzz, act, actButton, topbar, offlineBanner, dock, openSheet, canAct, lookOnly, refresh });
   // The beach: the tide, what's waiting on you and a card per conversation; the queue borrows its steady list (pocket-beach.js).
-  const { beachScreen, steadyList } = window.PocketBeach({ S, L, D, N, h, icon, live, go, buzz, canAct, reduced, reconnect: () => stream?.start(), topbar, dock, offlineBanner, promptCard, celebrate, Later, Find, Pages });
+  const { beachScreen, steadyList } = window.PocketBeach({ S, L, D, N, h, icon, live, go, buzz, canAct, reduced, reconnect: () => stream?.start(), topbar, dock, offlineBanner, promptCard, sameRow, celebrate, Later, Find, Pages });
 
   // A tablet or a computer's browser: the beach and a conversation side by side (pocket-wide.js).
   const Wide = window.PocketWide({ S, D, h, live, show, wake, beachScreen, tabScreen, remount: () => { if (N.token() && stream) { S.screen = null; mount(); } } });

@@ -12,6 +12,7 @@ const { isModel } = require('../models');
 const guard = require('../guard');
 const view = require('./view');
 const { answerExtra } = require('./answers');
+const { planBatch } = require('./batch');
 const rights = require('./rights');
 const { createPocketDevices } = require('./devices');
 const { createPocketTalk } = require('./talk');
@@ -77,6 +78,7 @@ function createPocketActions(d, { settings, save, devices, saveDevices, vapidKey
     if (why) return no(why);
     switch (name) {
       case 'answer': return answer(body);
+      case 'answer-all': return answerAll(body);
       case 'pcs-answer': return answerElsewhere(body);
       case 'task': return task(body);
       case 'stop': return stop(body);
@@ -112,6 +114,21 @@ function createPocketActions(d, { settings, save, devices, saveDevices, vapidKey
     if (extra.error) return no(extra.error);
     d.log.info(`pocket: ${decision} for ${pendingItem.toolName}`);
     return d.answerPermission(tabId, requestId, decision, { via: 'pocket', ...extra }) ? ok() : no('That was already answered.');
+  }
+
+  // "Allow all 3": prompts asking exactly the same thing, each checked again
+  // here (pocket/batch.js), then answered one by one under answer()'s own rules.
+  function answerAll(body) {
+    const plan = planBatch(body, (tabId, requestId) => {
+      const tab = d.manager.tabs.get(tabId);
+      const item = tab?.session.pending.get(requestId);
+      return item ? { item, cwd: tab.session.cwd } : undefined;
+    });
+    if (plan.error !== undefined) return no(plan.error);
+    let answered = 0;
+    for (const { tabId, requestId } of plan.items) if (answer({ tabId, requestId, decision: plan.decision, answers: undefined, notes: undefined, read: undefined }).ok) answered++;
+    d.log.info(`pocket: answer-all ${plan.decision} ${answered}`);
+    return answered ? ok({ answered, skipped: plan.skipped + plan.items.length - answered }) : no('Those were already answered.');
   }
 
   // Your own words into a conversation (a typed answer, notes on a plan) go
