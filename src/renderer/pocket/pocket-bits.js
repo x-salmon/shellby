@@ -239,25 +239,32 @@
 
     // Paste: what you copied, into the task. iPhone web apps can't be shared into,
     // so copying in the other app and pasting here is the way across.
+    const TASK_MAX = 4000; // characters in a task, as the box and the PC keep it
+
     function pasteButton(box, photos) {
       const cb = navigator.clipboard;
       if (!cb || (!cb.read && !cb.readText)) return null;
       const refused = () => toast('Shellby wasn’t allowed to read what you copied. Press Paste again and choose Allow, or long-press the box and paste there.', { tone: 'warn', ms: 5600 });
+      let cut = false;
       const putText = t => {
         const said = String(t || '').trim();
         if (!said) return false;
-        box.value = `${box.value ? `${box.value.trimEnd()}\n` : ''}${said}`.slice(0, 4000);
+        const all = `${box.value ? `${box.value.trimEnd()}\n` : ''}${said}`;
+        if (all.length > TASK_MAX) cut = true;
+        box.value = all.slice(0, TASK_MAX);
         box.dispatchEvent(new Event('input'));
         return true;
       };
       const b = h('button', { type: 'button', class: 'btn ghost slim' }, icon('paste'), h('span', { class: 'btn-label', text: 'Paste' }));
       b.addEventListener('click', async () => {
         let got = false;
+        cut = false;
         try {
           if (cb.read) {
             for (const item of await cb.read()) {
               const pic = item.types.find(t => t.startsWith('image/'));
-              if (pic && photos?.addPhoto) { photos.addPhoto(await item.getType(pic)); got = true; continue; }
+              // One after another, so the four-picture limit counts each before the next.
+              if (pic && photos?.addPhoto) { await photos.addPhoto(await item.getType(pic)); got = true; continue; }
               if (item.types.includes('text/plain')) got = putText(await (await item.getType('text/plain')).text()) || got;
             }
           } else got = putText(await cb.readText());
@@ -267,6 +274,7 @@
           try { got = cb.readText ? putText(await cb.readText()) : false; } catch { refused(); return; }
         }
         if (!got) toast('There’s nothing copied to paste.');
+        else if (cut) toast(`That was long, so only the first ${TASK_MAX.toLocaleString()} characters went in.`, { tone: 'warn', ms: 4800 });
         else buzz(8);
       });
       return b;

@@ -16,7 +16,7 @@ const EVENTS = Object.freeze({
   health: { label: 'Something is overheating or filling up', default: false, priority: 'high' },
   ci: { label: 'A build goes red or green', default: false, priority: 'normal' },
   // A turn going round in circles, or silent for a long while (stuck.js): once a turn.
-  stuck: { label: 'He looks stuck', default: true, priority: 'normal' },
+  stuck: { label: 'He looks stuck', default: false, priority: 'normal' },
   // A workflow's own "tell me on my phone" step: asked for by name, so on by default.
   workflow: { label: 'A workflow sends you a message', default: true, priority: 'normal' },
   // Claude's own PushNotification tool: it decided this was worth a buzz.
