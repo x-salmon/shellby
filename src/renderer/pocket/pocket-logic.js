@@ -152,6 +152,42 @@
     return 'Working';
   }
 
+  // A tool's name, as the beach line says it. Unknown ones (an MCP tool) keep their own short name.
+  const STEP_WORDS = {
+    Bash: 'Running a command', PowerShell: 'Running a command', Read: 'Reading', Grep: 'Searching', Glob: 'Looking for files',
+    Edit: 'Editing', MultiEdit: 'Editing', Write: 'Writing a file', NotebookEdit: 'Editing a notebook', WebFetch: 'Reading a page',
+    WebSearch: 'Searching the web', Agent: 'Sending a helper', Task: 'Sending a helper', TodoWrite: 'Updating his list', Skill: 'Using a skill',
+  };
+  /** The step a working conversation is on, in words, or '' when it isn't on one. */
+  function stepLabel(tool) {
+    if (typeof tool !== 'string' || !tool) return '';
+    if (Object.hasOwn(STEP_WORDS, tool)) return STEP_WORDS[tool];
+    const mcp = /^mcp__[^_]+(?:_[^_]+)*?__(.+)$/.exec(tool);
+    return `Using ${(mcp ? mcp[1] : tool).replace(/_/g, ' ').slice(0, 30)}`;
+  }
+
+  /** What a working conversation is doing: the to-do step or a question beats the tool it's in. */
+  const stepLine = t => (t?.pending || t?.compacting || t?.todos?.current || t?.planning ? doingLine(t) : stepLabel(t?.tool) || doingLine(t || {}));
+
+  // The context meter's marks: main sends its own level (turncost.js contextLevel);
+  // a level it didn't send is worked out from the same two marks.
+  const CONTEXT_FILLING_PCT = 60;
+  const CONTEXT_CROWDED_PCT = 80;
+  /** { pct, level, label, compact } for an open conversation's meter, or null when unknown. compact: worth offering Compact. */
+  function contextMeter(context) {
+    const pct = Number.isFinite(context?.pct) ? Math.max(0, Math.min(100, Math.round(context.pct))) : null;
+    if (pct === null) return null;
+    const level = ['filling', 'crowded'].includes(context.level) ? context.level
+      : pct >= CONTEXT_CROWDED_PCT ? 'crowded' : pct >= CONTEXT_FILLING_PCT ? 'filling' : '';
+    return { pct, level, label: `${pct}% of his context`, compact: !!level };
+  }
+
+  // "Short version": offered under a finished reply this long or longer.
+  const SHORT_VERSION_MIN = 1200;
+  const SHORT_VERSION_ASK = 'Give me the short version of your last reply: three or four plain sentences, no code, no lists. Use no tools.';
+  /** Whether a reply is long enough to offer the short version of. */
+  const longReply = text => typeof text === 'string' && text.trim().length >= SHORT_VERSION_MIN;
+
   const LANE_SAID_MAX = 1200; // of a helper's last words, the tail an opened lane shows
 
   /**
@@ -420,7 +456,7 @@
   // ---------------------------------------------------------------- the phone
 
   /**
-   * Where the app is: #/, #/tab/<id>, #/prompt/<id>/<requestId>, #/diff/<id>/<after>, #/branch/<id>, #/past/<id>,
+   * Where the app is: #/, #/tab/<id>, #/prompt/<id>/<requestId>, #/diff/<id>/<after>, #/branch/<id>, #/commits/<id>, #/past/<id>,
    * #/files/<id>/<path>, #/pages, #/page/<id>, #/queue, #/phone, #/new, #/find, #/history, #/more and its screens.
    */
   function route(hash) {
@@ -431,6 +467,7 @@
     if (parts[0] === 'prompt' && ok(parts[1]) && ok(parts[2])) return { name: 'prompt', tabId: parts[1], requestId: parts[2] };
     if (parts[0] === 'diff' && ok(parts[1]) && ok(parts[2])) return { name: 'diff', tabId: parts[1], after: parts[2] };
     if (parts[0] === 'branch' && ok(parts[1])) return { name: 'branch', tabId: parts[1] };
+    if (parts[0] === 'commits' && ok(parts[1])) return { name: 'commits', tabId: parts[1] };
     if (parts[0] === 'past' && ok(parts[1])) return { name: 'past', id: parts[1] };
     // One page (pocket-pages.js): its id is a host-like slug (pages/format.js), and the PC says whether it opens here.
     if (parts[0] === 'page' && /^[a-z0-9][a-z0-9-]{0,39}$/.test(parts[1] || '')) return { name: 'page', id: parts[1] };
@@ -594,6 +631,45 @@
   /** What Claude is asked when Bring it home clashes: the same words as the desk's "Ask him to sort it out" (tab-git.js). */
   const clashPrompt = base => `Merge ${base} into this branch (git merge ${base}), resolve the conflicts so both sides' intent survives, run the tests if there are any, and commit. Then tell me it's ready to bring home.`;
 
+  // ---------------------------------------------------------------- answering several at once, and with a swipe
+
+  /**
+   * Prompts on this PC that ask exactly the same thing (the PC's own key,
+   * main's pocket/batch.js), two or more, in the order they came: "Allow all 3".
+   * One from another PC, or with no key (a question, a plan, a warned one), is never in one.
+   */
+  function sameGroups(prompts) {
+    const by = new Map();
+    for (const p of Array.isArray(prompts) ? prompts : []) {
+      if (!p || p.pcId || typeof p.same !== 'string' || !p.same) continue;
+      if (!by.has(p.same)) by.set(p.same, []);
+      by.get(p.same).push(p);
+    }
+    return [...by.values()].filter(g => g.length >= 2);
+  }
+
+  // How far a card goes before it answers: a third of its width, at least this.
+  const SWIPE_MIN_PX = 96;
+  const SWIPE_SHARE = 0.35;
+  // Under this it's still a tap or a scroll, not a swipe yet.
+  const SWIPE_START_PX = 12;
+  // A touch this close to the screen's left edge is iOS's back gesture, not a swipe.
+  const SWIPE_EDGE_PX = 24;
+  /** Whether a prompt answers with a swipe: only a plain Allow-or-Deny one, on a phone that may answer. */
+  const swipeable = (p, canAct) => !!canAct && !!p && !p.deskOnly && !p.once && !p.warnings?.length && !p.questions && !p.planText && !p.pcId;
+  /**
+   * Where a swipe is: 'scroll' (more up and down than across: the list scrolls),
+   * 'none' (not far enough yet), or 'allow' / 'deny' once past the line.
+   */
+  function swipeAnswer(dx, dy, width) {
+    if (Math.abs(dy) > Math.abs(dx)) return 'scroll';
+    // Mostly across, or it's not an answer: a diagonal drag lets go as nothing.
+    if (Math.abs(dy) * 2 >= Math.abs(dx)) return 'none';
+    const line = Math.max(SWIPE_MIN_PX, (Number(width) || 0) * SWIPE_SHARE);
+    if (Math.abs(dx) < line) return 'none';
+    return dx > 0 ? 'allow' : 'deny';
+  }
+
   // ---------------------------------------------------------------- which agent runs it
 
   // Named as harness/registry.js names them; anything else reads as Claude Code, the default.
@@ -606,11 +682,37 @@
   /** Whether to mark agents at all: only once a conversation runs on another one. "Claude" on every card says nothing. */
   const mixedAgents = view => (view?.tabs || []).some(t => agentOf(t?.harness).key !== 'claude');
 
+  // ---------------------------------------------------------------- feel
+  /** How a buzz feels: a light tap that it went, a heavier three that it didn't. */
+  const HAPTIC = Object.freeze({ allow: [6, 30, 6], deny: 12, fail: [40, 60, 40, 60, 40] });
+  const minutesOf = hhmm => {
+    const m = /^(\d{1,2}):(\d{2})$/.exec(String(hhmm || ''));
+    return m && +m[1] < 24 && +m[2] < 60 ? +m[1] * 60 + +m[2] : null;
+  };
+  /** Whether quiet hours ({ enabled, from, to }, "HH:MM") cover a time; a window over midnight does too. */
+  function inQuiet(quiet, at = new Date()) {
+    if (!quiet?.enabled) return false;
+    const from = minutesOf(quiet.from), to = minutesOf(quiet.to);
+    if (from == null || to == null || from === to) return false;
+    const now = at.getHours() * 60 + at.getMinutes();
+    return from < to ? now >= from && now < to : now >= from || now < to;
+  }
+
+  /** Pull to refresh: how far the beach has to come down, in CSS px, before letting go refreshes it. */
+  const PULL_AT = 72;
+  /** Where a pull stands: the drag damped by half, and whether it's far enough. */
+  function pullOf(dy) {
+    const d = Math.max(0, Math.min(PULL_AT * 1.5, (Number(dy) || 0) / 2));
+    return { shift: Math.round(d), ready: d >= PULL_AT / 2, label: d >= PULL_AT / 2 ? 'Let go to refresh' : 'Pull to refresh' };
+  }
+
   const api = {
-    agentOf, clashPrompt, mixedAgents,
+    agentOf, clashPrompt, mixedAgents, HAPTIC, PULL_AT, inQuiet, pullOf,
+      sameGroups, swipeable, swipeAnswer, SWIPE_EDGE_PX, SWIPE_START_PX,
     OUTBOX_MAX, SAVED_MAX, SETTLE_MS, STANDING, ago, announcements, awayLine, backoff, byDay, clock, day, dayLabel, doingLine, dropPrompt, duration, endLine, fold, formatCode, headline, holdRedraw, inline,
     isIos, keepItem, keyBytes, laneRows, lineComment, markdown, modeLabel, newKey, outboxDrop, outboxOf, outboxPut, parsePatch, plural, promptChip, route, savePrompt, savedOf, sections, spokenText, sseParser,
     tappedHash, tokens,
+    SHORT_VERSION_ASK, SHORT_VERSION_MIN, contextMeter, longReply, stepLabel, stepLine,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.PocketLogic = api;

@@ -40,6 +40,9 @@ function answerable(event, item) {
   return { tabId: event.tabId, requestId: event.requestId };
 }
 
+// Control and direction marks gone, so a title can't pass for something it isn't.
+const plainText = v => String(v ?? '').replace(/[\u0000-\u001f\u007f-\u009f‎‏‪-‮⁦-⁩]/g, ' ').trim();
+
 const ok = extra => ({ ok: true, ...extra });
 const no = error => ({ ok: false, error });
 
@@ -143,14 +146,38 @@ function createPocketNotices(d, { settings, devices, saveDevices, vapidKeys, wai
     const targets = devices().filter(dv => dv.push);
     const keys = targets.length ? vapidKeys() : null;
     if (!keys) return false;
-    // Named as a page, with control and direction marks gone: a page called "Shellby"
-    // can't pass for Shellby's own prompt.
-    const plainText = v => String(v ?? '').replace(/[\u0000-\u001f\u007f-\u009f\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, ' ').trim();
+    // Named as a page (plainText): a page called "Shellby" can't pass for Shellby's own prompt.
     sendToPhones(targets, {
       title: `Page · ${plainText(name) || 'untitled'}`.slice(0, 120), body: plainText(body ? `${title}: ${body}` : title).slice(0, 600),
       tag: `page-${id}`, url: `/#/page/${encodeURIComponent(id)}`, badge: waitingPrompts().length, at: now,
     }, { keys, ttl: 6 * 3600, urgency: 'normal' });
     return true;
+  }
+
+  /**
+   * Continue on phone: the desk hands one conversation to every phone that may
+   * act on it (full rights, notifications on). A tap opens it there. Asked for
+   * there and then, so quiet hours and Guard my focus don't hold it.
+   * -> { ok, phones } | { ok: false, error }
+   */
+  function sendTab(tabId) {
+    const s = settings();
+    if (!s.enabled) return no('Shellby on your phone is off. Turn it on in Settings → Alerts → On your phone.');
+    if (s.notify?.enabled === false) return no('Phone notifications are off. Turn them on in Settings → Alerts → On your phone.');
+    if (!ID_RE.test(String(tabId ?? ''))) return no('Which conversation?');
+    const tab = d.manager?.tabs.get(tabId);
+    if (!tab) return no('That conversation has closed.');
+    const paired = devices();
+    if (!paired.length) return no('No phone is paired yet. Pair one in Settings → Alerts → On your phone.');
+    const targets = paired.filter(dv => dv.push && rightsOf(dv) === 'full');
+    if (!targets.length) return no('No phone that can carry on has notifications on. Turn them on in the app, on a phone with full rights.');
+    const keys = vapidKeys();
+    if (!keys) return no("Windows can't keep the notification key safe on this PC.");
+    sendToPhones(targets, {
+      title: 'Carry on here', body: (plainText(tab.title) || 'Your conversation').slice(0, 200),
+      tag: `tab-${tabId}`, url: urlFor({ kind: 'handoff', tabId }), badge: waitingPrompts().length, at: Date.now(),
+    }, { keys, ttl: 30 * 60, urgency: 'high' });
+    return ok({ phones: targets.length });
   }
 
   async function testPush() {
@@ -166,7 +193,7 @@ function createPocketNotices(d, { settings, devices, saveDevices, vapidKeys, wai
     return bad ? no(bad.gone ? 'That phone has turned notifications off.' : `It didn't go: ${bad.error || bad.status}`) : ok();
   }
 
-  return { notify, notifyPage, noticeWork, testPush, badge };
+  return { notify, notifyPage, noticeWork, testPush, sendTab, badge };
 }
 
 module.exports = { createPocketNotices, PUSH_SUBJECT, answerable, urlFor };

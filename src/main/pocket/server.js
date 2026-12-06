@@ -48,12 +48,12 @@ const PAIR_PER_HOUR = 30;            // the code takes five tries; this keeps a 
 const ACTIONS_PER_MINUTE = 120;
 
 const ACTIONS = [
-  'answer', 'task', 'reply', 'stop', 'undo', 'home', 'reviewed', 'cancel-held', 'push', 'forget',
+  'answer', 'answer-all', 'task', 'reply', 'stop', 'undo', 'home', 'reviewed', 'cancel-held', 'push', 'forget',
   // pocket/extras.js
   'focus', 'routines', 'routine-run', 'routine-toggle', 'workflow-run', 'notes', 'note-add', 'note-tick',
   'wardrobe', 'wear', 'pet', 'files', 'file',
   // pocket/review.js
-  'find', 'project-history', 'past', 'away', 'checks', 'checks-fix', 'branch',
+  'find', 'project-history', 'past', 'away', 'checks', 'checks-fix', 'branch', 'commits',
   // pocket/later.js
   'held-edit', 'held-move', 'checks-run', 'branch-from',
   // pocket/quiet.js

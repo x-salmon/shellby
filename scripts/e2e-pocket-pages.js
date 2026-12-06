@@ -231,6 +231,31 @@ async function openPhone(url) {
     check(await phone.ev("!document.querySelector('.pg-tile[data-id=\"print-queue\"]').classList.contains('off')"), 'the phone page’s tile is not');
     await savePng(phone.send, path.join(SHOTS, '1-phone-shelf.png'));
 
+    // ---- 4a. the beach's feel: daylight, the phone's text size, pull to refresh
+    await phone.ev("location.hash = '#/'; true");
+    await untilTrue(() => phone.ev("!!document.querySelector('.scroll.beach .tide')"));
+    const media = value => phone.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value }] });
+    await media('light');
+    check(await phone.ev("getComputedStyle(document.documentElement).getPropertyValue('--abyss').trim() === '#efe5d2'"), 'a phone in light mode gets the daylight beach');
+    await savePng(phone.send, path.join(SHOTS, '1a-phone-daylight.png'));
+    await media('dark');
+    check(await phone.ev("getComputedStyle(document.documentElement).getPropertyValue('--abyss').trim() === '#071012'"), 'and the dark one in dark mode');
+    const dockPx = () => phone.ev("parseFloat(getComputedStyle(document.querySelector('.dock-item')).fontSize)");
+    const small = await dockPx();
+    await phone.ev("document.documentElement.style.fontSize = '200%'; true");
+    check(await dockPx() === small * 2, `text follows the phone's text size (dock ${small}px → ${await dockPx()}px at 200%)`);
+    check(await phone.ev("[...document.querySelectorAll('.scroll.beach > *')].every(e => e.scrollWidth <= e.clientWidth + 1) && document.querySelector('.scroll.beach').scrollWidth <= document.querySelector('.scroll.beach').clientWidth + 1"), 'and the beach still fits across at 200%');
+    await savePng(phone.send, path.join(SHOTS, '1b-phone-big-text.png'));
+    await phone.ev("document.documentElement.style.fontSize = ''; true");
+    await phone.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 });
+    const touch = (type, y) => phone.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x: 200, y }] });
+    await touch('touchStart', 200);
+    for (let y = 220; y <= 400; y += 30) await touch('touchMove', y);
+    check(await phone.ev("document.querySelector('.pull span').textContent") === 'Let go to refresh', 'pulling the beach down far enough says let go');
+    await touch('touchEnd', 400);
+    check(await untilTrue(() => phone.ev("/^Updated \\d\\d:\\d\\d$/.test(document.querySelector('.pull span').textContent)")), 'and letting go reconnects and says when it updated');
+    await phone.send('Emulation.setTouchEmulationEnabled', { enabled: false });
+
     await phone.ev("location.hash = '#/page/print-queue'; true");
     check(await untilTrue(() => phone.ev("!!document.querySelector('iframe.pg-frame') && document.querySelector('iframe.pg-frame').getAttribute('sandbox') === 'allow-scripts'")), 'the page opens in an iframe with sandbox="allow-scripts"');
     check(CAP_RE.test(new URL(await phone.ev("document.querySelector('iframe.pg-frame').src")).pathname), 'from a capability URL of its own');

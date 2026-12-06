@@ -95,6 +95,7 @@ const { wireJournal } = require('./wiring/journal');
 const { wireCrew } = require('./wiring/crew');
 const { wireSurprises } = require('./wiring/surprises');
 const { wireTurnRewards } = require('./wiring/turn-rewards');
+const { wireStuck } = require('./wiring/stuck');
 const { wireStepUndo } = require('./wiring/step-undo');
 const { wireNative } = require('./wiring/native');
 const { wireEvents } = require('./wiring/events');
@@ -433,6 +434,7 @@ share(wireBgSessions(shared)); // Claude Code's background sessions (claude --bg
 const { createComputers } = share(wireRemote(shared)); // Claude Code on your other computers, over ssh
 const { journal } = share({ journal: wireJournal(shared) }); // handoff notes per project, read from Claude Code's own files
 share({ crewRoster: wireCrew(shared) }); // one lasting helper crab per agent type
+const { watchStuck } = share(wireStuck(shared)); // "he looks stuck", on your phone (stuck.js)
 share(wireTurnRewards(shared)); // what each turn earned, as a card at its end in Chat
 share({ surprises: wireSurprises(shared) }); // crit hits and clean landings, now and then
 share(wireStepUndo(shared)); // a checkpoint before each step that changes files: Undo to here
@@ -540,6 +542,7 @@ app.whenReady().then(() => {
   createObs();
   createDeck(); // the Stream Deck keys, if they're on
   createPocket(); // Shellby on your phone, if it's on
+  watchStuck();
   shared.hub.startHub(); // the live lines to your other PCs, if this one is a hub (wiring/hub.js)
   createRgb();
   if (rgbSettings().enabled) ensureOpenRgb().catch(err => log.warn('OpenRGB could not be started', err?.message)); // lighting on: start OpenRGB if it isn't running

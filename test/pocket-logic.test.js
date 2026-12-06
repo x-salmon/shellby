@@ -134,6 +134,8 @@ test('the hash says which screen, and anything odd is the beach', () => {
   assert.deepEqual(L.route('#/diff/t1/a1b2'), { name: 'diff', tabId: 't1', after: 'a1b2' });
   assert.deepEqual(L.route('#/queue'), { name: 'queue' });
   assert.deepEqual(L.route('#/branch/t1'), { name: 'branch', tabId: 't1' });
+  assert.deepEqual(L.route('#/commits/t1'), { name: 'commits', tabId: 't1' });
+  assert.deepEqual(L.route('#/commits/..'), { name: 'beach' });
   assert.deepEqual(L.route('#/past/abc-1'), { name: 'past', id: 'abc-1' });
   assert.deepEqual(L.route('#/past/../x'), { name: 'beach' });
   assert.deepEqual(L.route('#/find'), { name: 'find' });
@@ -309,4 +311,61 @@ test('pictures fold onto your message and onto the step that made them', () => {
   assert.equal(blocks[0].pics, 2);
   assert.equal(blocks[1].pics, 0);
   assert.deepEqual(blocks[2].tools.map(t => t.pics), [['a-0.png'], []]);
+});
+
+test('prompts asking the same thing on this PC group for Allow all, and nothing else does', () => {
+  const p = (requestId, same, more = {}) => ({ requestId, same, ...more });
+  const groups = L.sameGroups([p('a', 'k1'), p('b', 'k2'), p('c', 'k1'), p('d', null), p('e', 'k1', { pcId: 'pc2' }), p('f', 'k2', { pcId: 'pc2' }), null]);
+  assert.deepEqual(groups.map(g => g.map(x => x.requestId)), [['a', 'c']]);
+  assert.deepEqual(L.sameGroups(undefined), []);
+});
+
+test('a swipe answers past a third of the card, and up and down is a scroll', () => {
+  assert.equal(L.swipeAnswer(10, 40, 360), 'scroll');
+  assert.equal(L.swipeAnswer(100, 5, 360), 'none');   // 126 is the line on a 360 card
+  assert.equal(L.swipeAnswer(130, 5, 360), 'allow');
+  assert.equal(L.swipeAnswer(130, 70, 360), 'none');   // a diagonal drag lets go as nothing
+  assert.equal(L.swipeAnswer(-130, -66, 360), 'none');
+  assert.equal(L.swipeAnswer(-130, 5, 360), 'deny');
+  assert.equal(L.swipeAnswer(100, 0, 200), 'allow');   // a narrow card still needs 96
+  assert.equal(L.swipeAnswer(90, 0, 200), 'none');
+});
+
+test('only a plain prompt on a phone that may answer swipes', () => {
+  assert.equal(L.swipeable({}, true), true);
+  assert.equal(L.swipeable({ warnings: [] }, true), true);
+  assert.equal(L.SWIPE_EDGE_PX, 24);
+  assert.equal(L.swipeable({}, false), false);
+  for (const more of [{ deskOnly: 'x' }, { once: true }, { warnings: ['It deletes files.'] }, { questions: [] }, { planText: 'p' }, { pcId: 'pc2' }]) assert.equal(L.swipeable(more, true), false, JSON.stringify(more));
+});
+
+test('a working conversation says the step it is on, and its to-do step beats the tool', () => {
+  assert.equal(L.stepLabel('Bash'), 'Running a command');
+  assert.equal(L.stepLabel('mcp__github__create_issue'), 'Using create issue');
+  assert.equal(L.stepLabel('SomeTool'), 'Using SomeTool');
+  assert.equal(L.stepLabel(null), '');
+  assert.equal(L.stepLine({ tool: 'Edit' }), 'Editing');
+  assert.equal(L.stepLine({ tool: 'Edit', todos: { current: 'Fix the tests' } }), 'Fix the tests');
+  assert.equal(L.stepLine({ tool: 'Bash', pending: 1 }), 'Waiting on your yes');
+  assert.equal(L.stepLine({}), 'Working');
+});
+
+test('the context meter reads main\'s level, or works it out from the same marks', () => {
+  assert.equal(L.contextMeter(null), null);
+  assert.equal(L.contextMeter({ pct: NaN }), null);
+  assert.deepEqual(L.contextMeter({ pct: 42, level: '' }), { pct: 42, level: '', label: '42% of his context', compact: false });
+  assert.equal(L.contextMeter({ pct: 65 }).level, 'filling');
+  assert.equal(L.contextMeter({ pct: 85 }).level, 'crowded');
+  assert.equal(L.contextMeter({ pct: 85 }).compact, true);
+  assert.equal(L.contextMeter({ pct: 140 }).pct, 100);
+  assert.equal(L.contextMeter({ pct: 50, level: 'crowded' }).level, 'crowded');
+  assert.equal(L.contextMeter({ pct: 50, level: 'bogus' }).level, '');
+});
+
+test('the short version is offered only under a long reply', () => {
+  assert.equal(L.longReply('short'), false);
+  assert.equal(L.longReply(' '.repeat(5000)), false);
+  assert.equal(L.longReply('x'.repeat(L.SHORT_VERSION_MIN)), true);
+  assert.equal(L.longReply(null), false);
+  assert.match(L.SHORT_VERSION_ASK, /short version/);
 });

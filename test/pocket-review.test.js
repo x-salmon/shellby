@@ -8,7 +8,7 @@ const { execFileSync } = require('child_process');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { createPocketReview, gistOf, sinceThen, fixText, phoneEntry } = require('../src/main/pocket/review');
+const { createPocketReview, gistOf, sinceThen, fixText, phoneEntry, parseCommits, parseNumstat } = require('../src/main/pocket/review');
 
 const PROJECT = 'C:\\code\\shellby';
 const OTHER = 'C:\\code\\other';
@@ -254,5 +254,75 @@ test('See everything: the copy’s branch against where it started, uncommitted 
   // No copy, or a copy outside Shellby's own folder: no.
   assert.match((await x.actions.branch({ tabId: 't2' })).error, /no copy/);
   d.worktreeHome = () => path.join(repo.home, 'elsewhere');
+  assert.match((await x.actions.branch({ tabId: 't1' })).error, /no copy/);
+});
+
+test('Commits: the branch’s own commits since it started, newest first, and one commit’s diff', async () => {
+  let repo;
+  try { repo = repoWithCopy(); } catch (err) { test.skip(`git is not here: ${err.message}`); return; }
+  fs.writeFileSync(path.join(repo.w.path, 'e.txt'), 'second\n');
+  git(repo.w.path, 'add', 'e.txt');
+  git(repo.w.path, 'commit', '-q', '-m', 'feat: second');
+  const t = tab('t1', { worktree: repo.w });
+  const { x, d } = reviewFor({ entries: [entry('t1')], tabs: [t, tab('t2')] });
+  d.worktreeHome = () => repo.home;
+  const r = await x.actions.commits({ tabId: 't1' });
+  assert.equal(r.ok, true, r.error);
+  // Only the branch's: not 'start' (where it left) and not the base's 'base moved'.
+  assert.deepEqual(r.commits.map(c => c.subject), ['feat: second', 'feat: more']);
+  assert.match(r.commits[0].short, /^[0-9a-f]{7}$/);
+  assert.ok(r.commits[0].at > 0);
+  assert.equal(r.more, false);
+  const one = await x.actions.commits({ tabId: 't1', sha: r.commits[1].sha });
+  assert.equal(one.ok, true, one.error);
+  assert.deepEqual(one.files.map(f => f.path), ['a.txt']);
+  assert.match(one.patch, /\+more/);
+  assert.ok(!one.patch.includes('three'), 'uncommitted work is not in a commit');
+  assert.match((await x.actions.commits({ tabId: 't1', sha: r.commits[1].sha, file: 'b.txt' })).error, /isn't in that commit/);
+  // Only a commit on this branch: not the base's, not one named some other way.
+  const baseSha = git(repo.root, 'rev-parse', 'main');
+  assert.match((await x.actions.commits({ tabId: 't1', sha: baseSha })).error, /isn't on this branch/);
+  assert.match((await x.actions.commits({ tabId: 't1', sha: 'HEAD~1' })).error, /isn't on this branch/);
+  assert.match((await x.actions.commits({ tabId: 't1', sha: 42 })).error, /isn't on this branch/);
+  assert.match((await x.actions.commits({ tabId: 't2' })).error, /no copy/);
+});
+
+test('parseCommits and parseNumstat read what git prints', () => {
+  const sha = 'a'.repeat(40);
+  assert.deepEqual(parseCommits(`${sha}\x1f1700000000\x1ffix: a thing\nnot a commit\n`), [{ sha, short: 'aaaaaaa', at: 1700000000000, subject: 'fix: a thing' }]);
+  assert.deepEqual(parseNumstat('3\t1\tsrc/a.js\n-\t-\tlogo.png\n'), [
+    { path: 'src/a.js', added: 3, removed: 1, binary: false },
+    { path: 'logo.png', added: 0, removed: 0, binary: true },
+  ]);
+});
+
+test('Commits and See everything keep likely secrets on the PC', async () => {
+  let repo;
+  try { repo = repoWithCopy(); } catch (err) { test.skip(`git is not here: ${err.message}`); return; }
+  fs.writeFileSync(path.join(repo.w.path, '.env'), 'API_KEY=hunter2');
+  fs.writeFileSync(path.join(repo.w.path, 'f.txt'), 'fine');
+  git(repo.w.path, 'add', '.env', 'f.txt');
+  git(repo.w.path, 'commit', '-q', '-m', 'feat: config');
+  const { x, d } = reviewFor({ entries: [entry('t1')], tabs: [tab('t1', { worktree: repo.w })] });
+  d.worktreeHome = () => repo.home;
+  const list = await x.actions.commits({ tabId: 't1' });
+  const one = await x.actions.commits({ tabId: 't1', sha: list.commits[0].sha });
+  assert.equal(one.ok, true, one.error);
+  assert.deepEqual(one.files.map(f => f.path), ['f.txt']);
+  assert.equal(one.hidden, 1);
+  assert.ok(!one.patch.includes('hunter2'));
+  assert.match((await x.actions.commits({ tabId: 't1', sha: list.commits[0].sha, file: '.env' })).error, /may hold secrets/);
+  const all = await x.actions.branch({ tabId: 't1' });
+  assert.ok(!all.files.some(f => f.path === '.env'));
+  assert.equal(all.hidden, 1);
+  assert.match((await x.actions.branch({ tabId: 't1', file: '.env' })).error, /may hold secrets/);
+});
+
+test('a copy that names some other repository as its root is not this one’s', async () => {
+  let repo, other;
+  try { repo = repoWithCopy(); other = repoWithCopy(); } catch (err) { test.skip(`git is not here: ${err.message}`); return; }
+  const { x, d } = reviewFor({ entries: [entry('t1')], tabs: [tab('t1', { worktree: { ...repo.w, root: other.root } })] });
+  d.worktreeHome = () => repo.home;
+  assert.match((await x.actions.commits({ tabId: 't1' })).error, /no copy/);
   assert.match((await x.actions.branch({ tabId: 't1' })).error, /no copy/);
 });

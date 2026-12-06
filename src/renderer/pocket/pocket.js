@@ -70,7 +70,11 @@
     setTimeout(() => { t.classList.remove('in'); setTimeout(() => t.remove(), 300); }, ms);
   }
 
-  const buzz = pattern => { try { navigator.vibrate?.(pattern); } catch { /* not here */ } };
+  // A buzz, where the phone has one (not iPhones), and never in quiet hours.
+  const buzz = pattern => {
+    if (L.inQuiet(S.view?.quiet)) return;
+    try { navigator.vibrate?.(pattern); } catch { /* not here */ }
+  };
 
   // What a screen reader hears as things change (L.announcements): emptied
   // first, so the same words twice are read twice.
@@ -117,16 +121,16 @@
   const { openSheet, closeSheet, confirmSheet } = window.PocketSheets({ S, h, reduced, sheetRoot, actButton });
   // Questions and plans, usage, sharing a moment, and speaking or snapping a task (pocket-bits.js).
   // What another app shared, and keeping the screen on while you watch, too.
-  const { questionSheet, planSheet, usageDetail, shareTurn, voiceButton, photoButton, takeShared, wake } = window.PocketBits({ S, L, D, N, h, icon, toast, buzz, act, actButton });
+  const { questionSheet, planSheet, usageDetail, shareTurn, voiceButton, photoButton, pasteButton, takeShared, wake } = window.PocketBits({ S, L, D, N, h, icon, toast, buzz, act, actButton });
   // The outbox for while the PC is away, saved prompts and reading aloud (pocket-later.js).
   const Later = window.PocketLater({ S, L, N, h, icon, toast, buzz, live, act, actButton, openSheet });
   // The mode and model pickers, New task and Look over my changes (pocket-new.js).
-  const { modePicker, newTaskSheet, lookOverSheet } = window.PocketNew({ S, L, N, h, icon, go, toast, act, actButton, voiceButton, photoButton, later: Later });
+  const { modePicker, newTaskSheet, lookOverSheet } = window.PocketNew({ S, L, N, h, icon, go, toast, act, actButton, voiceButton, photoButton, pasteButton, later: Later });
 
   /** A line for what a read-only phone can't press. */
   const lookOnly = () => h('p', { class: 'desk-only' }, icon('eye'), h('span', { text: LOOK_ONLY }));
   // The permission card, drawn on the beach, in a conversation and on the prompt screen (pocket-ask.js).
-  const { promptCard, shortPath } = window.PocketAsk({ S, L, D, h, icon, go, buzz, act, actButton, canAct, lookOnly, refresh, openSheet, questionSheet, planSheet });
+  const { promptCard, sameRow, shortPath } = window.PocketAsk({ S, L, D, h, icon, go, buzz, act, actButton, canAct, lookOnly, refresh, openSheet, questionSheet, planSheet });
 
   // ---------------------------------------------------------------- the frame
 
@@ -171,7 +175,7 @@
   const { promptScreen, quietCard, pushState, turnOnPush, turnOffPush } = window.PocketPhone({ S, L, D, h, ios, standalone, icon, live, tabOf, go, toast, act, topbar, offlineBanner, promptCard, canAct });
   const Pages = window.PocketPages({ S, L, D, N, h, icon, live, go, toast, buzz, act, actButton, topbar, offlineBanner, dock, openSheet, canAct, lookOnly, refresh });
   // The beach: the tide, what's waiting on you and a card per conversation; the queue borrows its steady list (pocket-beach.js).
-  const { beachScreen, steadyList } = window.PocketBeach({ S, L, D, N, h, icon, live, go, buzz, canAct, topbar, dock, offlineBanner, promptCard, celebrate, Later, Find, Pages });
+  const { beachScreen, steadyList } = window.PocketBeach({ S, L, D, N, h, icon, live, go, buzz, canAct, reduced, reconnect: () => stream?.start(), topbar, dock, offlineBanner, promptCard, sameRow, celebrate, Later, Find, Pages });
 
   // A tablet or a computer's browser: the beach and a conversation side by side (pocket-wide.js).
   const Wide = window.PocketWide({ S, D, h, live, show, wake, beachScreen, tabScreen, remount: () => { if (N.token() && stream) { S.screen = null; mount(); } } });
@@ -367,7 +371,7 @@
     }
     if (r.name === 'tab') { Wide.tab(r.tabId); stream.watch(r.tabId); return; }
     if (r.name === 'page') { show(Pages.pageScreen(r.id)); stream.watch(null, r.id); return; }
-    stream.watch(r.name === 'diff' || r.name === 'branch' ? r.tabId : null);
+    stream.watch(r.name === 'diff' || r.name === 'branch' || r.name === 'commits' ? r.tabId : null);
     if (r.name === 'prompt') show(promptScreen(r.tabId, r.requestId));
     else if (r.name === 'diff') show(diffScreen(r.tabId, r.after));
     else if (r.name === 'queue') show(queueScreen());
@@ -382,6 +386,7 @@
     else if (r.name === 'project-history') show(Find.historyScreen());
     else if (r.name === 'past') show(Find.pastScreen(r.id));
     else if (r.name === 'branch') show(Find.branchScreen(r.tabId));
+    else if (r.name === 'commits') show(Find.commitsScreen(r.tabId));
     else if (r.name === 'pages') show(Pages.pagesScreen());
     else if (r.name === 'phone') show(phoneScreen());
     else Wide.beach();
@@ -435,6 +440,7 @@
       view(v) {
         const prev = S.view;
         S.view = v;
+        S.viewAt = Date.now();
         D.setSkin(v.skin);
         for (const id of [...S.answering.keys()]) if (!v.prompts?.some(p => p.requestId === id)) S.answering.delete(id);
         try { N.store.set(VIEW_KEY, JSON.stringify({ ...v, skin: v.skin })); } catch { /* full */ }

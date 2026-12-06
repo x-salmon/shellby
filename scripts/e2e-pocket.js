@@ -169,7 +169,11 @@ const untilTrue = async (fn, ms = 12000) => { const end = Date.now() + ms; while
     const promptOf = () => phone.last()?.prompts?.find(p => p.tabId === tabId);
     check(await untilTrue(() => !!promptOf()), 'its permission prompt reaches the phone');
     const p = promptOf();
+    check(typeof tab()?.tool === 'string' && tab().tool.length > 0, `the beach knows the step it's on (${tab()?.tool})`);
     check(p?.deskOnly === null, `the phone may answer it (${p?.deskOnly})`);
+    check(p?.once === false && typeof p?.same === 'string', 'a plain prompt swipes and may be answered with others asking the same');
+    const lone = await api('answer-all', { token, body: { decision: 'allow', prompts: [{ tabId, requestId: p.requestId }] } });
+    check(lone.json?.ok === false && /between 2/.test(lone.json?.error || ''), `Allow all needs two or more (${lone.json?.error})`);
     check((await api('answer', { token, body: { tabId, requestId: p.requestId, decision: 'always' } })).json?.ok === false, 'Always allow is refused when Claude Code offers none');
     const allowed = await api('answer', { token, body: { tabId, requestId: p.requestId, decision: 'allow' } });
     check(allowed.json?.ok === true, 'Allow from the phone answers it');
@@ -184,6 +188,13 @@ const untilTrue = async (fn, ms = 12000) => { const end = Date.now() + ms; while
     const undone = await api('undo', { token, body: { tabId, after } });
     check(undone.json?.ok === true, `Undo from the phone takes the turn back (${JSON.stringify(undone.json)})`);
     check(await untilTrue(() => !tab()?.ready), 'and it is no longer waiting for review');
+
+    // ---- 5b. the copy's commits, and Continue on phone from the desk
+    const commits = await api('commits', { token, body: { tabId } });
+    check(commits.json?.ok === true && Array.isArray(commits.json.commits), `the phone lists the copy's commits (${JSON.stringify(commits.json).slice(0, 160)})`);
+    check((await api('commits', { token, body: { tabId, sha: 'HEAD' } })).json?.ok === false, 'only a commit on the branch opens');
+    const handed = await panel.ev(`window.shellby.sendTabToPhone(${JSON.stringify(tabId)})`);
+    check(handed?.ok === false && /notifications on/.test(handed?.error || ''), `Continue on phone says why with no phone to buzz (${handed?.error})`);
 
     // A screenshot of Settings, to look at by eye.
     await panel.ev("document.querySelectorAll('.celebrate .cel-close').forEach(b => b.click()); true");

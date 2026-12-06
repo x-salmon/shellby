@@ -205,7 +205,8 @@
       const header = h('div', { class: 'tab-head' });
       const feedEl = h('div', { class: 'feed', 'aria-live': 'off' });
       const asks = h('div', { class: 'feed-asks' });
-      const scroll = h('div', { class: 'scroll' }, header, feedEl, asks);
+      const shortSlot = h('div', { class: 'short-slot' }); // "Short version", under a long finished reply
+      const scroll = h('div', { class: 'scroll' }, header, feedEl, shortSlot, asks);
       const foot = h('div', { class: 'foot' });
       const footParts = h('div', { class: 'foot-parts' });
       const el = h('div', { class: 'screen tab-screen' }, topbar({ back: '#/' }), h('div', { class: 'offline-slot' }), scroll, foot);
@@ -257,14 +258,48 @@
         const tools = [];
         if (S.view?.allow?.files) tools.push(h('a', { class: 'btn ghost slim', href: `#/files/${encodeURIComponent(tabId)}/` }, icon('folder'), h('span', { class: 'btn-label', text: 'Files' })));
         // The whole branch against where it started: what Bring it home would bring (pocket-find.js).
-        if (t.copy) tools.push(h('a', { class: 'btn ghost slim', href: `#/branch/${encodeURIComponent(tabId)}` }, icon('files'), h('span', { class: 'btn-label', text: 'See everything' })));
+        if (t.copy) tools.push(h('a', { class: 'btn ghost slim', href: `#/branch/${encodeURIComponent(tabId)}` }, icon('files'), h('span', { class: 'btn-label', text: 'See everything' })), h('a', { class: 'btn ghost slim', href: `#/commits/${encodeURIComponent(tabId)}` }, icon('files'), h('span', { class: 'btn-label', text: 'Commits' })));
         if (['review', 'finished'].includes(t.standing) && t.outcome !== 'error') tools.push(h('button', { type: 'button', class: 'btn ghost slim', onclick: () => shareTurn(t) }, icon('share'), h('span', { class: 'btn-label', text: 'Share' })));
         if (canAct()) tools.push(h('button', { type: 'button', class: 'btn ghost slim', 'aria-label': 'Rename, effort, look over or close', onclick: () => openSheet(tabMenu(tabId, t)) }, icon('more'), h('span', { class: 'btn-label', text: 'Options' })));
         const awake = awakeButton();
         if (awake) tools.push(awake);
         const speak = later.speakButton(tabId);
         if (speak) tools.push(speak);
-        header.replaceChildren(h('h2', { class: 'tab-title', text: t.title }), h('div', { class: 'chips' }, ...chips), h('div', { class: 'tab-tools' }, ...tools), checksCard?.(tabId, t) || '');
+        header.replaceChildren(h('h2', { class: 'tab-title', text: t.title }), h('div', { class: 'chips' }, ...chips), h('div', { class: 'tab-tools' }, ...tools), contextBar(t) || '', checksCard?.(tabId, t) || '');
+      }
+
+      // A reply only this conversation's rules allow: a phone that may act, a box it may reply in, nothing asking.
+      const mayReply = t => canAct() && !!t?.canReply && !t.pending;
+      const ask = (text, label) => later.send('reply', { tabId, text, mode: tabOf(tabId)?.mode || 'ask', photos: [] }, { label: `${tabOf(tabId)?.title || 'A conversation'}: ${label}` });
+
+      // How full its context is, as the desk's meter reads it, and Compact once it's filling.
+      function contextBar(t) {
+        const m = L.contextMeter(t.context);
+        if (!m) return null;
+        const compact = m.compact && mayReply(t) && !t.busy && !t.compacting ? actButton({
+          label: 'Compact', cls: 'ghost slim', iconName: 'files', aria: 'Compact this conversation',
+          run: async () => { const r = await ask('/compact', 'compact'); if (r?.ok) toast('Compacting. He keeps a summary and carries on.', { tone: 'ok' }); else if (r?.error) toast(r.error, { tone: 'warn', ms: 4800 }); },
+        }) : null;
+        return h('div', { class: `ctx-meter ${m.level}` },
+          h('div', { class: 'ctx-bar', role: 'meter', 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': m.pct, 'aria-label': 'Context used' }, h('i', { class: `w${Math.round(m.pct / 5) * 5}` })),
+          h('span', { class: 'ctx-l', text: m.label }), compact);
+      }
+
+      // Under a long finished reply: ask for it in a few sentences.
+      function shortVersion(t, blocks) {
+        if (t.busy || !mayReply(t)) return null;
+        const last = blocks.findLastIndex(b => b.type === 'text');
+        if (last < 0 || blocks.slice(last + 1).some(b => b.type === 'user') || !L.longReply(blocks[last].text)) return null;
+        return actButton({
+          label: 'Short version', cls: 'ghost slim short-version', iconName: 'send', offlineOk: true,
+          run: async () => { const r = await ask(L.SHORT_VERSION_ASK, 'the short version'); if (r?.error) toast(r.error, { tone: 'warn', ms: 4800 }); },
+        });
+      }
+
+      function drawShort() {
+        const t = tabOf(tabId);
+        const feed = S.feeds.get(tabId);
+        shortSlot.replaceChildren((t && feed?.loaded && !S.partial.get(tabId) && shortVersion(t, L.fold(feed.items))) || '');
       }
 
       // Each reply's elements are kept between redraws, by where it is and what it says:
@@ -287,6 +322,7 @@
         if (typing) nodes.push(h('div', { class: 'msg-claude typing' }, D.markdown(typing), h('span', { class: 'caret', 'aria-hidden': 'true' })));
         if (!nodes.length) nodes.push(h('p', { class: 'muted pad', text: 'Nothing said yet.' }));
         feedEl.replaceChildren(...nodes);
+        drawShort();
         toBottom();
       }
 
@@ -384,6 +420,7 @@
         }
         drawHeader(t);
         drawFoot(t);
+        drawShort();
         toBottom();
       }
 

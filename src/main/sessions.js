@@ -388,6 +388,7 @@ class SessionManager extends Base {
     return [...this.tabs.values()].map(t => ({
       id: t.id, title: t.title, cwd: t.session.cwd, busy: t.session.busy, busySince: t.session.busySince,
       turnTokens: t.session.turn?.tokens || 0, // the running turn's so far, beside its clock
+      tool: t.session.busy ? t.session.tool || null : null, // the step it's on now: the phone's beach line
       plan: planPace.outlook(t.session.turn?.plan), // its step through Claude's to-do list and when that ends
       pending: t.session.pending.size, crew: t.session.runningCrew().length,
       outcome: t.outcome, unread: t.unread, routineId: t.routineId, workflowRunId: t.workflowRunId || null, saved: t.saved, named: t.named, context: t.session.context, cache: t.session.cache,

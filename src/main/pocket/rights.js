@@ -18,7 +18,7 @@ const DEFAULT_RIGHTS = 'full';
 // notifications, a pat, and leaving. Anything not here is refused. A page's
 // bridge (page-call) is here because reading goes through it; pocket/pages.js
 // refuses the calls that write.
-const READ_ONLY_ACTIONS = ['forget', 'push', 'routines', 'notes', 'wardrobe', 'files', 'file', 'pet', 'history', 'find', 'project-history', 'past', 'away', 'checks', 'branch', 'progress', 'pages', 'page-open', 'page-call', 'page-info'];
+const READ_ONLY_ACTIONS = ['forget', 'push', 'routines', 'notes', 'wardrobe', 'files', 'file', 'pet', 'history', 'find', 'project-history', 'past', 'away', 'checks', 'branch', 'commits', 'progress', 'pages', 'page-open', 'page-call', 'page-info'];
 
 const READ_ONLY_SAYS = 'This phone can only look. Change what it may do on your PC, in Settings → On your phone.';
 

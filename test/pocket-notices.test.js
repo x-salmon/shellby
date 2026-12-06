@@ -22,16 +22,16 @@ test('a plain prompt can be answered from its notification, a question or a plan
   assert.equal(answerable(asking, { toolName: 'Bash', input: { command: 'x'.repeat(400) } }), null);
 });
 
-function notices(devices, { allow = { notifyAnswers: true } } = {}) {
+function notices(devices, { allow = { notifyAnswers: true }, notifyOff = false, title } = {}) {
   const sent = [];
   const realBuild = push.buildPushRequest;
   const realSend = push.sendPush;
   push.buildPushRequest = (sub, payload) => { sent.push({ to: sub.endpoint, payload }); return { url: sub.endpoint }; };
   push.sendPush = async () => ({ ok: true });
-  const tab = { session: { pending: new Map([['r1', bash]]) } };
+  const tab = { title, session: { pending: new Map([['r1', bash]]) } };
   const d = { config: { get: () => undefined }, manager: { tabs: new Map([['t1', tab]]) }, log: { info() {} } };
   const n = createPocketNotices(d, {
-    settings: () => ({ enabled: true, allow, notify: { enabled: true, events: { asking: true }, minSeconds: 0, whileFocused: true }, quiet: { on: false } }),
+    settings: () => ({ enabled: true, allow, notify: { enabled: !notifyOff, events: { asking: true }, minSeconds: 0, whileFocused: true }, quiet: { on: false } }),
     devices: () => devices,
     saveDevices() {},
     vapidKeys: () => ({ publicKey: 'p', privateKey: 'k' }),
@@ -84,3 +84,41 @@ test('a page’s notify is a push named after the page, to every phone, and a ta
     assert.equal(sent.length, 2);
   } finally { restore(); }
 });
+
+test('Continue on phone: a push that opens the conversation, only to phones that may carry it on', () => {
+  const { n, sent, restore } = notices([
+    { id: 'a', rights: 'full', push: { endpoint: 'https://fcm.googleapis.com/a' } },
+    { id: 'b', rights: 'readonly', push: { endpoint: 'https://fcm.googleapis.com/b' } },
+    { id: 'c', rights: 'full', push: null },
+  ]);
+  try {
+    const r = n.sendTab('t1');
+    assert.deepEqual(r, { ok: true, phones: 1 });
+    assert.equal(sent.length, 1);
+    assert.ok(sent[0].to.endsWith('/a'));
+    assert.equal(sent[0].payload.url, '/#/tab/t1');
+    assert.equal(sent[0].payload.tag, 'tab-t1');
+    assert.match(n.sendTab('gone').error, /closed/);
+    assert.match(n.sendTab('../x').error, /Which conversation/);
+  } finally { restore(); }
+});
+
+test('Continue on phone says why when there is no phone to send to', () => {
+  let x = notices([]);
+  try { assert.match(x.n.sendTab('t1').error, /No phone is paired/); } finally { x.restore(); }
+  x = notices([{ id: 'b', rights: 'readonly', push: { endpoint: 'https://fcm.googleapis.com/b' } }]);
+  try { assert.match(x.n.sendTab('t1').error, /full rights/); } finally { x.restore(); }
+});
+
+test('Continue on phone: plain text only in its body, and not while phone notifications are off', () => {
+  const phone = [{ id: 'a', rights: 'full', push: { endpoint: 'https://fcm.googleapis.com/a' } }];
+  const title = 'Fix ‮evil\u0007 it';
+  const off = notices(phone, { notifyOff: true, title });
+  try { assert.match(off.n.sendTab('t1').error, /notifications are off/); } finally { off.restore(); }
+  const on = notices(phone, { title });
+  try {
+    assert.equal(on.n.sendTab('t1').ok, true);
+    assert.equal(on.sent[0].payload.body, 'Fix  evil  it', 'direction and control marks gone');
+  } finally { on.restore(); }
+});
+

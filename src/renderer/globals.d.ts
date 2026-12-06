@@ -626,6 +626,7 @@ interface ShellbyPanelExtras {
   isDraggingTab: any;
   pickUpHere: any;
   renameTab: any;
+  sendTabToPhone: any;
   setSafeMode: any;
   shownTitle: any;
   tabElOf: any;
