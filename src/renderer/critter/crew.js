@@ -2,7 +2,7 @@
 // loads it right after critter.js). His helpers (crew) beside him, and a
 // friend's crab visiting and doing things together with him.
 /* global HUES:writable, api:writable, crab:writable, crewHost:writable, drawBuddy:writable, flags:writable, helpers:writable, outfit:writable, paintBody:writable, px:writable, skin:writable */
-/* exported renderCrew */
+/* exported renderCrew, noteStamp */
 
 // A crew member's own hat (src/main/wiring/crew.js) for each helper on the desktop.
 const helperHats = new WeakMap();
@@ -29,9 +29,41 @@ function helperTalk(b) {
   return `📨 ${b.text}`;
 }
 
+// A helper that made a level on this trip: its tag says so and stars go up as it
+// walks home (the stars are decoration; his bubble says it in words).
+const LEVEL_HOME_MS = 2400;
+function celebrateLevel(el, up) {
+  const tag = el.querySelector('.tag');
+  if (tag) tag.textContent = `Lv ${up.level}!`;
+  el.setAttribute('aria-label', `${up.name || 'Helper'} reached level ${up.level}`);
+  for (let i = 0; i < 3; i++) {
+    const star = document.createElement('span');
+    star.className = 'level-star';
+    star.setAttribute('aria-hidden', 'true');
+    star.style.setProperty('--i', String(i));
+    el.append(star);
+  }
+}
+
+// A find Claude put to use gets a stamp, in the helper's colour, beside him.
+const STAMP_MS = 3200;
+let lastStampSeq = 0;
+function noteStamp(stamp) {
+  if (!stamp || !Number.isFinite(stamp.seq) || stamp.seq <= lastStampSeq) return;
+  lastStampSeq = stamp.seq;
+  const el = document.createElement('div');
+  el.className = 'crew-stamp';
+  el.setAttribute('aria-hidden', 'true'); // his bubble says it: "<name> found it!"
+  el.style.setProperty('--stamp', `hsl(${(Number(stamp.hue) || 0) % 360} 70% 62%)`);
+  el.textContent = `${String(stamp.name || 'used').slice(0, 14)} ✓`;
+  crewHost.append(el);
+  setTimeout(() => el.remove(), STAMP_MS);
+}
+
 function renderCrew(crew, more, ended = []) {
   const live = new Set(crew.map(c => c.id));
   const how = new Map(ended.map(e => [e.id, !!e.ok]));
+  const leveled = new Map(ended.filter(e => e.ok && Number.isFinite(e.level)).map(e => [e.id, e]));
   // Helpers whose task finished walk back into Shellby, then disappear: one that
   // did its job holds it up first (a scroll), one that failed trudges home.
   for (const [id, el] of helpers) {
@@ -45,8 +77,10 @@ function renderCrew(crew, more, ended = []) {
         loot.className = 'loot';
         el.append(loot);
       }
-      el.classList.add('leaving', ...(ok === true ? ['home-ok'] : ok === false ? ['home-sad'] : []));
-      setTimeout(() => { el.remove(); helpers.delete(id); }, ok === undefined ? 900 : 1500);
+      const up = leveled.get(id);
+      if (up) celebrateLevel(el, up);
+      el.classList.add('leaving', ...(ok === true ? ['home-ok'] : ok === false ? ['home-sad'] : []), ...(up ? ['home-level'] : []));
+      setTimeout(() => { el.remove(); helpers.delete(id); }, up ? LEVEL_HOME_MS : ok === undefined ? 900 : 1500);
     }
   }
   crew.forEach((c, i) => {

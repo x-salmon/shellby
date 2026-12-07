@@ -10,6 +10,8 @@ const { publicItem } = require('../wardrobe/service');
 // helper's finding being acted on.
 const EDIT_TOOLS = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit']);
 const COUNTED_KEPT = 500;
+// How long a helper's news (a level reached, a find put to use) rides along to the crab window.
+const NEWS_MS = 6000;
 const AWAITING_TABS = 50;
 // How a helper's run ended (task_notification / task_updated). Anything else
 // that isn't 'running' (stopped, killed: you or Claude called it off) isn't the
@@ -25,13 +27,27 @@ function wireCrew(d) {
   // tab was idle (a background helper) stays open through the next turn too.
   const awaiting = new Map();
 
+  // taskId -> { name, level, until }: helpers whose run took them up a level.
+  /** @type {Map<string, { name: string, level: number, until: number }>} */
+  const news = new Map();
+  // The last find Claude put to use, for the stamp that thunks down beside him.
+  /** @type {{ seq: number, name: string, type: string, until: number }} */
+  let stamp = { seq: 0, name: '', type: '', until: 0 };
+
   const state = () => d.config?.get('crew') || null;
 
-  function save(next, before) {
+  function save(next, before, { taskId = null, type = null } = {}) {
     if (next === before) return;
     d.config.set({ crew: next });
     d.send(d.panel, 'crew', view());
-    for (const up of roster.levelUps(before, next)) d.sayText?.(`${up.name} made level ${up.level}!`, 'crew-level');
+    const ups = roster.levelUps(before, next);
+    for (const up of ups) d.sayText?.(`${up.name} made level ${up.level}!`, 'crew-level');
+    // The helper that just finished walks home wearing its new level (withNews).
+    const mine = taskId ? ups.find(u => u.type === roster.typeKey(type)) : null;
+    if (mine && taskId) {
+      news.set(taskId, { name: mine.name, level: mine.level, until: Date.now() + NEWS_MS });
+      if (news.size > COUNTED_KEPT) news.delete(news.keys().next().value);
+    }
     d.refreshCritter?.(); // a new level or hat shows on the helper straight away
   }
 
@@ -51,7 +67,7 @@ function wireCrew(d) {
       type: t.subagentType, taskId: t.taskId, ok,
       what: t.description,
       tokens: t.usage?.tokens, toolUses: t.usage?.toolUses, durationMs: t.usage?.durationMs ?? (Date.now() - t.startedAt),
-    }, Date.now()), before);
+    }, Date.now()), before, { taskId: t.taskId, type: t.subagentType });
     if (!ok) return;
     d.bugdex?.assist(tabId, t.subagentType); // it jumps into the bug battles there (bugdex/battle.js)
     const list = awaiting.get(tabId) || [];
@@ -72,6 +88,9 @@ function wireCrew(d) {
     const name = roster.memberOf(after, list[list.length - 1].type)?.name;
     d.awardXp?.('helped', { label: name ? `Put ${name}'s find to use` : undefined });
     if (name) d.sayText?.(`${name} found it!`, 'crew', 6000);
+    // ...and a stamp thunks down beside him, in the helper's colour (critter/crew.js).
+    stamp = { seq: stamp.seq + 1, name: name || '', type: roster.typeKey(list[list.length - 1].type), until: Date.now() + NEWS_MS };
+    d.refreshCritter?.();
   }
 
   // The turn ended: runs from it close; a background run gets one more turn.
@@ -139,6 +158,20 @@ function wireCrew(d) {
     });
   }
 
+  /** The helpers that just left, with a level reached on the trip (tab-glance.js crewEnded). */
+  function endedNow(ended) {
+    if (!ended?.length || !news.size) return ended || [];
+    const now = Date.now();
+    for (const [id, n] of news) if (n.until <= now) news.delete(id);
+    return roster.withNews(ended, Object.fromEntries(news));
+  }
+
+  /** A find Claude just put to use: { seq, name, hue } for 6 s, else null. The seq says it's a new one. */
+  function stampNow() {
+    if (!stamp.seq || stamp.until <= Date.now()) return null;
+    return { seq: stamp.seq, name: stamp.name, hue: roster.memberOf(state(), stamp.type)?.hue ?? 0 };
+  }
+
   /** The Crew page: the roster, each member's hat as drawn, and the hat ladder. */
   function view() {
     const v = roster.view(state());
@@ -171,7 +204,7 @@ function wireCrew(d) {
     save(roster.recordBeat(before, types, bugType), before);
   }
 
-  return { dress, onItem, rename, setHat, view, member, beat };
+  return { dress, endedNow, stampNow, onItem, rename, setHat, view, member, beat };
 }
 
 module.exports = { wireCrew };

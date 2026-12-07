@@ -156,3 +156,13 @@ test('helping beat bugs goes on the record, and makes a specialist', () => {
   assert.equal(R.recordBeat(s, ['Explore'], 'not-a-type'), s);
   assert.deepEqual(R.normalize({ members: { Explore: { beat: { types: 2, nope: 4, io: -1 } } } }).members.Explore.beat, { types: 2 });
 });
+
+test('withNews puts a level reached onto the helper that just left, and leaves the rest', () => {
+  const ended = [{ id: 'a1', ok: true }, { id: 'a2', ok: false }];
+  const out = R.withNews(ended, { a1: { name: 'Pinchy', level: 3 } });
+  assert.deepEqual(out, [{ id: 'a1', ok: true, name: 'Pinchy', level: 3 }, { id: 'a2', ok: false }]);
+  assert.deepEqual(ended, [{ id: 'a1', ok: true }, { id: 'a2', ok: false }], 'the old list is untouched');
+  assert.deepEqual(R.withNews(ended, null), ended);
+  assert.deepEqual(R.withNews(null, { a1: { name: 'x', level: 2 } }), []);
+  assert.deepEqual(R.withNews([{ id: '__proto__', ok: true }], {}), [{ id: '__proto__', ok: true }], 'no news is not a prototype lookup');
+});

@@ -12,6 +12,7 @@ const changes = require('../changes');
 const checks = require('../checks');
 const problems = require('../problems');
 const confirm = require('../confirm');
+const checkReaction = require('../check-reaction');
 
 const SNAPSHOT_WAIT_MS = 10000;
 // Verdicts that leave a conversation red (lanes.js reads them the same way).
@@ -80,7 +81,19 @@ function wireChecks(d) {
     return Promise.race([taken, new Promise(r => setTimeout(() => { late = true; r(null); }, SNAPSHOT_WAIT_MS))]);
   }
 
+  // A run landing is a moment for the crab: relief when the red went green (more
+  // for more tests), a peek out of his shell when it went red (check-reaction.js).
+  // Not while a turn's still running: he's working, and the turn's end has its own.
+  function react(tabId, verdict, prev) {
+    if (d.CAPTURE || !d.flashState || d.manager.isBusy(tabId)) return;
+    const before = prev?.status === 'fail' ? checks.failingOf(prev).count : 0;
+    const failing = verdict.status === 'fail' ? checks.failingOf(verdict).count : 0;
+    const r = checkReaction.reactionOf({ status: verdict.status, failing, before });
+    if (r) d.flashState(r.state, r.ms, { flourish: r.flourish, line: r.line });
+  }
+
   function remember(tabId, verdict) {
+    const prev = verdicts.get(tabId);
     verdicts.delete(tabId);
     verdicts.set(tabId, verdict);
     while (verdicts.size > MAX_VERDICTS) verdicts.delete(verdicts.keys().next().value);
@@ -92,6 +105,7 @@ function wireChecks(d) {
     d.manager.note(tabId, verdict);
     d.manager.changed();
     d.surprises?.noteChecks(tabId, verdict); // red, then a turn, then green: a crit
+    react(tabId, verdict, prev);
   }
 
   /**

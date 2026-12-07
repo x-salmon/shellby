@@ -1,6 +1,6 @@
 // signs.js, stickers.js, crew.js and motion.js are classic scripts loaded right
 // after this one; they share its top-level scope (see critter.html).
-/* global SIGNS:writable, catchHeld:writable, clawLoad:writable, heldItem:writable, helperHats:writable, helperSprite:writable, holdingSign:writable, renderCrew:writable, settled:writable, signKind:writable, throwHeld:writable, visitorEl:writable, wantsSign:writable */
+/* global SIGNS:writable, catchHeld:writable, clawLoad:writable, heldItem:writable, helperHats:writable, helperSprite:writable, holdingSign:writable, noteStamp:writable, renderCrew:writable, settled:writable, signKind:writable, throwHeld:writable, visitorEl:writable, wantsSign:writable */
 /* exported HUES, clampN, crewHost, flinging */
 
 const crab = /** @type {HTMLElement} */ (document.getElementById('crab'));
@@ -281,6 +281,7 @@ api.onState(msg => {
   countEl.classList.toggle('on', msg.busy > 1);
   countEl.setAttribute('aria-label', `${msg.busy} conversations running`);
   if (skin) renderCrew(msg.crew || [], msg.moreCrew || 0, Array.isArray(msg.crewEnded) ? msg.crewEnded : []);
+  noteStamp(msg.crewStamp);
 });
 
 // ---- click vs drag (pointer capture keeps drags alive past the window edge)
