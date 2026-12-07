@@ -92,3 +92,30 @@ test('homesView marks locked and new shells', () => {
   assert.deepEqual([by.teacup.locked, by.teacup.isNew], [true, false]);
   assert.equal(homesView({ worn: 'snail', seen: ['snail'] }, 5).shells[0].isNew, false);
 });
+
+test('nextShell: the next level shell above his level, with how far off it is', () => {
+  const { nextShell } = require('../src/main/progression/shells');
+  const n = nextShell(2);
+  assert.equal(n.id, 'snail');
+  assert.equal(n.level, 3);
+  assert.equal(n.away, 1);
+  assert.equal(n.tier, false);
+  assert.equal(n.text, 'Next home: the Snail Shell, one level on (level 3).');
+  const m = nextShell(4);
+  assert.equal(m.name, SHELLS.find(s => s.level > 4).name);
+  assert.match(m.text, /levels? on \(level \d+\)\.$/);
+  assert.equal(m.away, m.level - 4);
+});
+
+test('nextShell: nothing past the last level shell before a molt; after one, the next tier shell at 99', () => {
+  const { nextShell } = require('../src/main/progression/shells');
+  assert.equal(nextShell(99), null);
+  const t = nextShell(5, 1);
+  assert.equal(t.id, 'molt-2');
+  assert.equal(t.tier, true);
+  assert.equal(t.level, 99);
+  assert.equal(t.away, 94);
+  assert.equal(t.name, tierShell(2).name);
+  assert.equal(nextShell(98, 3).away, 1);
+  assert.equal(nextShell(99, 3).away, 1, 'never says zero levels');
+});

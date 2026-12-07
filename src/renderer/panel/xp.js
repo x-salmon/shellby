@@ -179,7 +179,7 @@
     text: `${markWord(e.marks)} past level 99. ${e.text}`,
   } : {
     eyebrow: 'Level up', icon: e.shell ? '🐚' : '⭐', title: `Level ${e.level} · ${e.title}`,
-    text: [e.shell ? `He outgrew his shell and moved into a ${e.shell.name}. Swap homes any time in Outfits → Homes.` : e.text, e.unlocked].filter(Boolean).join(' '),
+    text: [e.shell ? `He outgrew his shell and moved into a ${e.shell.name}. Swap homes any time in Outfits → Homes.` : e.text, e.unlocked, e.nextShell?.text].filter(Boolean).join(' '),
     rewards: e.shell ? [e.shell] : [],
     action: e.canMolt && SB.openMolt ? { label: '🐚 Molt…', run: () => SB.openMolt() } : undefined,
     card: levelCard(e),

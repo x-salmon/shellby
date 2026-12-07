@@ -100,7 +100,7 @@
     return h('li', { class: `lv-card kind-${u.kind}` }, art, h('b', { text: u.name }), h('small', { text: KIND_WORD[u.kind] || u.kind }));
   }
 
-  /** e: the xp:levelup payload ({ level, title, rank, milestone: { tier, fanfare }, unlocks, shell, canMolt }). */
+  /** e: the xp:levelup payload ({ level, title, rank, milestone: { tier, fanfare }, unlocks, shell, canMolt, nextShell }). */
   SB.levelCeremony = e => {
     closeCeremony();
     const legend = e.milestone?.tier === 'legend';
@@ -115,6 +115,7 @@
         title,
         h('p', { class: 'lv-cer-text', text: e.text || '' }),
         cards,
+        e.nextShell ? h('p', { class: 'lv-cer-text lv-cer-next', text: e.nextShell.text }) : null,
         h('div', { class: 'lv-cer-actions' },
           e.shell ? h('button', { type: 'button', class: 'btn primary', onclick: async () => { await api.wearHome(e.shell.id); closeCeremony(); } }, 'Wear it now') : null,
           hasDecor ? h('button', { type: 'button', class: 'btn', onclick: () => { closeCeremony(); SB.setView('tank'); } }, 'Put it in the tank') : null,

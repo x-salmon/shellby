@@ -94,7 +94,7 @@
     $('moltStamp').classList.add('stamped');
     $('moltTitle').textContent = `Molt ${r.view.badge?.text}: the ${r.view.current?.name}`;
     $('moltEyebrow').textContent = 'He molted!';
-    $('moltText').textContent = 'Level 1 again, with everything he had. Every level from here is the climb to his next tier shell.';
+    $('moltText').textContent = `Level 1 again, with everything he had. The climb from here leads to the ${r.view.next?.name || 'next tier shell'}, waiting at 99.`;
     $('moltGo').disabled = true;
     molted = { was, now: r.view.current, count: r.view.count, badge: r.view.badge?.text || null };
     setTimeout(() => { stage.classList.remove('molting'); render(r.view); }, CEREMONY_MS);

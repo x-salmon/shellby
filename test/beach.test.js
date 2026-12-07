@@ -209,3 +209,72 @@ test('the night sky gets the real moon for the day it is drawn', () => {
   assert.equal(v.moon.name, real.name);
   assert.ok(Math.abs(v.moon.fraction - real.fraction) < 0.001);
 });
+
+// ---------------------------------------------------------------- pennants and visitors
+
+test('pennantsFor: one for the first merged PR, then at 3, 6, 10 and 15, never going back', () => {
+  assert.deepEqual([0, 1, 2, 3, 5, 6, 9, 10, 14, 15, 99].map(B.pennantsFor), [0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5]);
+  assert.equal(B.pennantsFor(undefined), 0);
+  assert.equal(B.pennantsFor(-4), 0);
+  for (let n = 1; n < 40; n++) assert.ok(B.pennantsFor(n) >= B.pennantsFor(n - 1));
+});
+
+test('merged PRs add pennants to the keep and only to the keep, without moving anything else', () => {
+  const bare = B.castleArt('a1b2c3d4e5f6', 'holo', [], 0);
+  const merged = B.castleArt('a1b2c3d4e5f6', 'holo', [], 15);
+  assert.equal(bare.pennants, 0);
+  assert.ok(merged.pennants > 0 && merged.pennants <= 5);
+  assert.equal(merged.pixels.length, bare.pixels.length, 'same size');
+  assert.equal(merged.pixels[0].length, bare.pixels[0].length);
+  let changed = 0;
+  merged.pixels.forEach((row, y) => [...row].forEach((ch, x) => { if (ch !== bare.pixels[y][x]) { changed++; assert.equal(ch, 'f'); assert.equal(bare.pixels[y][x], '.'); } }));
+  assert.equal(changed, merged.pennants);
+  assert.deepEqual(B.castleArt('a1b2c3d4e5f6', 'holo', [], 0), bare, 'no merges is the castle it always was');
+});
+
+test('more merges never mean fewer pennants, on any tier', () => {
+  for (const tier of ['paper', 'vinyl', 'holo', 'foil']) {
+    let last = 0;
+    for (const merges of [0, 1, 3, 6, 10, 15, 50]) {
+      const { pennants, pixels } = B.castleArt('0123456789ab', tier, ['live'], merges);
+      assert.ok(pennants >= last, `${tier} at ${merges}`);
+      assert.match(pixels.join(''), /^[.sSdwpfg]+$/);
+      last = pennants;
+    }
+  }
+});
+
+test('the view gives each castle its pennants from its merges', () => {
+  const v = beach({ projects: { a1b2c3d4e5f6: project('a1b2c3d4e5f6', 'api', at(1), 16, { merges: 6 }), '0123456789ab': project('0123456789ab', 'web', at(2), 16) } });
+  const [api, web] = v.castles;
+  assert.ok(api.pennants > 0);
+  assert.equal(web.pennants, 0);
+});
+
+test('a visitor is a fixed roll of the date: the same all day, usually none, sometimes a boat, rarely a whale', () => {
+  const noon = new Date(2026, 9, 20, 12).getTime(), night = new Date(2026, 9, 20, 23, 59).getTime();
+  assert.deepEqual(B.visitorFor(noon, 200), B.visitorFor(night, 200));
+  const kinds = { none: 0, sailboat: 0, whale: 0 };
+  for (let i = 0; i < 1000; i++) kinds[B.visitorFor(new Date(2026, 0, 1 + i, 12).getTime(), 200)?.kind || 'none']++;
+  assert.ok(kinds.whale > 10 && kinds.whale < 70, `whales ${kinds.whale}`);
+  assert.ok(kinds.sailboat > 110 && kinds.sailboat < 220, `boats ${kinds.sailboat}`);
+  assert.ok(kinds.none > 700);
+});
+
+test('a visitor stays on the beach, on the water, with a label to read aloud', () => {
+  for (let i = 0; i < 400; i++) {
+    const w = 120 + (i % 7) * 30;
+    const vis = B.visitorFor(new Date(2026, 0, 1 + i, 9).getTime(), w);
+    if (!vis) continue;
+    assert.ok(vis.x >= 12 && vis.x + 10 <= w, `x ${vis.x} in ${w}`);
+    assert.ok(vis.y > B.SEA_TOP && vis.y < B.SHORE);
+    assert.match(vis.label, /^an? (sailboat|whale) out on the horizon today$/);
+  }
+  assert.equal(B.visitorFor(NaN, 200), null);
+});
+
+test('the beach view carries today\'s visitor', () => {
+  const days = Array.from({ length: 60 }, (_, i) => B.view({ stickerState: stickerState({}), streakState: streakState(), findState: gifts.normalize({ items: {} }), state: null, now: new Date(2026, 0, 1 + i, 12).getTime() }));
+  assert.ok(days.some(d => d.visitor) && days.some(d => !d.visitor));
+  for (const d of days) if (d.visitor) assert.ok(d.visitor.x + 10 <= d.world.width);
+});
