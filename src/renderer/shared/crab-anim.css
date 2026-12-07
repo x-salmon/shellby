@@ -320,6 +320,36 @@
 @keyframes shrug { 0%, 100% { transform: none; } 25%, 65% { transform: rotate(-5deg) translateY(-1px); } }
 @keyframes shrug-claw { 0%, 100% { transform: none; } 25%, 65% { transform: rotate(-38deg) translate(2px, -2px); } }
 
+/* a test run went green after failing (src/main/check-reaction.js): a long breath
+   in, a longer one out, eyes shut, then a small contented hop */
+.state-success.flourish-exhale :is(#sprite, :where(.crab-sprite)) { transform-origin: 50% 100%; animation: exhale 2.8s ease-in-out 1; }
+.state-success.flourish-exhale .part-eyes { animation: phew-eyes 2.8s steps(1) 1; }
+.state-success.flourish-exhale .part-stalks { animation: none; }
+.state-success.flourish-exhale .part-claw { animation: flop-claw 2.8s ease-in-out 1; }
+.state-success.flourish-exhale :is(#shadow, :where(.crab-shadow)) { animation: none; }
+@keyframes exhale {
+  0% { transform: none; } 25% { transform: scale(1.06, 1.1); } 30% { transform: scale(1.06, 1.1); }
+  55% { transform: rotate(-4deg) translateY(2px) scale(1.05, .9); } 70% { transform: translateY(-6px); }
+  82% { transform: translateY(1px) scale(1.06, .92); } 100% { transform: none; }
+}
+
+/* three or more tests back to green: hopping, a claw pumping high */
+.state-success.flourish-hooray :is(#sprite, :where(.crab-sprite)) { transform-origin: 50% 100%; animation: hooray .6s cubic-bezier(.3,1.5,.5,1) 5; }
+.state-success.flourish-hooray .part-claw { animation: big-claw .6s steps(1) 5; }
+.state-success.flourish-hooray :is(#shadow, :where(.crab-shadow)) { animation: shadow-jump .6s cubic-bezier(.3,1.5,.5,1) 5; }
+@keyframes hooray { 0%, 100% { transform: none; } 15% { transform: translateY(2px) scale(1.1, .88); } 50% { transform: translateY(-14px) scale(.94, 1.08); } 80% { transform: translateY(1px) scale(1.06, .94); } }
+
+/* tests came back red: he ducks into his shell, stalks and all, then eases
+   out and looks about. Quiet, unhurried, not an oof. */
+.state-error.flourish-peek :is(#sprite, :where(.crab-sprite)) { transform-origin: 50% 100%; animation: peek 3s ease-in-out 1; }
+.state-error.flourish-peek .part-eyes { animation: peek-eyes 3s steps(1) 1; }
+.state-error.flourish-peek .part-stalks { animation: peek-stalks 3s ease-in-out 1; }
+.state-error.flourish-peek .part-claw { animation: peek-claw 3s ease-in-out 1; }
+@keyframes peek { 0%, 100% { transform: none; } 12%, 48% { transform: translateY(3px) scale(1.04, .72); } 62%, 80% { transform: translateY(1px) scale(1.02, .9); } }
+@keyframes peek-eyes { 0%, 100% { transform: none; } 10%, 45% { transform: scaleY(.1); } 58% { transform: translateX(calc(var(--px) * -.6)); } 72% { transform: translateX(calc(var(--px) * .6)); } 88% { transform: none; } }
+@keyframes peek-stalks { 0%, 100% { transform: none; } 12%, 45% { transform: translateY(calc(var(--px) * 1.5)) scaleY(.2); } 60% { transform: translateY(calc(var(--px) * -.4)); } }
+@keyframes peek-claw { 0%, 100% { transform: none; } 12%, 50% { transform: translateY(2px) rotate(20deg); } }
+
 /* ---------- sleeping: tuck everything into the shell ---------- */
 .state-sleeping .part-body, .state-sleeping .part-claw, .state-sleeping .part-eyes,
 .state-sleeping .part-stalks, .state-sleeping [class*="part-legs"] {

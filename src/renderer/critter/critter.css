@@ -99,6 +99,30 @@ html, body {
 @keyframes helper-out-ok { 0%, 40% { transform: none; } 20% { transform: translateY(-6px); } 55% { transform: translateY(-3px); } to { transform: translateX(calc(90px * var(--out, 1))) scale(.3); opacity: 0; } }
 @keyframes helper-out-sad { 0%, 25% { transform: translateY(1px); } to { transform: translateX(calc(90px * var(--out, 1))) translateY(2px) scale(.3); opacity: 0; } }
 @keyframes loot-up { from { transform: translateY(6px); opacity: 0; } }
+/* A helper that made a level on its trip lingers, hops twice with its new number
+   up and a few stars rising, then goes home (renderCrew, critter/crew.js). */
+.helper.leaving.home-level { animation: helper-out-level 2.4s ease-in forwards; }
+.helper.home-level .tag { opacity: 1; z-index: 3; }
+@keyframes helper-out-level {
+  0%, 60% { transform: none; } 12%, 36% { transform: translateY(-8px); } 24%, 48% { transform: translateY(0); }
+  to { transform: translateX(calc(90px * var(--out, 1))) scale(.3); opacity: 0; }
+}
+.helper .level-star {
+  position: absolute; bottom: 100%; left: calc(50% + (var(--i) - 1) * 14px); width: 5px; height: 5px;
+  background: #ffd23f; box-shadow: 0 0 0 1px #8a5a2b; image-rendering: pixelated;
+  animation: level-star 1.3s steps(7) calc(var(--i) * 180ms) backwards;
+}
+@keyframes level-star { from { transform: translateY(14px) scale(.4); opacity: 0; } 70% { opacity: 1; } to { transform: translateY(-12px); opacity: 0; } }
+/* A find Claude put to use: a stamp thunks down beside him in the helper's colour. */
+.crew-stamp {
+  position: absolute; right: 8px; bottom: 56px; padding: 2px 7px; z-index: 3; pointer-events: none;
+  font: 700 var(--fs-11) "Pixelify Sans", monospace; letter-spacing: .04em; color: var(--stamp, #ef476f);
+  border: 2px solid var(--stamp, #ef476f); border-radius: 3px; background: rgba(255, 255, 255, .88);
+  box-shadow: 0 1px 0 rgba(0,0,0,.35); transform: rotate(-6deg); white-space: nowrap;
+  animation: stamp-down 3.2s cubic-bezier(.3,1.6,.5,1) both;
+}
+.crew-right .crew-stamp { right: auto; left: 8px; transform: rotate(6deg); }
+@keyframes stamp-down { 0% { transform: translateY(-16px) rotate(-6deg) scale(1.6); opacity: 0; } 12% { transform: rotate(-6deg) scale(.92); opacity: 1; } 18%, 78% { transform: rotate(-6deg); opacity: 1; } to { opacity: 0; } }
 
 /* ---------- busy count ---------- */
 /* In front of #pose, whose Bugdex buddy tags along in this same corner. */

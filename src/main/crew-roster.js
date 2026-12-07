@@ -296,8 +296,23 @@ function levelUps(before, after) {
   });
 }
 
+/**
+ * How the helpers that just left got on (tab-glance.js crewEnded: [{ id, ok }]),
+ * with the news a trip brought: news is { [taskId]: { name, level } } for a
+ * helper whose run took it up a level, so it can walk home with a sparkle and
+ * its new number. A new list; the old one is left as it was.
+ * @param {{ id: any, ok: boolean }[] | null | undefined} ended
+ * @param {Record<string, { name: string, level: number }> | null | undefined} news
+ */
+function withNews(ended, news) {
+  return (ended || []).map(e => {
+    const n = news && Object.hasOwn(news, e.id) ? news[e.id] : null;
+    return n ? { ...e, name: n.name, level: n.level } : e;
+  });
+}
+
 module.exports = {
   MAX_MEMBERS, RECENT_KEPT, TYPE_MAX, NAME_MAX, MAX_LEVEL, XP, HAT_LADDER, TITLES,
   normalize, typeKey, nameFor, enlist, recordRun, actedOn, rename, setHat,
-  xpOf, levelForXp, hatsEarned, hatFor, view, memberOf, levelUps, SPECIALTY_AT, specialtyOf, recordBeat,
+  xpOf, levelForXp, hatsEarned, hatFor, view, memberOf, levelUps, withNews, SPECIALTY_AT, specialtyOf, recordBeat,
 };

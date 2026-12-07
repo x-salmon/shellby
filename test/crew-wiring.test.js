@@ -146,3 +146,33 @@ test('dress works the roster out once per change, not once per refresh', () => {
   s.crew.rename('Explore', 'Scout');
   assert.equal(s.crew.dress(crew)[0].name, 'Scout', 'a new roster is picked up');
 });
+
+test('the helper that took the crew up a level walks home with the news, and only that one', () => {
+  const s = setup();
+  for (let i = 0; i < 3; i++) s.task(`t${i}`, 'Explore');
+  s.task('other', 'Plan');
+  const ended = s.crew.endedNow([{ id: 't0', ok: true }, { id: 't1', ok: true }, { id: 't2', ok: true }, { id: 'other', ok: true }]);
+  const level = ended.filter(e => e.level);
+  assert.equal(level.length, 1, 'one run crossed the line');
+  assert.equal(level[0].level, 2);
+  assert.equal(level[0].name, s.member('Explore').name);
+  assert.deepEqual(s.crew.endedNow([]), []);
+  assert.deepEqual(s.crew.endedNow(undefined), []);
+});
+
+test('Claude putting a find to use stamps it once, in that helper colour, then it fades', () => {
+  const s = setup();
+  assert.equal(s.crew.stampNow(), null, 'nothing yet');
+  s.task('a1', 'code-reviewer');
+  s.tool('Edit');
+  const stamp = s.crew.stampNow();
+  assert.equal(stamp.name, s.member('code-reviewer').name);
+  assert.equal(stamp.seq, 1);
+  assert.equal(stamp.hue, s.crew.view().members[0].hue);
+  s.task('a2', 'Explore');
+  s.tool('Edit');
+  assert.equal(s.crew.stampNow().seq, 2, 'a new find is a new stamp');
+  const realNow = Date.now;
+  Date.now = () => realNow() + 60_000;
+  try { assert.equal(s.crew.stampNow(), null, 'gone after a few seconds'); } finally { Date.now = realNow; }
+});

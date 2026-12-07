@@ -5,6 +5,8 @@
 //   success
 //     big      a long turn done: a jump with a spin and both claws up
 //     phew     green after two or more misses in a row: slumps with relief, then hops
+//     exhale   a test run went green after failing: a long breath out, then a small hop
+//     hooray   three or more tests back to green: both claws up, hopping (check-reaction.js)
 //     dance    a little side-to-side shuffle, claw going
 //     spin     a hop with a twirl
 //     pump     a claw pump and a firm nod
@@ -13,11 +15,13 @@
 //     huff     a stamp and a shake of the shell
 //     slump    sags right down
 //     shrug    claw out, a tilt: these things happen
+//     peek     tests came back red: ducks into his shell and peeks out (check-reaction.js)
 // See test/flourish.test.js.
 
 const SUCCESS = Object.freeze(['dance', 'spin', 'pump']);
 const ERROR = Object.freeze(['facepalm', 'huff', 'slump', 'shrug']);
-const NAMES = Object.freeze(['big', 'phew', ...SUCCESS, ...ERROR]);
+// exhale, hooray and peek are never picked at random: check-reaction.js asks for them.
+const NAMES = Object.freeze(['big', 'phew', 'exhale', 'hooray', ...SUCCESS, ...ERROR, 'peek']);
 // A long turn: past this, finishing it is worth more than the usual hop.
 const BIG_TURN_MS = 8 * 60 * 1000;
 // Misses in a row before a green turn is a comeback.

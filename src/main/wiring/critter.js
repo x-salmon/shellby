@@ -107,18 +107,19 @@ function wireCritter(d) {
 
   /**
    * turn: { durationMs, missesBefore } for a finished turn, so how he takes it
-   * can follow how it went (flourish.js).
-   * @param {{ durationMs?: number, missesBefore?: number } | null} [turn]
+   * can follow how it went (flourish.js). Or { flourish, line }: a move already
+   * chosen and the words that go with it, for a test run landing (check-reaction.js).
+   * @param {{ durationMs?: number, missesBefore?: number, flourish?: string, line?: string } | null} [turn]
    */
   function flashState(state, ms = 7000, turn = null) {
     const temperament = d.config ? voice.temperamentOf(voice.normalize(d.config.get('voice')).seed) : null;
-    d.flash = { state, until: Date.now() + ms, flourish: flourish.pick(state, { temperament, ...turn }) };
+    d.flash = { state, until: Date.now() + ms, flourish: turn?.flourish || flourish.pick(state, { temperament, ...turn }) };
     // Every mood he already had, now with something to say. A trick he taught
     // himself and a new trophy are rare enough to jump the cooldowns; 'levelup'
     // and the molt have no lines at all, because the bubble is already busy
     // showing the level and the new shell.
     // A level-up has no line to chirp with, so its cheer goes on its own.
-    if (!speak(state, { force: state === 'learned' || state === 'unlocked' })) chirp(state, { blip: false });
+    if (!speak(state, { force: state === 'learned' || state === 'unlocked' || !!turn?.line, text: turn?.line || null })) chirp(state, { blip: false });
     if (state === 'success' || state === 'error') d.floor?.event(state); // his pals cheer, or wince
     refreshCritter();
     setTimeout(refreshCritter, ms + 50);
@@ -144,6 +145,7 @@ function wireCritter(d) {
   // Shellby says something, if he has something to say and this is the moment for
   // it (see voice.js for the cooldowns). Held back while he guards your focus,
   // exactly like a notification that can wait, and never during screenshots.
+  /** @param {string} occasion @param {{ force?: boolean, text?: string | null }} [how] */
   function speak(occasion, { force = false, text = null } = {}) {
     if (d.CAPTURE || !d.config || !d.critter) return null;
     if (focus.guarding(d.config.get('focus'), Date.now())) return null;
@@ -276,7 +278,8 @@ function wireCritter(d) {
       // Each helper as its crew member: name, level, colour and hat (wiring/crew.js).
       crew: dressCrew(agg.crew.slice(0, d.MAX_CREW_SHOWN)),
       moreCrew: Math.max(0, agg.crew.length - d.MAX_CREW_SHOWN) + (own.hiddenCrew || 0), // and an ultracode run's agents kept in (ultracode.js)
-      crewEnded: own.crewEnded || [], // how the helpers that just left got on (sessions.js)
+      crewEnded: d.crewRoster ? d.crewRoster.endedNow(own.crewEnded) : own.crewEnded || [], // how the helpers that just left got on (sessions.js), and who made a level
+      crewStamp: d.crewRoster?.stampNow() || null, // a helper's find Claude just put to use (wiring/crew.js)
       health: d.healthMood,
       ...bubbleLevel(),
       ci: { failing: d.ci?.view().failing || 0 },
