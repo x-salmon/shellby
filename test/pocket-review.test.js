@@ -290,10 +290,32 @@ test('Commits: the branch’s own commits since it started, newest first, and on
 test('parseCommits and parseNumstat read what git prints', () => {
   const sha = 'a'.repeat(40);
   assert.deepEqual(parseCommits(`${sha}\x1f1700000000\x1ffix: a thing\nnot a commit\n`), [{ sha, short: 'aaaaaaa', at: 1700000000000, subject: 'fix: a thing' }]);
-  assert.deepEqual(parseNumstat('3\t1\tsrc/a.js\n-\t-\tlogo.png\n'), [
+  // -z: NUL after each, and a path exactly as it is, never git's "quoted\303\251" form.
+  assert.deepEqual(parseNumstat('3\t1\tsrc/a.js\0-\t-\tlogo.png\0' + '1\t0\tcafé menu.txt\0'), [
     { path: 'src/a.js', added: 3, removed: 1, binary: false },
     { path: 'logo.png', added: 0, removed: 0, binary: true },
+    { path: 'café menu.txt', added: 1, removed: 0, binary: false },
   ]);
+});
+
+test('a likely secret whose name git would quote (not plain ASCII) stays on the PC too', async () => {
+  let repo;
+  try { repo = repoWithCopy(); } catch (err) { test.skip(`git is not here: ${err.message}`); return; }
+  const name = '.env.é';
+  fs.writeFileSync(path.join(repo.w.path, name), 'API_KEY=hunter2');
+  git(repo.w.path, 'add', '-A');
+  git(repo.w.path, 'commit', '-q', '-m', 'feat: accented config');
+  const { x, d } = reviewFor({ entries: [entry('t1')], tabs: [tab('t1', { worktree: repo.w })] });
+  d.worktreeHome = () => repo.home;
+  const list = await x.actions.commits({ tabId: 't1' });
+  const one = await x.actions.commits({ tabId: 't1', sha: list.commits[0].sha });
+  assert.equal(one.ok, true, one.error);
+  assert.ok(!one.files.some(f => f.path.includes('.env')), 'not listed, quoted or not');
+  assert.equal(one.hidden, 1);
+  const all = await x.actions.branch({ tabId: 't1' });
+  assert.ok(!all.files.some(f => f.path.includes('.env')));
+  assert.ok(all.hidden >= 1);
+  assert.ok(!String(all.patch || '').includes('hunter2'));
 });
 
 test('Commits and See everything keep likely secrets on the PC', async () => {

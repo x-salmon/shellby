@@ -41,6 +41,10 @@ const COMMITS_CACHE_MS = 30 * 1000;   // a branch's commit list, kept while they
 const SECRET_SAYS = 'That file may hold secrets, so it stays on your PC.';
 // The branch by its full name, so a tag or a remote called the same can't stand in for it.
 const headRef = name => `refs/heads/${name}`;
+// A diff's files with each path exactly as it is: git's default quotes any name
+// that isn't plain ASCII ("\303\251"), and SECRET, tested on that, missed a .env.é.
+// -z and quotePath both, since this git may be another computer's (worktrees/git.js).
+const NUMSTAT = ['-c', 'core.quotePath=false', 'diff', '--numstat', '-z', '--no-renames'];
 // What the phone may see of a diff: likely secrets are named in hidden, never shown.
 const shown = files => files.filter(f => !SECRET.test(f.path));
 
@@ -299,17 +303,10 @@ function createPocketReview(d, { projects, prompts, reply, maxText = 4000, now =
     if (!/^[0-9a-f]{40,64}$/.test(base)) return { error: `Couldn't find where ${w.branch} left ${w.base}.` };
     const snap = await changes.snapshot(w.path, null, { hooks: false, noFetch: true });
     if (!snap?.tree) return { error: "Couldn't read the copy's files." };
-    const stat = await git(w.root, ['diff', '--numstat', '--no-renames', base, snap.tree], { timeout: 30000 });
+    const stat = await git(w.root, [...NUMSTAT, base, snap.tree], { timeout: 30000 });
     if (!stat.ok) return { error: "Couldn't read the branch's changes." };
-    const files = [];
-    let added = 0, removed = 0;
-    for (const row of stat.out.split('\n')) {
-      const m = /^(\d+|-)\t(\d+|-)\t(.+)$/.exec(row.trimEnd());
-      if (!m) continue;
-      const f = { path: m[3], added: m[1] === '-' ? 0 : Number(m[1]), removed: m[2] === '-' ? 0 : Number(m[2]), binary: m[1] === '-' };
-      added += f.added; removed += f.removed;
-      files.push(f);
-    }
+    const files = parseNumstat(stat.out);
+    const added = files.reduce((n, f) => n + f.added, 0), removed = files.reduce((n, f) => n + f.removed, 0);
     return { base, tree: snap.tree, files, added, removed };
   }
 
@@ -378,7 +375,7 @@ function createPocketReview(d, { projects, prompts, reply, maxText = 4000, now =
     // Only a commit this branch has: the phone can't name any other object.
     const pick = typeof sha === 'string' ? c.list.find(x => x.sha === sha) : null;
     if (!pick) return no("That commit isn't on this branch.");
-    const stat = await git(w.root, ['diff', '--numstat', '--no-renames', `${pick.sha}^`, pick.sha], { timeout: 30000 });
+    const stat = await git(w.root, [...NUMSTAT, `${pick.sha}^`, pick.sha], { timeout: 30000 });
     if (!stat.ok) return no("Couldn't read that commit.");
     const all = parseNumstat(stat.out);
     const files = shown(all);
@@ -413,11 +410,11 @@ function parseCommits(out) {
   return list;
 }
 
-/** git diff --numstat -> [{ path, added, removed, binary }]. Pure. */
+/** NUMSTAT's output (-z, --no-renames) -> [{ path, added, removed, binary }]. Pure. */
 function parseNumstat(out) {
   const files = [];
-  for (const row of String(out || '').split('\n')) {
-    const m = /^(\d+|-)\t(\d+|-)\t(.+)$/.exec(row.trimEnd());
+  for (const row of String(out || '').split('\0')) {
+    const m = /^(\d+|-)\t(\d+|-)\t(.+)$/s.exec(row.replace(/^\n/, ''));
     if (m) files.push({ path: m[3], added: m[1] === '-' ? 0 : Number(m[1]), removed: m[2] === '-' ? 0 : Number(m[2]), binary: m[1] === '-' });
   }
   return files;
