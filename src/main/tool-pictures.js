@@ -6,7 +6,8 @@
 //
 // Pictures live under userData, one folder per conversation, named only by ids
 // Shellby made (the tool call's id and a number), and are pruned by count and
-// age. Nothing here throws.
+// age: each conversation's as it saves one, and all of them at launch (pruneAll).
+// Nothing here throws.
 const fs = require('fs');
 const path = require('path');
 
@@ -66,6 +67,30 @@ function prune(dir, tabId, opts) {
   } catch { /* nothing there yet */ }
 }
 
+/**
+ * prune() for every conversation, at launch: prune() alone runs only when a
+ * conversation saves another picture, so one never gone back to kept its
+ * pictures for good (a gigabyte of them in a few months). A folder left empty
+ * goes too. -> how many pictures went
+ */
+async function pruneAll(dir, opts) {
+  let tabs;
+  try { tabs = await fs.promises.readdir(dir, { withFileTypes: true }); } catch { return 0; }
+  let removed = 0;
+  for (const tab of tabs.filter(t => t.isDirectory() && validTab(t.name))) {
+    const folder = path.join(dir, tab.name);
+    try {
+      const names = await fs.promises.readdir(folder);
+      const entries = await Promise.all(names.map(async name => ({ name, mtimeMs: (await fs.promises.stat(path.join(folder, name))).mtimeMs })));
+      const gone = toPrune(entries, opts);
+      for (const name of gone) await fs.promises.rm(path.join(folder, name), { force: true });
+      removed += gone.length;
+      if (gone.length === names.length) await fs.promises.rmdir(folder);
+    } catch { /* in use or gone: the next launch tries again */ }
+  }
+  return removed;
+}
+
 /** A saved picture as a data URL, or null once it's been tidied away. */
 function read(dir, tabId, id) {
   const file = fileFor(dir, tabId, id);
@@ -77,4 +102,4 @@ function read(dir, tabId, id) {
   } catch { return null; }
 }
 
-module.exports = { MAX_PER_RESULT, MAX_PER_TAB, MAX_AGE_MS, validTab, validPicture, save, toPrune, prune, read };
+module.exports = { MAX_PER_RESULT, MAX_PER_TAB, MAX_AGE_MS, validTab, validPicture, save, toPrune, prune, pruneAll, read };

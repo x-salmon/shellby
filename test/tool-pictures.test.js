@@ -74,6 +74,26 @@ test('pruning drops the stale, then the oldest past the cap', () => {
   assert.deepEqual(pictures.toPrune(entries, { now, maxPerTab: 2 }), ['a-0.png', 'b-0.png']);
 });
 
+test('pruneAll tidies every conversation, not only the one that just saved, and drops emptied folders', async () => {
+  const dir = tmp();
+  try {
+    const old = new Date(Date.now() - pictures.MAX_AGE_MS - 60000);
+    pictures.save(dir, 'quiet', 'toolu_1', [{ mediaType: 'image/png', data: PNG }]);
+    pictures.save(dir, 'mixed', 'toolu_2', [{ mediaType: 'image/png', data: PNG }]);
+    pictures.save(dir, 'mixed', 'toolu_3', [{ mediaType: 'image/png', data: PNG }]);
+    fs.utimesSync(path.join(dir, 'quiet', 'toolu_1-0.png'), old, old);
+    fs.utimesSync(path.join(dir, 'mixed', 'toolu_2-0.png'), old, old);
+    fs.mkdirSync(path.join(dir, '.not a tab'));
+    fs.writeFileSync(path.join(dir, '.not a tab', 'keep.png'), '');
+
+    assert.equal(await pictures.pruneAll(dir), 2);
+    assert.equal(fs.existsSync(path.join(dir, 'quiet')), false, 'a folder left empty goes');
+    assert.deepEqual(fs.readdirSync(path.join(dir, 'mixed')), ['toolu_3-0.png'], 'a fresh picture stays');
+    assert.ok(fs.existsSync(path.join(dir, '.not a tab', 'keep.png')), 'only folders named like a conversation');
+    assert.equal(await pictures.pruneAll(path.join(dir, 'missing')), 0);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
 test('the manager saves a result\'s pictures and names them on the item, keeping base64 out of history', () => {
   const history = new History(tmp());
   const saved = [];

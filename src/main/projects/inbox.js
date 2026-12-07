@@ -35,6 +35,37 @@ function sessionIn(sessions, path) {
  */
 
 /**
+ * Shellby's copies no open tab is in, with no commit and no conversation in
+ * them for `days`, oldest first: the inbox's list (ABANDON_DAYS) and what
+ * tidyCopies (projects/service.js) removes on its own (TIDY_DAYS). Every one,
+ * not just the inbox's first MAX_EACH. A copy you kept stays off it until it moves.
+ * @param {{ now?: number, repos?: InboxRepo[], sessions?: InboxSession[], open?: string[], dismissed?: Set<string>, days: number }} input
+ */
+function abandonedCopies({ now = Date.now(), repos = [], sessions = [], open = [], dismissed = new Set(), days }) {
+  const copies = [];
+  for (const r of repos) {
+    const dirty = new Map((r.git?.copyList || []).map(w => [caseKey(w.path), w.changed || 0]));
+    for (const c of r.read?.copies || []) {
+      if (open.some(p => inside(p, c.path))) continue;
+      const s = sessionIn(sessions, c.path);
+      const lastAt = Math.max(c.at || 0, s?.updatedAt || 0) || null;
+      if (!lastAt || now - lastAt < days * DAY) continue;
+      const id = copyId(c.path, lastAt);
+      if (dismissed.has(id)) continue;
+      const changed = dirty.has(caseKey(c.path)) ? dirty.get(caseKey(c.path)) : null;
+      copies.push({
+        id, project: r.project, root: r.root, path: c.path, branch: c.branch, lastAt,
+        changed, merged: c.merged, only: c.only,
+        // Nothing would be lost: no uncommitted files, and every commit is somewhere else too.
+        empty: changed === 0 && c.only === 0,
+        sessionId: s?.id || null, title: s?.title || null,
+      });
+    }
+  }
+  return copies.sort((a, b) => (a.lastAt || 0) - (b.lastAt || 0));
+}
+
+/**
  * input: {
  *   now
  *   ci:        ciView(): prs with talk, reviews, reviewsTotal, error, enabled,
@@ -66,33 +97,15 @@ function build({ now = Date.now(), ci: ciView = null, repos = [], sessions = [],
   })).sort((a, b) => (b.lastAt || 0) - (a.lastAt || 0)) : [];
 
   const branches = [];
-  const copies = [];
   for (const r of repos) {
     for (const b of r.read?.branches || []) {
       const id = branchId(r.root, b.name, b.at);
       if (dismissed.has(id)) continue;
       branches.push({ id, project: r.project, root: r.root, name: b.name, at: b.at, merged: !!b.merged, gone: !!b.gone, only: b.only });
     }
-    const dirty = new Map((r.git?.copyList || []).map(w => [caseKey(w.path), w.changed || 0]));
-    for (const c of r.read?.copies || []) {
-      if (open.some(p => inside(p, c.path))) continue;
-      const s = sessionIn(sessions, c.path);
-      const lastAt = Math.max(c.at || 0, s?.updatedAt || 0) || null;
-      if (!lastAt || now - lastAt < ABANDON_DAYS * DAY) continue;
-      const id = copyId(c.path, lastAt);
-      if (dismissed.has(id)) continue;
-      const changed = dirty.has(caseKey(c.path)) ? dirty.get(caseKey(c.path)) : null;
-      copies.push({
-        id, project: r.project, root: r.root, path: c.path, branch: c.branch, lastAt,
-        changed, merged: c.merged, only: c.only,
-        // Nothing would be lost: no uncommitted files, and every commit is somewhere else too.
-        empty: changed === 0 && c.only === 0,
-        sessionId: s?.id || null, title: s?.title || null,
-      });
-    }
   }
   branches.sort((a, b) => Number(b.merged) - Number(a.merged) || (a.at || 0) - (b.at || 0));
-  copies.sort((a, b) => (a.lastAt || 0) - (b.lastAt || 0));
+  const copies = abandonedCopies({ now, repos, sessions, open, dismissed, days: ABANDON_DAYS });
 
   const out = {
     github: { enabled: githubOn, error: githubOn ? ci.error || null : null, lastPollAt: on ? ci.lastPollAt || null : null },
@@ -108,4 +121,4 @@ function build({ now = Date.now(), ci: ciView = null, repos = [], sessions = [],
   return out;
 }
 
-module.exports = { build, branchId, copyId, ABANDON_DAYS };
+module.exports = { build, abandonedCopies, branchId, copyId, ABANDON_DAYS };

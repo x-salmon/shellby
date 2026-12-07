@@ -116,6 +116,21 @@ function wireProjects(d) {
     });
     d.projects.on('change', () => d.send(d.panel, 'projects:changed'));
     d.devServers.reattach();
+    tidyCopiesNowAndDaily();
+  }
+
+  // Copies quiet for two weeks go on their own (Projects.tidyCopies): first once
+  // the reopened tabs are back, since a copy one of them is in stays, then daily.
+  // Not in screenshot or fake-CLI runs, which must leave your copies alone.
+  const TIDY_DELAY_MS = 5 * 60 * 1000;
+  const TIDY_EVERY_MS = 24 * 60 * 60 * 1000;
+  function tidyCopiesNowAndDaily() {
+    if (d.CAPTURE || d.FAKE_CLI) return;
+    const tidy = () => d.projects.tidyCopies()
+      .then(n => { if (n) d.log.info(`copies: removed ${n} quiet for two weeks`); })
+      .catch(err => d.log.info(`copies: tidying failed: ${err.message}`));
+    setTimeout(tidy, TIDY_DELAY_MS).unref?.();
+    d.every(tidy, TIDY_EVERY_MS);
   }
 
   // A copy the inbox found abandoned (projects/inbox.js), tidied away. With its

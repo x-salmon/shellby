@@ -15,6 +15,7 @@ const { clampToDisplays } = require('./desktop/placement');
 const { REGISTRY_URL, PROTOCOL, findDeepLink } = require('./registry');
 const { withDevice } = require('./progression/xp');
 const { sweepTmp } = require('./tmp-sweep');
+const toolPictures = require('./tool-pictures');
 const TMP_SWEEP_DELAY_MS = 60 * 1000;
 const statusLine = require('./statusline');
 const { Log } = require('./log');
@@ -458,7 +459,10 @@ app.whenReady().then(() => {
   if (!CAPTURE && !config.get('xp')?.device) config.set({ xp: withDevice(config.get('xp'), randomUUID()) });
   awardXp('day');
   every(() => { shared.wardrobe?.collectSeasonals(); broadcastWardrobe(); eventsTick(); }, HOUR_MS);
-  setTimeout(() => { sweepTmp(); }, TMP_SWEEP_DELAY_MS).unref(); // old temp leftovers, once he's up
+  setTimeout(() => { // old temp leftovers, and every conversation's old tool pictures, once he's up
+    sweepTmp();
+    toolPictures.pruneAll(path.join(app.getPath('userData'), 'tool-pictures'));
+  }, TMP_SWEEP_DELAY_MS).unref();
   shared.skins = loadSkins(userSkinsDir());
 
   // Renderers never need camera, mic, geolocation etc.

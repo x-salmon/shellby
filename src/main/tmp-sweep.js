@@ -1,6 +1,6 @@
 // Shellby's own leftovers in the temp folder, removed at launch. Each of these
-// is deleted after use, but a crash or a killed run leaves it behind, and over
-// months they pile up. Only names Shellby makes, and only old ones: a file a
+// is deleted after use, but a crash, a killed run or a test that never tidied
+// up leaves it behind, and over months they pile up. Only names Shellby makes, and only old ones: a file a
 // running copy (a second instance, a dev run) is using right now is minutes old.
 const fs = require('fs');
 const os = require('os');
@@ -13,7 +13,17 @@ const LEFTOVERS = [
   /^shellby-mcp-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.json$/, // a session's MCP config
   /^shellby-pins-[A-Za-z0-9]{6}$/,                                            // depwatch
   /^shellby-pack-[A-Za-z0-9]{6}$/,                                            // packs
+  // Any shellby folder mkdtemp named (its six random characters after a - or a
+  // space): the tests make thousands, and a file run on its own (node --test
+  // test/x.test.js, the way an agent checks one file) skips npm test's scratch
+  // folder (scripts/lib/scratch-tmp.js) and leaves them here. The tail needs a
+  // capital or a digit, as nearly every random one has, so a name a person gave
+  // (shellby-my-export) is never taken for one.
+  /^shellby[- ].*[- ](?=[a-z]*[A-Z0-9])[A-Za-z0-9]{6}$/,
 ];
+// Fixed names a running Shellby keeps (statusline.js, external.js, reel.js,
+// handoff-mac.js), never swept however old: the pattern above could match one.
+const IN_USE = /^shellby-(status\.txt|hooks-\d+|terminal|reel)$/;
 
 /**
  * @param {{ dir?: string, now?: number }} [opts]
@@ -23,7 +33,7 @@ async function sweepTmp({ dir = os.tmpdir(), now = Date.now() } = {}) {
   let names;
   try { names = await fs.promises.readdir(dir); } catch { return 0; }
   let removed = 0;
-  for (const name of names.filter(n => LEFTOVERS.some(re => re.test(n)))) {
+  for (const name of names.filter(n => !IN_USE.test(n) && LEFTOVERS.some(re => re.test(n)))) {
     const file = path.join(dir, name);
     try {
       const st = await fs.promises.lstat(file);

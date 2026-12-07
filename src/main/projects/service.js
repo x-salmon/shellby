@@ -36,6 +36,10 @@ const MAX_HIDDEN = 300;
 const BRANCH_TTL_MS = 10 * 60 * 1000;
 const MAX_DISMISSED = 300;
 const MAX_ID = 700; // a dismissal's id: a folder, a branch name and a time
+// A copy no tab is open in, with no commit or conversation this long, goes on
+// its own (tidyCopies). Each is ~600 MB with its node_modules, and nobody
+// tidies them by hand.
+const TIDY_DAYS = 14;
 
 const strList = (v, n) => (Array.isArray(v) ? v.filter(x => typeof x === 'string' && x.length <= 400).slice(0, n) : []);
 
@@ -90,6 +94,8 @@ class Projects extends EventEmitter {
     this.gitLoading = null;
     this.branchCache = new Map(); // caseKey(root) -> { at, read }: branches.read() for the inbox
     this.branchLoading = null;
+    /** @type {Promise<number> | null} tidyCopies under way */
+    this.tidying = null;
     this.branchGen = new Map(); // caseKey(root) -> n, bumped by a delete: a read begun before it is thrown away
     this.branchAgain = new Set(); // roots to read again once the reads under way are done
     this.acting = new Map(); // caseKey(root) -> the delete or removal under way there: one at a time per repo
@@ -434,6 +440,35 @@ class Projects extends EventEmitter {
       this.readBranchesSoon([root], { force: true });
       return { ok: true };
     });
+  }
+
+  /**
+   * Remove every copy quiet for TIDY_DAYS with no open tab, the way the inbox's
+   * Remove does it without asking (removeCopy): one with uncommitted files,
+   * commits found nowhere else or ignored files besides node_modules is left
+   * for you, on the inbox. Reads each repo's copies afresh first. One sweep at a time.
+   * -> how many went
+   */
+  tidyCopies() {
+    if (this.tidying) return this.tidying;
+    this.tidying = (async () => {
+      if (!this.listed.size) await this.list();
+      const roots = [...this.listed.values()];
+      for (const root of roots) await this.readBranches(root).catch(() => false);
+      // Without History a copy talked to yesterday looks as old as its last commit: no sweep this time.
+      let sessions;
+      try { sessions = this.deps.sessions?.() || []; } catch { return 0; }
+      const old = inbox.abandonedCopies({
+        now: this.now(), days: TIDY_DAYS, sessions,
+        repos: roots.map(root => ({ project: this.nameFor(root), root, read: this.branchCache.get(caseKey(root))?.read || null, git: null })),
+        open: this.deps.copies?.().open || [],
+        dismissed: new Set(this.state.dismissed),
+      });
+      let removed = 0;
+      for (const c of old) if ((await this.removeCopy(c.path).catch(() => null))?.ok) removed++;
+      return removed;
+    })().finally(() => { this.tidying = null; });
+    return this.tidying;
   }
 
   // Off the cached reads at once, the rest of the repo's list kept: dropping the

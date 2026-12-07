@@ -148,8 +148,25 @@ test('inbox.build with CI off still lists the local half', () => {
   assert.deepEqual([v.reviews.length, v.talk.length, v.github.enabled, v.total], [0, 0, false, 0]);
 });
 
+test('abandonedCopies: every copy quiet that long, past the inbox\'s cap, none open or kept', () => {
+  const now = Date.UTC(2026, 11, 7);
+  const root = path.resolve('/code/crab');
+  const copy = i => path.resolve(`/copies/crab-${i}`);
+  const copies = Array.from({ length: 25 }, (_, i) => ({ path: copy(i), branch: `shellby/c-${String(i).padStart(6, '0')}`, at: now - 20 * DAY, merged: false, only: 0 }));
+  copies.push({ path: copy('recent'), branch: 'shellby/recent-aaaaaa', at: now - 10 * DAY, merged: false, only: 0 });
+  const list = inbox.abandonedCopies({
+    now, days: 14,
+    repos: [{ project: 'crab', root, read: { copies }, git: null }],
+    sessions: [{ id: 's1', cwd: copy(1), updatedAt: now - DAY }], // talked to yesterday, nothing committed
+    open: [path.join(copy(2), 'src')],
+    dismissed: new Set([inbox.copyId(copy(3), now - 20 * DAY)]),
+  });
+  assert.equal(list.length, 22, '25 old ones, less the one talked to, the open one and the kept one; not the 10-day one');
+  assert.ok(!list.some(c => [copy(1), copy(2), copy(3), copy('recent')].includes(c.path)));
+});
+
 // The Projects service over a real repo: what the inbox may delete, and when it must ask.
-function projectsOver(r, { retireCopy = null, open = [] } = {}) {
+function projectsOver(r, { retireCopy = null, open = [], now = undefined, sessions = undefined } = {}) {
   const { Projects } = require('../src/main/projects/service');
   let data = {};
   return new Projects({
@@ -157,9 +174,32 @@ function projectsOver(r, { retireCopy = null, open = [] } = {}) {
     devServers: { view: () => ({ servers: [], settings: {}, running: 0 }), lastScript: () => null, forRoot: () => [] },
     known: () => [{ key: r.dir, name: 'proj' }], lastWorked: () => new Map(),
     github: () => ({ signedIn: false, can: () => false }),
-    copies: () => ({ home: r.home, open }), retireCopy,
+    copies: () => ({ home: r.home, open }), retireCopy, now, sessions,
   });
 }
+
+test('tidyCopies removes copies quiet for two weeks with nothing to lose, and leaves the rest', async () => {
+  const r = setup();
+  try {
+    const later = Date.now() + 15 * DAY;
+    const [empty, dirty, open, talked] = ['proj-1', 'proj-2', 'proj-3', 'proj-4'].map(n => path.join(r.home, n));
+    r.g(r.dir, ['worktree', 'add', '-q', '-b', 'shellby/empty-aaaaaa', empty]);
+    r.g(r.dir, ['worktree', 'add', '-q', '-b', 'shellby/dirty-bbbbbb', dirty]);
+    r.g(r.dir, ['worktree', 'add', '-q', '-b', 'shellby/open-cccccc', open]);
+    r.g(r.dir, ['worktree', 'add', '-q', '-b', 'shellby/talked-dddddd', talked]);
+    fs.writeFileSync(path.join(dirty, 'new.txt'), 'work\n');
+    const retired = [];
+    const p = projectsOver(r, {
+      retireCopy: async c => { retired.push(c.branch); return { ok: true }; },
+      open: [path.join(open, 'src')],
+      now: () => later,
+      sessions: () => [{ id: 's1', cwd: talked, updatedAt: later - DAY }],
+    });
+    assert.equal(await p.tidyCopies(), 1);
+    assert.deepEqual(retired, ['shellby/empty-aaaaaa'], 'uncommitted work, an open tab and a recent conversation all keep theirs');
+    await settle(p);
+  } finally { r.done(); }
+});
 const settle = p => new Promise(res => { const wait = () => (p.branchLoading || p.gitLoading ? setTimeout(wait, 20) : res()); wait(); });
 const branchList = (r) => r.g(r.dir, ['branch', '--format=%(refname:short)']).split('\n').sort();
 
