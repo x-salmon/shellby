@@ -185,6 +185,7 @@ function wireProgress(d) {
       shell: shell && { ...shells.renderShell(shell), name: shell.name, kind: 'home' },
       milestone, unlocks: fresh.map(u => ({ ...u })), molts: r.state.molt.count,
       canMolt: r.after.level === levels.MAX_LEVEL,
+      nextShell: shells.nextShell(r.after.level, r.state.molt.count),
     });
     d.emitLevelUp?.({ from: r.before.level, to: r.after.level, everLevel: ever, milestone, unlocks: fresh });
     // A level that finishes the core loop (first-run.js) opens the game's rooms;

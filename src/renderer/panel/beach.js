@@ -221,7 +221,7 @@
 
   function things() {
     const out = [
-      ...v.castles.map(c => ({ kind: 'castle', id: c.id, x: c.x, y: c.y, w: c.w, h: c.h, name: c.name, label: `${c.name}, a ${c.kind.toLowerCase()} from ${plural(c.ships, 'ship')}` })),
+      ...v.castles.map(c => ({ kind: 'castle', id: c.id, x: c.x, y: c.y, w: c.w, h: c.h, name: c.name, label: `${c.name}, a ${c.kind.toLowerCase()} from ${plural(c.ships, 'ship')}${c.pennants ? `, flying ${plural(c.pennants, 'pennant')}` : ''}` })),
       ...v.plots.map(p => ({ kind: 'plot', id: p.key, x: p.x, y: p.y, w: p.w, h: p.h, name: p.name, label: `${p.name}, a plot waiting for its castle` })),
       ...findsShown().map(f => ({ kind: 'find', id: f.id, x: f.x, y: f.y, ...(f.w ? { w: f.w, h: f.h } : sizeOf(f.pixels)), name: f.name, label: f.held ? `${f.name}, his favourite` : `${f.name}, washed up` })),
       ...(v.pool ? [{ kind: 'pool', id: 'pool', x: v.pool.x, y: v.pool.y, w: v.pool.w, h: v.pool.h, name: 'Tide pool', label: poolLabel() }] : []),
@@ -388,6 +388,7 @@
       plural(s.finds, 'find'),
       s.plots ? plural(s.plots, 'plot') : null,
       v.pool ? poolLabel().replace(/^T/, 't') : null,
+      v.visitor ? v.visitor.label : null,
       P.timeOfDay() === 'night' && v.moon ? `a ${v.moon.name.replace(/ moon$/, '')} moon overhead` : null,
     ].filter(Boolean))}.`);
   }
@@ -407,7 +408,7 @@
     const row = (kind, title, text) => h('li', { class: `bc-key-item bc-key-${kind}` }, h('span', { class: 'bc-key-art' }, glyph(kind)), h('div', {}, h('b', { text: title }), h('p', { text })));
     $('bcKey').replaceChildren(
       row('castle', s.castles ? `${plural(s.castles, 'castle')} from ${plural(s.ships, 'ship')}` : 'No castles yet',
-        'One for every project you ship. It grows as you keep shipping: a tower house at 5 ships, a keep at 15, a citadel at 40.'),
+        'One for every project you ship. It grows as you keep shipping: a tower house at 5 ships, a keep at 15, a citadel at 40. Each merged pull request adds a pennant on its battlements.'),
       row('tide', td.current ? `The tide’s been in ${plural(td.current, 'day')}` : 'The tide’s out',
         td.best ? `Every day in a row you finish a task, it comes further up. The seaweed is your best, ${plural(td.best, 'day')}, and it stays put.`
           : 'Every day in a row you finish a task, it comes further up. Your best leaves a line of seaweed that stays put.'),
@@ -455,6 +456,7 @@
         h('p', { text: `First shipped ${when(c.firstShipAt)}${c.lastShipAt - c.firstShipAt > 86400000 ? `, last on ${when(c.lastShipAt)}` : ''}.` }),
         h('p', { text: `${plural(c.ships, 'ship')}${extra.length ? `, with ${listOf(extra)}` : ''}.` }),
         h('p', { class: 'bc-detail-next', text: c.next ? `${plural(c.next.left, 'more ship')} and it becomes a ${c.next.kind.toLowerCase()}.` : 'As big as castles get.' }),
+        c.pennants ? h('p', { class: 'bc-detail-pennants', text: `${plural(c.pennants, 'pennant')} on its battlements, for the pull requests merged into it.` }) : null,
         c.marks.length ? h('ul', { class: 'bc-marks', 'aria-label': 'Marks' }, c.marks.map(m => h('li', { text: `${m.icon} ${m.name}` }))) : null,
       ];
       if (SB.openSticker) actions = [h('button', { type: 'button', class: 'btn ghost slim-btn', onclick: () => SB.openSticker(c.id) }, 'See its sticker')];

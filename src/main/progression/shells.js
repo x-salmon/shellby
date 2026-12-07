@@ -341,8 +341,25 @@ function homesView(state, level) {
   };
 }
 
+/**
+ * A gentle look at the next home after a level-up, or null: the next level shell
+ * above `level`; once he has molted (every level shell is already his) the next tier
+ * shell, waiting at 99. Nothing to say at 99 before a first molt: the Molt sheet does that.
+ * -> { id, name, level, away, tier, text }
+ */
+function nextShell(levelIn, moltsIn = 0) {
+  const level = Math.max(1, Math.floor(Number(levelIn) || 1));
+  const molts = Math.max(0, Math.floor(Number(moltsIn) || 0));
+  const s = molts > 0 ? tierShell(molts + 1) : SHELLS.find(x => x.level > level);
+  if (!s) return null;
+  const at = molts > 0 ? 99 : s.level;
+  const away = Math.max(1, at - level);
+  const when = away === 1 ? 'one level on' : `${away} levels on`;
+  return { id: s.id, name: s.name, level: at, away, tier: molts > 0, text: `Next home: the ${s.name}, ${when} (level ${at}).` };
+}
+
 module.exports = {
-  HOME, SHELLS, MAX_MOLTS,
+  HOME, SHELLS, MAX_MOLTS, nextShell,
   unlockedAt, unlockedBetween, wornShell, normalizeHome, renderShell, homesView,
   tierShell, shellById, moltOf, withMolts,
 };

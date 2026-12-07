@@ -31,6 +31,12 @@
   const FIXED = { p: '#6b5640', g: '#ffd23f', k: '#8a6a4a', i: '#aab4bf', b: '#ff7a5c', B: '#ffb08f', lit: '#ffd27a', stakeFlag: '#ff7a5c' };
   const ORB = ['..1111..', '.111111.', '11121111', '11111211', '11211111', '11111111', '.111121.', '..1111..'];
   const CLOUD = ['....1111.....', '..11111111.11', '1111111111111'];
+  // Today's visitor on the horizon (src/main/beach.js visitorFor): 1 hull or body, 2 sail or spout, 3 a lamp.
+  const VISITORS = {
+    sailboat: ['...2..', '..22..', '.222..', '2222..', '..2...', '111111', '.1111.'],
+    whale: ['....2...', '...2.2..', '........', '..1111..', '.111111.', '11111111'],
+  };
+  const WHALE_REST = VISITORS.whale.map((r, i) => (i < 2 ? '.'.repeat(r.length) : r));
   const HEART = ['.11.11.', '1221111', '1211111', '.11111.', '..111..', '...1...'];
   const DRAWN = ['11.11', '11111', '.111.', '..1..']; // a heart he's pressed into the sand
 
@@ -195,6 +201,21 @@
 
   // Dry sand, then the wet sand as far as the tide reaches (your streak), its
   // lapping edge, and the seaweed it left at its highest (your best).
+  // The sailboat or whale passing, if one is: bobbing a pixel with the swell (still when motion is turned down).
+  function visitor(ctx, T, v, x0, x1, t, still) {
+    const vis = v.visitor;
+    if (!vis || vis.x + 10 < x0 || vis.x > x1) return;
+    const art = VISITORS[vis.kind];
+    if (!art) return;
+    const bob = still ? 0 : Math.floor(t * 0.7) % 2;
+    const body = vis.kind === 'whale' ? mix(T.sea, '#06141c', 0.55) : mix(T.sea, '#2a1a10', 0.6);
+    const sail = vis.kind === 'whale' ? T.foam : mix(T.foam, T.skyLow, 0.15);
+    const spout = !still && Math.floor(t * 0.5) % 2 === 1; // the whale breathes out every other beat
+    const rows = vis.kind === 'whale' && !spout ? WHALE_REST : art;
+    ctx.drawImage(sprite(rows, { 1: body, 2: sail }), vis.x, vis.y - rows.length + bob);
+    if (T.lights && vis.kind === 'sailboat') { ctx.fillStyle = FIXED.lit; ctx.fillRect(vis.x + 4, vis.y - 2 + bob, 1, 1); }
+  }
+
   function sand(ctx, T, v, x0, x1, t) {
     const { shore, height } = v.world;
     const { wet, mark } = v.tide;
@@ -369,6 +390,7 @@
     x0 = Math.max(0, Math.floor(x0)); x1 = Math.ceil(x1);
     sky(ctx, T, v, x0, x1, t);
     sea(ctx, T, v, x0, x1, t);
+    visitor(ctx, T, v, x0, x1, t, still);
     sand(ctx, T, v, x0, x1, t);
     if (hearts) drawnHearts(ctx, T, v);
 

@@ -58,6 +58,10 @@ const FLAGS = Object.freeze(['#ff7a5c', '#7fd6c2', '#ffc15e', '#ff8fab', '#9fc4f
 const PLOT_ART = Object.freeze(['..........kk', '...........k', '.BBB.......k', '.bbb.s.s.s.i', '.bbb.ssssSsi', 'SSSSSSSSSSSS']);
 const STAKE_ART = Object.freeze(['.ff.', '.fff', '.p..', '.p..', 'SSS.']);
 
+/** Pennants a castle flies for its merged pull requests: 0 for none, then 1 at the first, 2 at 3, 3 at 6, 4 at 10, 5 at 15. */
+const PENNANT_STEPS = Object.freeze([1, 3, 6, 10, 15]);
+const pennantsFor = merges => PENNANT_STEPS.filter(n => Math.floor(Number(merges) || 0) >= n).length;
+
 // ------------------------------------------------------------------ seeded art
 
 /** A small deterministic generator, so a castle looks the same every time. */
@@ -87,9 +91,11 @@ function trim(rows) {
 /**
  * A castle for a project: its tier sets the size, its id everything else
  * (tower heights, roofs, the flag's colour), and its marks the trimmings:
- * live → lit windows, release → a flag on every tower, v1 → a gold one on top.
+ * live → lit windows, release → a flag on every tower, v1 → a gold one on top, and
+ * every merged pull request a little pennant along the keep's battlements
+ * (pennantsFor: the first, then at 3, 6, 10 and 15).
  */
-function castleArt(id, tierId, marks = []) {
+function castleArt(id, tierId, marks = [], merges = 0) {
   const shape = SHAPES[tierId] || SHAPES.paper;
   const rand = seeded(String(id));
   const has = new Set(marks);
@@ -158,6 +164,18 @@ function castleArt(id, tierId, marks = []) {
     if (t === top) { set(px + 3, fy, ch); set(px + 2, fy + 1, ch); }
   }
 
+  // Pennants along the keep's battlements, one per step of merged pull requests, from the left.
+  // They only fill empty gaps in the crenellation, so they never cover a tower.
+  const gaps = [];
+  for (let x = kx + 1; x < kx + kw; x += 2) gaps.push(OX + x);
+  let flown = 0;
+  for (const gx of gaps) {
+    if (flown >= pennantsFor(merges)) break;
+    if (grid[keepTop][gx] !== '.') continue;
+    set(gx, keepTop, 'f');
+    flown++;
+  }
+
   // The mound it all stands on.
   let minX = W, maxX = 0;
   for (let y = 0; y < ground; y++) for (let x = 0; x < W; x++) if (grid[y][x] !== '.') { minX = Math.min(minX, x); maxX = Math.max(maxX, x); }
@@ -167,7 +185,32 @@ function castleArt(id, tierId, marks = []) {
     pixels: trim(grid),
     flag: FLAGS[Math.floor(rand() * FLAGS.length)],
     lit: has.has('live'),
+    pennants: flown,
   };
+}
+
+// ------------------------------------------------------------------ visitors
+
+// Now and then something passes the horizon: a sailboat on about one day in six, and,
+// on about one day in thirty, a whale. Which day is a fixed roll of the date (local time),
+// so it's the same all day and on every PC, and it's only ever a treat to look at:
+// nothing to catch, nothing that expires, nothing you miss by being away.
+const WHALE_ODDS = 0.035, BOAT_ODDS = 0.16;
+const VISITOR_NAMES = Object.freeze({ sailboat: 'a sailboat', whale: 'a whale' });
+
+/** Today's visitor on the horizon: { kind, name, label, x, y } or null. width: the beach's. Pure. */
+function visitorFor(now, width = MIN_WIDTH) {
+  const t = Number(now);
+  if (!Number.isFinite(t)) return null;
+  const d = new Date(t);
+  const rand = seeded(`visitor ${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`);
+  const roll = rand();
+  const span = Math.max(1, width - 36);
+  const x = 12 + Math.floor(rand() * span);
+  const kind = roll < WHALE_ODDS ? 'whale' : roll < WHALE_ODDS + BOAT_ODDS ? 'sailboat' : null;
+  if (!kind) return null;
+  const name = VISITOR_NAMES[kind];
+  return { kind, name, label: `${name} out on the horizon today`, x, y: SEA_TOP + 5 };
 }
 
 // ------------------------------------------------------------------ state
@@ -295,7 +338,7 @@ function view({ stickerState, streakState, findState, bugState = null, state: st
 
   const castles = own.map((p, i) => {
     const tier = stickers.tierFor(p.ships).id;
-    const art = castleArt(p.id, tier, p.marks);
+    const art = castleArt(p.id, tier, p.marks, p.merges);
     const row = i % 2;
     const w = art.pixels[0].length, h = art.pixels.length;
     const x = place(w, row);
@@ -303,7 +346,7 @@ function view({ stickerState, streakState, findState, bugState = null, state: st
     const seenTier = state.tiers[p.id];
     return {
       id: p.id, name: p.name, x, y: ROWS[row] + (seeded(p.id)() < 0.5 ? 0 : 1), w, h, row,
-      tier, kind: SHAPES[tier].name, flag: art.flag, lit: art.lit, pixels: art.pixels,
+      tier, kind: SHAPES[tier].name, flag: art.flag, lit: art.lit, pixels: art.pixels, pennants: art.pennants,
       ships: p.ships, deploys: p.deploys, releases: p.releases, merges: p.merges, version: p.lastVersion,
       firstShipAt: p.firstShipAt, lastShipAt: p.lastShipAt,
       marks: stickers.MARKS.filter(m => p.marks.includes(m.id)).map(({ id, name, icon }) => ({ id, name, icon })),
@@ -357,6 +400,7 @@ function view({ stickerState, streakState, findState, bugState = null, state: st
   return {
     world: { width, height: HEIGHT, seaTop: SEA_TOP, shore: SHORE, rows: ROWS },
     castles, plots, stake, crab, finds, tide, pool,
+    visitor: visitorFor(now, width),
     art: { plot: PLOT_ART, stake: STAKE_ART },
     stats: {
       castles: castles.length,
@@ -375,5 +419,5 @@ function view({ stickerState, streakState, findState, bugState = null, state: st
 
 module.exports = {
   HEIGHT, SEA_TOP, SHORE, ROWS, MIN_WIDTH, SHAPES, PLOT_ART, STAKE_ART,
-  tideDepth, castleArt, normalize, observe, markSeen, view,
+  tideDepth, castleArt, pennantsFor, PENNANT_STEPS, visitorFor, WHALE_ODDS, BOAT_ODDS, normalize, observe, markSeen, view,
 };
