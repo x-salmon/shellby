@@ -73,6 +73,9 @@ function cleanDay(d) {
   // Claude's working time that day, summed over every finished turn.
   const ms = Math.min(count(d.ms), MAX_DAY_MS);
   if (ms) out.ms = ms;
+  // ...and the longest single turn of it, for the week's highlight.
+  const longestMs = Math.min(count(d.longestMs), MAX_TURN_MS);
+  if (longestMs) out.longestMs = longestMs;
   // ...and the part of it routines and held messages worked while you were away.
   const awayMs = Math.min(count(d.awayMs), MAX_DAY_MS);
   if (awayMs) out.awayMs = awayMs;
@@ -153,7 +156,7 @@ function recordTrophy(stateIn, now, trophy) {
 function recordTime(stateIn, now, ms) {
   const n = Math.min(count(ms), MAX_TURN_MS);
   if (!n) return normalizeWeekly(stateIn);
-  return updateDay(stateIn, now, d => ({ ...d, ms: (d.ms || 0) + n }));
+  return updateDay(stateIn, now, d => ({ ...d, ms: (d.ms || 0) + n, longestMs: Math.max(d.longestMs || 0, n) }));
 }
 
 /**
@@ -202,7 +205,7 @@ function tally(s, from, to, { xp, stickers } = {}) {
   const projects = new Map(); // id -> { id, name, days }
   const work = new Map();     // repo name -> tasks finished there
   const trophies = new Map(); // id -> { id, name, icon }, in the order earned
-  let ms = 0, awayMs = 0;
+  let ms = 0, awayMs = 0, longestMs = 0;
   const fixes = [];
   const since = s.since ? new Date(`${s.since}T00:00:00`).getTime() : Infinity;
   const kept = t => t >= since;
@@ -218,6 +221,7 @@ function tally(s, from, to, { xp, stickers } = {}) {
     for (const [id, tr] of Object.entries(d.trophies || {})) if (!trophies.has(id)) trophies.set(id, { id, ...tr });
     ms += d.ms || 0;
     awayMs += d.awayMs || 0;
+    longestMs = Math.max(longestMs, d.longestMs || 0);
     fixes.push(...(d.fixes || []));
   }
   // Before the ledger: the XP log's events, and stickers that shipped in the window.
@@ -234,7 +238,7 @@ function tally(s, from, to, { xp, stickers } = {}) {
     }
     if (p.firstShipAt >= from && p.firstShipAt < to && !kept(p.firstShipAt)) totals.minted += 1;
   }
-  return { totals, projects: [...projects.values()], work, trophies: [...trophies.values()], ms, awayMs, fixes };
+  return { totals, projects: [...projects.values()], work, trophies: [...trophies.values()], ms, awayMs, longestMs, fixes };
 }
 
 // The last time each key went red, over every day kept (a fix from Monday
@@ -345,6 +349,7 @@ function weekSummary(stateIn, now, { xp = null, stickers = null, streak = null, 
     // The character sheet (progression/character.js): stats, class, and what this week added.
     character: xp ? characterSheet(xp, now) : null,
     plan: planOf(s, cur, prev, t.task, usage, now),
+    longestMs: cur.longestMs,
   };
   return { ...summary, headline: headline(summary), quiet: isQuiet(summary), work: workLines(summary) };
 }
@@ -361,7 +366,7 @@ function duration(ms) {
  * The week's real work in a few short lines, best first, and only what
  * happened: [{ id, icon, text }]. No "hours saved": what ran, and for how long.
  */
-function workLines(w, max = 4) {
+function workLines(w, max = 5) {
   const c = w.counts;
   const lines = [];
   if (c.awayRuns) {
@@ -373,11 +378,32 @@ function workLines(w, max = 4) {
   const prs = c.prs && c.merges ? `Opened ${plural(c.prs, 'pull request')}, merged ${c.merges.toLocaleString('en-US')}`
     : c.merges ? `Merged ${plural(c.merges, 'pull request')}`
       : c.prs ? `Opened ${plural(c.prs, 'pull request')}` : '';
+  // The week's own high points: the longest single stretch Claude worked, and the biggest day.
+  if (w.longestMs >= LONG_RUN_MS) lines.push({ id: 'longest', icon: '⏱️', text: `Longest single run: ${duration(w.longestMs)}` });
+  const busy = busiestDay(w.days, w.activeDays);
+  if (busy) lines.push({ id: 'busiest', icon: '📈', text: `Busiest day: ${busy.name}, +${busy.xp.toLocaleString('en-US')} XP` });
   if (prs) lines.push({ id: 'prs', icon: '🔀', text: prs });
   if (w.plan?.builds) lines.push({ id: 'builds', icon: '✅', text: `Fixed ${plural(w.plan.builds, 'build')}` });
   if (c.homes) lines.push({ id: 'homes', icon: '🏠', text: `Brought ${plural(c.homes, 'branch', 'branches')} home` });
   if (c.undone) lines.push({ id: 'undone', icon: '↩', text: `Took back ${plural(c.undone, 'turn')} with Rewind` });
   return lines.slice(0, max);
+}
+
+const LONG_RUN_MS = 20 * 60 * 1000; // a turn shorter than this isn't worth bragging about
+const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+/**
+ * The week's biggest XP day, or null when it's not a story: fewer than three
+ * active days, or no day that clearly stands out (at least a third of the week).
+ * days: [{ day: 'YYYY-MM-DD', xp }]
+ */
+function busiestDay(days, activeDays) {
+  if (!Array.isArray(days) || activeDays < 3) return null;
+  const total = days.reduce((n, d) => n + count(d.xp), 0);
+  const best = days.reduce((b, d) => (count(d.xp) > count(b?.xp) ? d : b), null);
+  if (!best || !total || best.xp * 3 < total) return null;
+  const [y, m, d] = best.day.split('-').map(Number);
+  return { name: WEEKDAYS[new Date(y, m - 1, d).getDay()], xp: best.xp };
 }
 
 const plural = (n, one, many = `${one}s`) => `${n.toLocaleString('en-US')} ${n === 1 ? one : many}`;
@@ -420,4 +446,4 @@ function wrapUpDue(stateIn, now, summary) {
   return s.wrapped === key ? null : key;
 }
 
-module.exports = { KINDS, SHIP_KINDS, KEEP_DAYS, MAX_TURN_MS, normalizeWeekly, recordDay, recordWork, recordTrophy, recordTime, recordAwayRun, recordFix, recordRed, markWrapped, weekSummary, headline, workLines, duration, wrapUpDue, dayKey };
+module.exports = { KINDS, SHIP_KINDS, KEEP_DAYS, MAX_TURN_MS, normalizeWeekly, recordDay, recordWork, recordTrophy, recordTime, recordAwayRun, recordFix, recordRed, markWrapped, weekSummary, headline, workLines, busiestDay, duration, wrapUpDue, dayKey };

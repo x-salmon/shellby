@@ -73,6 +73,8 @@ const MEMORIES = Object.freeze({
   'tank-gift': { first: true, icon: '🏰', text: d => `You gave him ${d.item ? `a ${d.item.toLowerCase()}` : 'something'} for his tank` },
   'moving-day': { icon: '📦', text: d => `Moving day: the ${d.size || 'bigger tank'}` },
   'set-shown': { icon: '🖼️', text: d => `Put the ${d.set || ''} set on display` },
+  // You taught him something (corrections.js card -> CLAUDE.md or a deny rule). Only the project's name is kept, never the rule.
+  'rule-learned': { icon: '📝', text: d => (d.project ? `Learned a rule from you in ${d.project}` : 'Learned a rule from you') },
   days: { icon: '🗓️', text: d => `${d.n} days together` },
   level: { icon: '💞', text: d => `Became ${d.name}` },
   birthday: { icon: '🎂', text: () => 'Wished you a happy birthday' },
@@ -281,6 +283,7 @@ const RECALL = Object.freeze({
   'hide-found': d => [`you found me in ${fmtTime(d.ms)}`, 'hide and seek again?'],
   'first-fetch': () => ['fetch later?'],
   'first-pet': () => ['you pet me first'],
+  'rule-learned': d => (d.project ? [`${d.project}: rule still kept`, 'your rule, still kept'] : ['your rule, still kept']),
 });
 
 /**

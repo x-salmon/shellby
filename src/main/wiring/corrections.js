@@ -178,6 +178,7 @@ function wireCorrections(d) {
     // He picked something up: the same little beat as a trick he taught himself.
     d.flashState('learned', 5000);
     d.stat('lesson-added');
+    d.life?.remember('rule-learned', { project: o.project }); // a moment for the journal, and for him to bring up later
     return { ok: true, where: shortFile(r.file), rule: r.rule };
   }
 

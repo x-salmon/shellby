@@ -31,7 +31,7 @@ const COOLDOWN_SCALE = Object.freeze({ quiet: Infinity, work: 1, normal: 1, chat
 // What 'work' still says: a task done or failed, a new trick, a trophy's one
 // line, a dev server falling over, a fix or a merge. Asking is the raised claw (see OCCASIONS),
 // and a red build is the renderer's, so both show whatever he's set to.
-const WORK_OCCASIONS = new Set(['success', 'error', 'learned', 'newTricks', 'unlocked', 'serverDown', 'fixed', 'merged', 'todosAll', 'jobFailed']);
+const WORK_OCCASIONS = new Set(['success', 'successLate', 'successStreak', 'error', 'learned', 'newTricks', 'unlocked', 'serverDown', 'fixed', 'merged', 'todosAll', 'jobFailed']);
 // The bubble holds two short lines. Longer than this and he'd be clipped.
 const MAX_LINE = 24;
 
@@ -48,6 +48,9 @@ const OCCASIONS = Object.freeze({
   working: { every: 4 * MINUTE, ttl: 5 * SECOND },
   success: { every: 0, ttl: 6 * SECOND },
   error: { every: 0, ttl: 7 * SECOND },
+  // A success with something true about it: it's the small hours, or it's day N of a run (successMood).
+  successLate: { every: 3 * HOUR, ttl: 7 * SECOND },
+  successStreak: { every: 18 * HOUR, ttl: 7 * SECOND },
   learned: { every: 0, ttl: 8 * SECOND },
   newTricks: { every: 0, ttl: 8 * SECOND }, // Claude Code updated and can do new things (claude/tricks.js)
   unlocked: { every: 0, ttl: 7 * SECOND },
@@ -147,6 +150,8 @@ const LINES = Object.freeze({
   working: ['on it', 'claws out', 'digging in', 'leave it to me'],
   success: ['done!', 'nailed it', 'all yours', "that'll do"],
   error: ['uh oh', 'that broke', 'hm.', 'ow'],
+  successLate: ['done. now sleep?', 'late one, but done', 'good place to stop'],
+  successStreak: ['another day on the run', 'the run goes on', 'still going strong'],
   learned: ['new trick!', 'ooh, useful', 'mine now'],
   newTricks: ['claude leveled up!', 'new tricks!', 'ooh, upgrades'],
   unlocked: ['shiny!', 'for me?', 'ooh'],
@@ -430,6 +435,22 @@ function timeOccasion(now, hour = new Date(num(now, 0)).getHours()) {
   return null;
 }
 
+const STREAK_FROM = 3; // a run this many days long is worth a mention
+
+/**
+ * What's true about a finished task, if anything: { occasion, text? } or null.
+ * Late at night beats a streak (you should hear about the hour first); a streak
+ * of STREAK_FROM days or more says which day of it this is. `streak` is the
+ * days in a row up to yesterday or today, `workedToday` whether today's is
+ * already in it.
+ */
+function successMood({ hour = 12, streak = 0, workedToday = false } = {}) {
+  if (hour >= 23 || hour < 5) return { occasion: 'successLate' };
+  const day = (Number.isFinite(streak) ? streak : 0) + (workedToday ? 0 : 1);
+  if (day >= STREAK_FROM && Number.isFinite(streak) && streak >= 1) return { occasion: 'successStreak', text: `day ${day} in a row` };
+  return null;
+}
+
 /** 'back' when Shellby last ran days ago, else null. */
 function absenceOccasion(lastRunAt, now, days = 3) {
   if (!Number.isFinite(lastRunAt) || !Number.isFinite(now)) return null;
@@ -447,6 +468,6 @@ function pickBit(seed, rand = Math.random) {
 
 module.exports = {
   CHATTER, WORK_OCCASIONS, OCCASIONS, LINES, FLAVOR, TEMPERAMENTS, TEMPERAMENT_INFO, BITS, CLUMSY_BITS, MAX_LINE, GAP, SAME_FILE_AFTER,
-  normalize, chatterOf, hasHabits, temperamentOf, poolFor, voiceCovers, say, timeOccasion, absenceOccasion, pickBit,
+  normalize, chatterOf, hasHabits, temperamentOf, poolFor, voiceCovers, say, timeOccasion, absenceOccasion, successMood, pickBit,
   occasionForTool, occasionForCommand,
 };
