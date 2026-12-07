@@ -27,6 +27,7 @@ const MAX_FILES = 8;
 const MAX_FILE_NAME = 120;
 const FULL_NOTES = 2;          // the brief spells out this many, newest first...
 const SHORT_NOTES = 3;         // ...and gives this many more a line each
+const MAX_STEP = 110;          // a next step as one line of a card or a notification
 const MAX_BRIEF = 2400;        // about 600 tokens, at most
 const PIN_KINDS = ['decision', 'next', 'blocker', 'note'];
 const PIN_BY = ['you', 'claude'];  // who left it: the project's page, or Claude's MCP `journal` tool
@@ -319,6 +320,53 @@ function brief(book, /** @type {{ name?: string | null, now: number }} */ { name
 }
 
 /**
+ * The one next step a note holds, as a short line: what was half-done by the
+ * session's own to-do list, else what its last reply said was still to do.
+ * -> string | null
+ */
+function nextStepOf(note) {
+  const step = clip(note?.open?.[0] || note?.next?.[0] || '', MAX_STEP);
+  return step || null;
+}
+
+const LEFT_OFF_MS = { morning: 7 * DAY, back: 30 * DAY }; // how stale a note can be and still be worth mentioning
+const nameOfRoot = root => String(root || '').split(/[\\/]+/).filter(Boolean).pop() || null;
+
+/**
+ * The project last worked in, across every book: { root, name, title, at, step }
+ * or null when nothing is recent enough to say anything about. Never mutates.
+ */
+function leftOff(books, now, { maxAgeMs = LEFT_OFF_MS.back } = {}) {
+  let best = null;
+  for (const raw of Array.isArray(books) ? books : []) {
+    const b = normalize(raw);
+    for (const n of b.notes) {
+      if (!Number.isFinite(n.at) || now - n.at > maxAgeMs || n.at > now + HOUR) continue;
+      if (!best || n.at > best.note.at) best = { b, note: n };
+    }
+  }
+  if (!best || !best.b.root) return null;
+  const { b, note } = best;
+  return { root: b.root, name: clip(b.name || nameOfRoot(b.root) || 'your project', 40), title: note.title, at: note.at, step: nextStepOf(note) };
+}
+
+/**
+ * What the morning hello (or coming back after days) adds beside the crab's
+ * bubble, which is too short for anything real: { title, body } naming the
+ * project last worked in and its next step, or null.
+ */
+function welcome(found, occasion, now) {
+  const limit = LEFT_OFF_MS[occasion];
+  if (!found || !limit || now - found.at > limit) return null;
+  const when = ago(found.at, now);
+  const lead = occasion === 'morning' ? 'Morning' : 'Welcome back';
+  return {
+    title: `${lead}. Last in ${found.name}, ${when}`,
+    body: `${found.step ? `Next: ${found.step}` : `You left off on "${found.title}".`} Click to pick it back up.`,
+  };
+}
+
+/**
  * The prompt "Where did we leave off?" sends when there are notes: the brief,
  * and the instruction to start from it. Null without notes (the caller falls
  * back to asking Claude to look for itself).
@@ -337,6 +385,6 @@ function draft(book, { name, now }) {
 }
 
 module.exports = {
-  parseLines, promptOf, noteFrom, normalize, record, pin, unpin, forget, putBack, brief, draft, ago,
+  parseLines, promptOf, noteFrom, normalize, record, pin, unpin, forget, putBack, brief, draft, ago, nextStepOf, leftOff, welcome,
   MAX_NOTES, MAX_PINS, PIN_BY, MAX_PIN_TEXT, MAX_BRIEF, PIN_KINDS, UNTRUSTED_NOTE,
 };

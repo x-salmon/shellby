@@ -102,7 +102,9 @@ function createAway(d) {
   function welcomeBack({ since, until }) {
     const { panel } = d;
     if (d.config.get('recap') === false || !panel || panel.isDestroyed()) return;
-    const digest = recap.build(recapLog, /** @type {any} */ ({ since, until, waiting: waitingOnYou(), limit: d.limitWait() }));
+    const built = recap.build(recapLog, /** @type {any} */ ({ since, until, waiting: waitingOnYou(), limit: d.limitWait() }));
+    // Each conversation's next step from its journal note, so the card says what to pick up.
+    const digest = built && recap.withNext(built, ({ sessionId, cwd }) => d.journal?.nextStepFor(sessionId, cwd) ?? null);
     if (!digest) return;
     d.send(panel, 'recap', digest);
     d.tankGauges?.unread('recap'); // a message in a bottle in his tank until you dismiss it

@@ -116,6 +116,7 @@ function wireServices(d) {
     get manager() { return d.manager; },
     get external() { return d.external; },
     get devServers() { return d.devServers; },
+    get journal() { return d.journal; },
     get speak() { return d.speak; },
     get notify() { return d.notify; },
     get dialogLook() { return d.dialogLook; },

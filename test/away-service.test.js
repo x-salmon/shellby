@@ -136,3 +136,17 @@ test("a keep-warm ping isn't listed as work in flight when you ask if it's safe 
   assert.ok(lines.includes('Still working: working'));
   assert.ok(!lines.some(l => l.includes('pinged')), 'the ping is nobody\'s work');
 });
+
+test('coming back, a finished conversation carries its next step from the journal', t => {
+  t.mock.timers.enable({ apis: ['Date'], now: NOW });
+  const { away, d, calls } = setup();
+  d.journal = { nextStepFor: (sessionId, cwd) => (sessionId === 'sess-1' ? `Next in ${cwd}` : null) };
+
+  away.checkAway({ idleMs: 5 * MIN });
+  away.noteRecap({ kind: 'run', tabId: 'a', title: 'Fix it', outcome: 'ok', sessionId: 'sess-1', cwd: '/code/app' });
+  t.mock.timers.setTime(NOW + 2 * 60 * MIN);
+  away.checkAway({ idleMs: 0 });
+
+  const recap = calls.send.find(s => s.channel === 'recap');
+  assert.equal(recap.payload.finished.items[0].next, 'Next in /code/app');
+});

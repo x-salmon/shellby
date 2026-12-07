@@ -9,6 +9,7 @@ const journal = require('./journal');
 const { caseKey } = require('./projects/merge');
 
 const MAX_UP = 8;            // find(): how many folders up to look for a project's book
+const MAX_BOOKS = 200;       // all(): more projects than this and the rest are ignored
 const MAX_BYTES = 512 * 1024; // a book bigger than this isn't one of ours
 
 class JournalStore {
@@ -48,6 +49,22 @@ class JournalStore {
     const before = this.read(root);
     const after = change({ ...before, name: name || before.name });
     return this.write(root, after);
+  }
+
+  /** Every project's book that has notes, for "where were you last?". */
+  all() {
+    let names;
+    try { names = fs.readdirSync(this.dir).filter(n => n.endsWith('.json')).slice(0, MAX_BOOKS); } catch { return []; }
+    const books = [];
+    for (const n of names) {
+      try {
+        const file = path.join(this.dir, n);
+        if (fs.statSync(file).size > MAX_BYTES) continue;
+        const book = journal.normalize(JSON.parse(fs.readFileSync(file, 'utf8')));
+        if (book.root && book.notes.length) books.push(book);
+      } catch { /* not one of ours: skipped */ }
+    }
+    return books;
   }
 
   /**

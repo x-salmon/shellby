@@ -55,8 +55,11 @@ function record(log, event, now) {
 }
 
 /** A finished turn, as the ledger keeps it. outcome: 'ok' | 'error' | 'stopped'. */
-function runEvent(tabId, title, outcome, { routine = false, error = null } = {}) {
-  return { kind: 'run', tabId, title: String(title || 'Untitled'), outcome, routine: !!routine, error: error ? String(error).slice(0, 160) : null };
+function runEvent(tabId, title, outcome, { routine = false, error = null, sessionId = null, cwd = null } = {}) {
+  return {
+    kind: 'run', tabId, title: String(title || 'Untitled'), outcome, routine: !!routine, error: error ? String(error).slice(0, 160) : null,
+    sessionId: typeof sessionId === 'string' ? sessionId : null, cwd: typeof cwd === 'string' ? cwd : null,
+  };
 }
 
 /** A usage reading for the 5-hour window, or null when the report has none. */
@@ -161,7 +164,7 @@ function runsDuring(log, since, until) {
   for (const e of log) {
     if (e.kind !== 'run' || e.t < since || e.t > until) continue;
     const had = latest.get(e.tabId);
-    latest.set(e.tabId, { tabId: e.tabId, title: e.title, outcome: e.outcome, routine: e.routine, error: e.error, at: e.t, runs: (had?.runs || 0) + 1 });
+    latest.set(e.tabId, { tabId: e.tabId, title: e.title, outcome: e.outcome, routine: e.routine, error: e.error, sessionId: e.sessionId ?? null, cwd: e.cwd ?? null, at: e.t, runs: (had?.runs || 0) + 1 });
   }
   return [...latest.values()].sort((a, b) => b.at - a.at);
 }
@@ -195,6 +198,25 @@ function build(log, { since, until, waiting = [], limit = null }) {
   };
 }
 
+/**
+ * The digest with each finished or failed conversation's next step beside it,
+ * from the project journal: what to pick up, not just that it ended.
+ * nextFor({ sessionId, cwd }) -> string | null. Never mutates the digest.
+ */
+function withNext(digest, nextFor) {
+  if (!digest || typeof nextFor !== 'function') return digest;
+  const add = list => ({
+    ...list,
+    items: list.items.map(r => {
+      if (!r.sessionId || !r.cwd) return r;
+      let next = null;
+      try { next = nextFor({ sessionId: r.sessionId, cwd: r.cwd }); } catch { /* a missing note is no reason to lose the recap */ }
+      return next ? { ...r, next } : r;
+    }),
+  });
+  return { ...digest, finished: add(digest.finished), failed: add(digest.failed) };
+}
+
 /** "1h 20m", "3h", "2 days": how long you were gone. */
 function awayFor(ms) {
   const m = Math.max(0, Math.round(ms / MINUTE));
@@ -221,6 +243,6 @@ function headline(d) {
 }
 
 module.exports = {
-  watch, record, runEvent, usageEvent, bugEvent, heldEvent, ciEvent, usageDuring, build, awayFor, headline,
+  watch, record, runEvent, usageEvent, bugEvent, heldEvent, ciEvent, usageDuring, build, withNext, awayFor, headline,
   AWAY_MS, IDLE_MS, KEEP_MS, MAX_EVENTS, MAX_LISTED,
 };

@@ -183,6 +183,25 @@ function wireJournal(d) {
   }
 
   /**
+   * The morning hello's (or a return after days') note about where you were
+   * last, with what opens it: { title, body, root, name } | null.
+   */
+  function welcomeFor(occasion) {
+    if (off()) return null;
+    const now = Date.now();
+    const found = journal.leftOff(books().all(), now);
+    const text = journal.welcome(found, occasion, now);
+    return found && text ? { ...text, root: found.root, name: found.name } : null;
+  }
+
+  /** The next step a session's note holds, for the recap's rows. -> string | null */
+  function nextStepFor(sessionId, cwd) {
+    if (off() || !sessionId || typeof cwd !== 'string') return null;
+    const found = bookFor([cwd]);
+    return found ? journal.nextStepOf(found.book.notes.find(n => n.sessionId === sessionId)) : null;
+  }
+
+  /**
    * What "Where did we leave off?" sends in a project: its notes, so Claude
    * starts from them, or, with none yet, the ask to look for itself.
    */
@@ -259,7 +278,7 @@ function wireJournal(d) {
     return { ok: true };
   }
 
-  return { touched, savePending, resumePending, view, draftFor, briefFor, pinFor, remove, restore };
+  return { touched, savePending, resumePending, view, draftFor, welcomeFor, nextStepFor, briefFor, pinFor, remove, restore };
 }
 
 module.exports = { wireJournal };

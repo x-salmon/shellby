@@ -147,6 +147,7 @@ button.recap-row-body { cursor: pointer; }
 button.recap-row-body:hover, button.recap-row-body:focus-visible { background: rgba(127, 214, 194, .08); border-color: var(--line); }
 .recap-row-body b { font-size: var(--fs-13); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .recap-row-body small { font-size: var(--fs-11-5); color: var(--sand-faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.recap-row-body small.recap-next { color: var(--sand-dim); }
 .recap-row.ok .recap-row-body { border-left-color: var(--glass); }
 .recap-row.fail .recap-row-body { border-left-color: var(--danger); }
 .recap-row.wait .recap-row-body { border-left-color: var(--amber); }

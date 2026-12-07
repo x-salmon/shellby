@@ -197,3 +197,36 @@ test('CI that went red or back to green, each pull request once, as it last stoo
   assert.deepEqual(d.ciGreen.items.map(c => c.ref), ['me/app#1'], 'red then green is only back to green');
   assert.match(recap.headline(d), /^1 build went red · 1 back to green$/);
 });
+
+// ---- next steps from the journal
+
+test('a run keeps the session and folder it ran in, so its next step can be found', () => {
+  const log = [run(NOW + 5 * MIN, 'a', 'Add a journal', 'ok', { sessionId: 'sess-1', cwd: '/code/app' })];
+  const d = recap.build(log, { since: NOW, until: NOW + H });
+  assert.equal(d.finished.items[0].sessionId, 'sess-1');
+  assert.equal(d.finished.items[0].cwd, '/code/app');
+});
+
+test('withNext puts each conversation\'s next step on its row and leaves the rest alone', () => {
+  const log = [
+    run(NOW + 5 * MIN, 'a', 'Add a journal', 'ok', { sessionId: 'sess-1', cwd: '/code/app' }),
+    run(NOW + 6 * MIN, 'b', 'Nightly tests', 'error', { sessionId: 'sess-2', cwd: '/code/app' }),
+    run(NOW + 7 * MIN, 'c', 'No folder', 'ok'),
+  ];
+  const d = recap.build(log, { since: NOW, until: NOW + H });
+  const asked = [];
+  const out = recap.withNext(d, r => { asked.push(r.sessionId); return r.sessionId === 'sess-1' ? 'Write tests' : null; });
+  assert.deepEqual(asked.sort(), ['sess-1', 'sess-2'], 'a run with no session is never looked up');
+  assert.equal(out.finished.items.find(r => r.tabId === 'a').next, 'Write tests');
+  assert.equal('next' in out.failed.items[0], false);
+  assert.equal('next' in out.finished.items.find(r => r.tabId === 'c'), false);
+  assert.equal('next' in d.finished.items[0], false, 'the digest it was given is untouched');
+});
+
+test('withNext survives a lookup that throws, and a digest of nothing', () => {
+  const log = [run(NOW + 5 * MIN, 'a', 'Add a journal', 'ok', { sessionId: 'sess-1', cwd: '/code/app' })];
+  const d = recap.build(log, { since: NOW, until: NOW + H });
+  assert.equal(recap.withNext(d, () => { throw new Error('disk'); }).finished.items.length, 1);
+  assert.equal(recap.withNext(null, () => 'x'), null);
+  assert.equal(recap.withNext(d, null), d);
+});

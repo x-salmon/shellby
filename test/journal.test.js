@@ -326,3 +326,65 @@ test('the app takes only a local folder and a bounded pin', () => {
   assert.ok(!r.intent.pin.text.includes('\u202e'), 'no bidi overrides');
   assert.equal(parseRequest({ action: 'journal', args: { folder: CODE, pin: { text: ' ' } } }).ok, false);
 });
+
+// ---- the morning hello and the recap's next steps
+
+const DAYS = 24 * H;
+const book = (root, notes, name = null) => journal.normalize({ root, name, notes });
+const noteAt = (sessionId, t, extra = {}) => ({ sessionId, title: `Session ${sessionId}`, at: t, ...extra });
+
+test('a next step is what was half-done, else what the last reply said was still to do', () => {
+  assert.equal(journal.nextStepOf(noteAt('a1', NOW, { open: ['Wire the MCP tool', 'Write tests'], next: ['Still need docs.'] })), 'Wire the MCP tool');
+  assert.equal(journal.nextStepOf(noteAt('a1', NOW, { open: [], next: ['Still need docs for the tool.'] })), 'Still need docs for the tool.');
+  assert.equal(journal.nextStepOf(noteAt('a1', NOW)), null);
+  assert.equal(journal.nextStepOf(null), null);
+  assert.ok(journal.nextStepOf(noteAt('a1', NOW, { open: ['x'.repeat(400)] })).length <= 110);
+});
+
+test('left off is the newest note in any project, and nothing stale', () => {
+  const books = [
+    book(path.join(CODE, 'old'), [noteAt('s1', NOW - 3 * DAYS)]),
+    book(path.join(CODE, 'app'), [noteAt('s2', NOW - 20 * H, { open: ['Write tests'] }), noteAt('s3', NOW - 40 * H)]),
+  ];
+  const found = journal.leftOff(books, NOW);
+  assert.equal(found.root, path.join(CODE, 'app'));
+  assert.equal(found.name, 'app', 'named after its folder when the book has no name');
+  assert.equal(found.step, 'Write tests');
+  assert.equal(journal.leftOff(books, NOW + 60 * DAYS), null);
+  assert.equal(journal.leftOff([], NOW), null);
+  assert.equal(journal.leftOff(null, NOW), null);
+  assert.equal(journal.leftOff([book(path.join(CODE, 'x'), [noteAt('s4', NOW + 5 * H)])], NOW), null, 'a note from the future is a bad clock, not news');
+});
+
+test('the morning hello names the project and its next step, and only while it is fresh', () => {
+  const found = { root: APP, name: 'app', title: 'Add a journal', at: NOW - 20 * H, step: 'Write tests' };
+  const w = journal.welcome(found, 'morning', NOW);
+  assert.match(w.title, /^Morning\. Last in app, 20h ago$/);
+  assert.equal(w.body, 'Next: Write tests Click to pick it back up.');
+  assert.equal(journal.welcome(found, 'morning', NOW + 8 * DAYS), null, 'a week on, the morning hello says nothing about it');
+  assert.ok(journal.welcome(found, 'back', NOW + 8 * DAYS), 'but coming back after days still does');
+  assert.equal(journal.welcome(found, 'latenight', NOW), null);
+  assert.equal(journal.welcome(null, 'morning', NOW), null);
+});
+
+test('with no next step the hello says what the last session was', () => {
+  const w = journal.welcome({ root: APP, name: 'app', title: 'Add a journal', at: NOW - 3 * DAYS, step: null }, 'back', NOW);
+  assert.match(w.title, /^Welcome back\. Last in app, 3 days ago$/);
+  assert.match(w.body, /^You left off on "Add a journal"\./);
+});
+
+test('the store lists every book with notes, skipping stray files', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'journal-all-'));
+  try {
+    const store = new JournalStore({ dir });
+    store.write(APP, book(APP, [noteAt('s1', NOW)]));
+    store.write(CODE, book(CODE, []));
+    fs.writeFileSync(path.join(dir, 'junk.json'), 'not json');
+    fs.writeFileSync(path.join(dir, 'readme.txt'), 'hi');
+    const all = store.all();
+    assert.deepEqual(all.map(b => b.root), [APP]);
+    assert.deepEqual(new JournalStore({ dir: path.join(dir, 'missing') }).all(), []);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

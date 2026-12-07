@@ -300,7 +300,7 @@ function wireTimetrack(d) {
     if ((routineId || waiting) && !item.interrupted && d.isAway()) d.noteAwayRun(item.durationMs, { held: !routineId });
     // Build it with Claude's test run ended: the editor's chat hands it back to Claude.
     if (d.routineTests.has(tabId)) d.send(d.panel, 'routines:test-run', d.routineTestView(tabId));
-    d.noteRecap(recap.runEvent(tabId, tab.title, item.interrupted ? 'stopped' : item.ok ? 'ok' : 'error', { routine: !!routineId, error: item.error }));
+    d.noteRecap(recap.runEvent(tabId, tab.title, item.interrupted ? 'stopped' : item.ok ? 'ok' : 'error', { routine: !!routineId, error: item.error, sessionId: tab.session?.sessionId, cwd: tab.session?.cwd }));
     // A workflow's Claude step: the workflow carries on and says what it wants
     // said, so no "finished" toast or phone ping for each step.
     const inWorkflow = !!tab.workflowRunId;

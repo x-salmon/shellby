@@ -22,7 +22,7 @@
 
   // A row opens its conversation when there is one to open (a closed tab comes back from History).
   function row(r, sub, cls) {
-    const body = [h('b', { text: r.title }), sub ? h('small', { text: sub }) : null];
+    const body = [h('b', { text: r.title }), sub ? h('small', { text: sub }) : null, r.next ? h('small', { class: 'recap-next', text: `Next: ${r.next}` }) : null];
     if (!r.tabId) return h('li', { class: `recap-row ${cls}` }, h('span', { class: 'recap-row-body' }, ...body));
     return h('li', { class: `recap-row ${cls}` },
       h('button', { type: 'button', class: 'recap-row-body', title: 'Open this conversation', onclick: () => { dismiss(); SB.openHistory(r.tabId); } }, ...body));

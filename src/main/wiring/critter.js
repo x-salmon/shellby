@@ -190,7 +190,21 @@ function wireCritter(d) {
     const seed = state.seed || d.randomUUID();
     d.config.set({ voice: { ...state, seed, lastRunAt: now } });
     const occasion = voice.absenceOccasion(state.lastRunAt, now) || voice.timeOccasion(now);
-    if (occasion) setTimeout(() => speak(occasion, { force: true }), 2500); // let him settle onto the desktop first
+    // Said once a day however often he's restarted; the bubble is too short for
+    // anything real, so where you were last and its next step ride on a notification.
+    const rule = voice.OCCASIONS[occasion];
+    const fresh = !!rule && !(now - (state.said?.[occasion] ?? -Infinity) < rule.every);
+    const welcome = fresh ? d.journal?.welcomeFor(occasion) : null;
+    if (occasion) {
+      setTimeout(() => {
+        const said = speak(occasion, { force: true });
+        if (!said || !welcome) return;
+        d.notify(welcome.title, welcome.body, () => {
+          d.showPanel();
+          d.send(d.panel, 'tab:new-in', { cwd: welcome.root, draft: d.journal.draftFor(welcome.root, welcome.name) });
+        });
+      }, 2500); // let him settle onto the desktop first
+    }
     if (occasion === 'back') setTimeout(() => d.awayService.greet(now - state.lastRunAt), 2500);
   }
 

@@ -147,3 +147,25 @@ test('nothing is written in just-the-crab mode', async () => {
     assert.equal((await s.j.pinFor(s.repo, { text: 'x' }, { fromPanel: true })).ok, false);
   } finally { s.done(); }
 });
+
+test('the morning hello and the recap find the next step of a filed session', async () => {
+  const s = setup();
+  try {
+    s.saveTranscript(s.sub);
+    s.j.touched({ sessionId: SID, cwd: s.sub, now: true, strict: true });
+    assert.ok(await until(() => s.j.view([s.repo])), 'a note lands');
+    assert.equal(s.j.nextStepFor(SID, s.repo), 'Snap on drop');
+    assert.equal(s.j.nextStepFor('another-session-id', s.repo), null);
+    assert.equal(s.j.nextStepFor(SID, 42), null);
+    const w = s.j.welcomeFor('morning');
+    assert.equal(w.root, s.repo);
+    assert.match(w.title, /^Morning\. Last in app, /);
+    assert.match(w.body, /^Next: Snap on drop/);
+    assert.equal(s.j.welcomeFor('latenight'), null);
+    s.store.crabOnly = true;
+    assert.equal(s.j.welcomeFor('morning'), null, 'nothing in just-the-crab mode');
+    assert.equal(s.j.nextStepFor(SID, s.repo), null);
+  } finally {
+    s.done();
+  }
+});
