@@ -263,27 +263,27 @@ test('every idle habit has an animation, and the clumsy ones are habits', () => 
 
 test('a finished task can say something true about the hour or a run of days', () => {
   assert.equal(voice.successMood({ hour: 12, streak: 0 }), null, 'an ordinary afternoon says nothing extra');
-  assert.deepEqual(voice.successMood({ hour: 2, streak: 9, workedToday: true }), { occasion: 'successLate' }, 'the hour comes before the streak');
-  assert.equal(voice.successMood({ hour: 23 })?.occasion, 'successLate');
+  const late = voice.successMood({ hour: 2, streak: 9, workedToday: true }, first);
+  assert.deepEqual(late, { occasion: 'latenight', text: 'done. now sleep?' }, 'the hour comes before the streak');
+  assert.equal(voice.successMood({ hour: 23 })?.occasion, 'latenight');
   assert.equal(voice.successMood({ hour: 5 }), null, 'five in the morning is morning');
   // Two days already worked, and today's task is the third.
-  assert.deepEqual(voice.successMood({ hour: 14, streak: 2, workedToday: false }), { occasion: 'successStreak', text: 'day 3 in a row' });
-  assert.deepEqual(voice.successMood({ hour: 14, streak: 12, workedToday: true }), { occasion: 'successStreak', text: 'day 12 in a row' });
+  assert.deepEqual(voice.successMood({ hour: 14, streak: 2, workedToday: false }), { occasion: 'memory', text: 'day 3 in a row' });
+  assert.deepEqual(voice.successMood({ hour: 14, streak: 12, workedToday: true }), { occasion: 'memory', text: 'day 12 in a row' });
   assert.equal(voice.successMood({ hour: 14, streak: 1, workedToday: false }), null, 'two days is not a run');
   assert.equal(voice.successMood({ hour: 14, streak: 0, workedToday: false }), null);
   assert.equal(voice.successMood({ hour: 14, streak: NaN }), null);
   assert.ok(voice.successMood({ hour: 14, streak: 999, workedToday: true }).text.length <= voice.MAX_LINE);
+  for (const r of [0, 0.5, 0.99]) assert.ok(voice.successMood({ hour: 1 }, () => r).text.length <= voice.MAX_LINE);
 });
 
-test('the late-night and streak successes speak once in a while, and work mode still hears them', () => {
+test('those lines go through the usual cooldowns, and work mode stays on the work', () => {
   const state = seeded('a');
-  const late = voice.say(state, 'successLate', T0, { rand: first });
-  assert.ok(voice.LINES.successLate.includes(late.text));
-  assert.equal(voice.say(late.state, 'successLate', T0 + HOUR, { rand: first, force: false }), null, 'not every task at 2am');
-  assert.ok(voice.say(late.state, 'successLate', T0 + 4 * HOUR, { rand: first }));
-  const run = voice.say(state, 'successStreak', T0, { text: 'day 6 in a row' });
-  assert.equal(run.text, 'day 6 in a row');
-  assert.equal(voice.say(run.state, 'successStreak', T0 + 2 * HOUR, { text: 'day 6 in a row' }), null, 'once a day');
-  assert.ok(voice.say(state, 'successLate', T0, { chatter: 'work', rand: first }), 'work mode keeps its success lines');
-  assert.equal(voice.say(state, 'successLate', T0, { chatter: 'quiet' }), null);
+  const mood = voice.successMood({ hour: 1 }, first);
+  const said = voice.say(state, mood.occasion, T0, { text: mood.text });
+  assert.equal(said.text, 'done. now sleep?');
+  assert.equal(voice.say(said.state, mood.occasion, T0 + HOUR, { text: mood.text }), null, 'not every task at 2am');
+  assert.ok(voice.say(said.state, mood.occasion, T0 + 7 * HOUR, { text: mood.text }));
+  assert.equal(voice.say(state, mood.occasion, T0, { text: mood.text, chatter: 'work' }), null);
+  assert.equal(voice.say(state, mood.occasion, T0, { text: mood.text, chatter: 'quiet' }), null);
 });
