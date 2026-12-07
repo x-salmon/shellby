@@ -260,3 +260,30 @@ test('every idle habit has an animation, and the clumsy ones are habits', () => 
   for (const bit of voice.BITS) assert.ok(css.includes(`body.bit-${bit} `), `no animation for bit-${bit}`);
   for (const bit of voice.CLUMSY_BITS) assert.ok(voice.BITS.includes(bit), `${bit} is clumsy but never picked`);
 });
+
+test('a finished task can say something true about the hour or a run of days', () => {
+  assert.equal(voice.successMood({ hour: 12, streak: 0 }), null, 'an ordinary afternoon says nothing extra');
+  const late = voice.successMood({ hour: 2, streak: 9, workedToday: true }, first);
+  assert.deepEqual(late, { occasion: 'latenight', text: 'done. now sleep?' }, 'the hour comes before the streak');
+  assert.equal(voice.successMood({ hour: 23 })?.occasion, 'latenight');
+  assert.equal(voice.successMood({ hour: 5 }), null, 'five in the morning is morning');
+  // Two days already worked, and today's task is the third.
+  assert.deepEqual(voice.successMood({ hour: 14, streak: 2, workedToday: false }), { occasion: 'memory', text: 'day 3 in a row' });
+  assert.deepEqual(voice.successMood({ hour: 14, streak: 12, workedToday: true }), { occasion: 'memory', text: 'day 12 in a row' });
+  assert.equal(voice.successMood({ hour: 14, streak: 1, workedToday: false }), null, 'two days is not a run');
+  assert.equal(voice.successMood({ hour: 14, streak: 0, workedToday: false }), null);
+  assert.equal(voice.successMood({ hour: 14, streak: NaN }), null);
+  assert.ok(voice.successMood({ hour: 14, streak: 999, workedToday: true }).text.length <= voice.MAX_LINE);
+  for (const r of [0, 0.5, 0.99]) assert.ok(voice.successMood({ hour: 1 }, () => r).text.length <= voice.MAX_LINE);
+});
+
+test('those lines go through the usual cooldowns, and work mode stays on the work', () => {
+  const state = seeded('a');
+  const mood = voice.successMood({ hour: 1 }, first);
+  const said = voice.say(state, mood.occasion, T0, { text: mood.text });
+  assert.equal(said.text, 'done. now sleep?');
+  assert.equal(voice.say(said.state, mood.occasion, T0 + HOUR, { text: mood.text }), null, 'not every task at 2am');
+  assert.ok(voice.say(said.state, mood.occasion, T0 + 7 * HOUR, { text: mood.text }));
+  assert.equal(voice.say(state, mood.occasion, T0, { text: mood.text, chatter: 'work' }), null);
+  assert.equal(voice.say(state, mood.occasion, T0, { text: mood.text, chatter: 'quiet' }), null);
+});

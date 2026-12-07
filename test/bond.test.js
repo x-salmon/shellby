@@ -216,3 +216,15 @@ test('junk from disk is tolerated', () => {
   assert.equal(s.journal[0].data.app.length, 40);
   assert.equal(s.birthday, null);
 });
+
+test('a rule you taught him is written down by project, and he brings it up later', () => {
+  let s = b.hatch(null, T0);
+  s = b.remember(s, 'rule-learned', T0, { project: 'shellby' }).state;
+  s = b.remember(s, 'rule-learned', T0 + 1000, {}).state;
+  assert.deepEqual(b.view(s, T0).journal.map(j => j.text), ['Learned a rule from you', 'Learned a rule from you in shellby', 'Moved onto your desktop']);
+  let named = b.remember(b.hatch(null, T0), 'rule-learned', T0, { project: 'shellby' }).state;
+  named = { ...named, points: 30 };
+  const said = b.recall(named, T0 + 3 * DAY, () => 0);
+  assert.equal(said.text, 'shellby: rule still kept');
+  assert.ok(said.text.length <= 24);
+});

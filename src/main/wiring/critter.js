@@ -119,13 +119,23 @@ function wireCritter(d) {
     // and the molt have no lines at all, because the bubble is already busy
     // showing the level and the new shell.
     // A level-up has no line to chirp with, so its cheer goes on its own.
-    if (!speak(state, { force: state === 'learned' || state === 'unlocked' || !!turn?.line, text: turn?.line || null })) chirp(state, { blip: false });
+    // A line of the turn's own ("3 tests green again") beats a mood line.
+    const mood = state === 'success' && !turn?.line ? successMood() : null;
+    if (!(mood && speak(mood.occasion, { text: mood.text })) && !speak(state, { force: state === 'learned' || state === 'unlocked' || !!turn?.line, text: turn?.line || null })) chirp(state, { blip: false });
     if (state === 'success' || state === 'error') d.floor?.event(state); // his pals cheer, or wince
     refreshCritter();
     setTimeout(refreshCritter, ms + 50);
   }
 
   // ---- his voice
+
+  // A finished task with something true about it: the hour, or the day of a run (voice.successMood).
+  function successMood() {
+    if (!d.config) return null;
+    const now = Date.now();
+    const run = streaks.streakOf(d.config.get('streaks'), now);
+    return voice.successMood({ hour: new Date(now).getHours(), streak: run.current, workedToday: run.today });
+  }
 
   // He reacts to what the work actually is, not just that work is happening: a
   // test run, a big write, the third visit to one file. The file tally is kept

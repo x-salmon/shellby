@@ -430,6 +430,25 @@ function timeOccasion(now, hour = new Date(num(now, 0)).getHours()) {
   return null;
 }
 
+const LATE_DONE = Object.freeze(['done. now sleep?', 'late one, but done', 'good place to stop']);
+const STREAK_FROM = 3; // a run this many days long is worth a mention
+
+/**
+ * What's true about a finished task, if anything: { occasion, text } or null.
+ * It speaks as 'latenight' or 'memory' (their cooldowns, and a voice pack's own
+ * lines when it can't take a line made here), with the line made here.
+ * Late at night beats a streak (you should hear about the hour first); a streak
+ * of STREAK_FROM days or more says which day of it this is. `streak` is the
+ * days in a row up to yesterday or today, `workedToday` whether today's is
+ * already in it.
+ */
+function successMood({ hour = 12, streak = 0, workedToday = false } = {}, rand = Math.random) {
+  if (hour >= 23 || hour < 5) return { occasion: 'latenight', text: LATE_DONE[Math.min(LATE_DONE.length - 1, Math.floor(rand() * LATE_DONE.length))] };
+  const day = (Number.isFinite(streak) ? streak : 0) + (workedToday ? 0 : 1);
+  if (day >= STREAK_FROM && Number.isFinite(streak) && streak >= 1) return { occasion: 'memory', text: `day ${day} in a row` };
+  return null;
+}
+
 /** 'back' when Shellby last ran days ago, else null. */
 function absenceOccasion(lastRunAt, now, days = 3) {
   if (!Number.isFinite(lastRunAt) || !Number.isFinite(now)) return null;
@@ -447,6 +466,6 @@ function pickBit(seed, rand = Math.random) {
 
 module.exports = {
   CHATTER, WORK_OCCASIONS, OCCASIONS, LINES, FLAVOR, TEMPERAMENTS, TEMPERAMENT_INFO, BITS, CLUMSY_BITS, MAX_LINE, GAP, SAME_FILE_AFTER,
-  normalize, chatterOf, hasHabits, temperamentOf, poolFor, voiceCovers, say, timeOccasion, absenceOccasion, pickBit,
+  normalize, chatterOf, hasHabits, temperamentOf, poolFor, voiceCovers, say, timeOccasion, absenceOccasion, successMood, pickBit,
   occasionForTool, occasionForCommand,
 };

@@ -356,3 +356,32 @@ test('state saved before the work fields existed reads as zeros, and keeps what 
   const junk = normalizeWeekly({ days: { '2026-10-01': { pr: -2, home: 'x', away: 1.7, awayMs: -5, undone: NaN } } });
   assert.deepEqual(junk.days['2026-10-01'], { away: 1 });
 });
+
+test('the week\'s highlights: the longest single run and the biggest day', () => {
+  const { recordTime, MAX_TURN_MS } = require('../src/main/weekly');
+  const MIN = 60 * 1000;
+  let s = recordTime(null, at(2), 12 * MIN);
+  s = recordTime(s, at(2), 75 * MIN);
+  s = recordTime(s, at(0), 30 * MIN);
+  assert.equal(s.days[dayKey(at(2))].ms, 87 * MIN);
+  assert.equal(s.days[dayKey(at(2))].longestMs, 75 * MIN, 'the longest turn, not the day\'s total');
+  assert.equal(recordTime(null, at(0), 99 * MAX_TURN_MS).days[dayKey(at(0))].longestMs, MAX_TURN_MS);
+  const w = weekSummary(s, FRI, { xp: normalizeXp(null) });
+  assert.equal(w.longestMs, 75 * MIN);
+  assert.ok(w.work.some(l => l.id === 'longest' && l.text === 'Longest single run: 1h 15m'));
+  // A short turn is nothing to brag about.
+  assert.equal(weekSummary(recordTime(null, at(0), 5 * MIN), FRI).work.some(l => l.id === 'longest'), false);
+  // Next week's longest run doesn't count towards this one.
+  assert.equal(weekSummary(recordTime(null, at(9), 90 * MIN), FRI).longestMs, 0);
+});
+
+test('the busiest day is only named when it stands out of a real week', () => {
+  const { busiestDay } = require('../src/main/weekly');
+  const days = xps => xps.map((xp, i) => ({ day: dayKey(at(6 - i)), xp }));
+  // 2 October 2026 is a Friday, so six days back is Saturday and the third is Wednesday.
+  assert.deepEqual(busiestDay(days([10, 10, 10, 200, 10, 10, 10]), 7), { name: 'Tuesday', xp: 200 });
+  assert.equal(busiestDay(days([10, 10, 10, 10, 10, 10, 10]), 7), null, 'an even week has no star');
+  assert.equal(busiestDay(days([0, 0, 0, 0, 0, 90, 10]), 2), null, 'two days is not a pattern');
+  assert.equal(busiestDay(days([0, 0, 0, 0, 0, 0, 0]), 0), null);
+  assert.equal(busiestDay(null, 5), null);
+});
