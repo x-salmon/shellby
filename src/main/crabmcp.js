@@ -147,18 +147,18 @@ const PAGE_TOOLS = [
   },
   {
     name: 'write_page',
-    description: "Change a page's data. append adds to list keys without reading them (an array adds each item), so writers don't clash.",
-    inputSchema: obj({ id: STR, set: OBJ, remove: IDS, append: OBJ }, ['id']),
+    description: "Change a page's data. append adds to lists without clashing; edit: { key: { where: {f: v}, set: {f: v} | remove: true } }. Must fit its data shape.",
+    inputSchema: obj({ id: STR, set: OBJ, remove: IDS, append: OBJ, edit: OBJ }, ['id']),
   },
   {
     name: 'create_page',
-    description: 'Make a page, a small app in Shellby: a draft beside this chat until the user saves it.',
-    inputSchema: obj({ name: STR, description: STR, files: OBJ, access: OBJ }, ['name', 'files']),
+    description: 'Make a page, a small app in Shellby: a draft beside this chat until the user saves it. data_shape: what each key holds; data: what it starts with.',
+    inputSchema: obj({ name: STR, description: STR, files: OBJ, access: OBJ, data_shape: OBJ, data: OBJ }, ['name', 'files']),
   },
   {
     name: 'update_page',
     description: "New files for a page or your draft; why goes in its History.",
-    inputSchema: obj({ id: STR, files: OBJ, why: STR, name: STR, description: STR, access: OBJ }, ['id', 'files', 'why']),
+    inputSchema: obj({ id: STR, files: OBJ, why: STR, name: STR, description: STR, access: OBJ, data_shape: OBJ }, ['id', 'files', 'why']),
   },
 ];
 const PAGE_TOOL_NAMES = PAGE_TOOLS.map(t => t.name);

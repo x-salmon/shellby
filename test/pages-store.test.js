@@ -263,3 +263,80 @@ test('a page deleted on another PC goes to .trash, out of the shelf', () => {
   assert.ok(!s.list().some(p => p.id === id));
   assert.equal(fs.readdirSync(path.join(s.root, '.trash')).filter(n => n.startsWith(`${id}-`)).length, 1);
 });
+
+const SHAPED = { data: { queue: { type: 'list', item: { file: 'string', status: 'string' } } } };
+
+test('a write that doesn\'t fit the page\'s data shape is turned away, all or nothing', () => {
+  const s = fresh();
+  const { id } = s.create(man(SHAPED), { 'index.html': INDEX });
+  assert.equal(s.write(id, { append: { queue: { file: 'a', status: 'queued' } } }, AGENT).ok, true);
+  const bad = s.write(id, { set: { note: 'kept?' }, append: { queue: { file: 7 } } }, AGENT);
+  assert.equal(bad.ok, false);
+  assert.match(bad.error, /queue\[0\]\.file should be a string/, 'an append is checked item by item, the new ones only');
+  assert.deepEqual(Object.keys(s.read(id).values), ['queue']);
+});
+
+test('edit changes and removes list items by their fields, and says when nothing matched', () => {
+  const s = fresh();
+  const { id } = s.create(man(SHAPED), { 'index.html': INDEX });
+  s.write(id, { set: { queue: [{ file: 'a', status: 'queued' }, { file: 'b', status: 'queued' }] } }, YOU);
+  const r = s.write(id, { edit: { queue: [{ where: { file: 'a' }, set: { status: 'failed' } }, { where: { file: 'b' }, remove: true }] } }, AGENT);
+  assert.equal(r.ok, true);
+  assert.deepEqual(s.read(id).values.queue, [{ file: 'a', status: 'failed' }]);
+  assert.equal(s.read(id).by.queue.op, 'set');
+  assert.match(s.activity(id).at(-1).text, /edited 2 in queue/);
+  assert.match(s.write(id, { edit: { queue: { where: { file: 'zz' }, remove: true } } }, AGENT).error, /No item in queue has file = "zz"/);
+  assert.match(s.write(id, { edit: { queue: { where: { file: 'a' }, set: { status: 3 } } } }, AGENT).error, /status should be a string/);
+  assert.match(s.write(id, { edit: { queue: { set: { status: 'x' } } } }, AGENT).error, /needs where/);
+});
+
+test('the last write to some keys can be undone, and not once something else wrote them', () => {
+  const s = fresh();
+  const { id } = s.create(man(), { 'index.html': INDEX });
+  s.write(id, { set: { a: 1 } }, YOU);
+  s.write(id, { set: { a: 2, b: 'new' } }, AGENT);
+  const last = s.activity(id).at(-1).at;
+  assert.deepEqual(s.undoable(id), [last]);
+  const r = s.undo(id, last, YOU);
+  assert.equal(r.ok, true);
+  assert.deepEqual(s.read(id).values, { a: 1 });
+  assert.match(s.activity(id).at(-1).text, /undid a, b/);
+  assert.equal(s.undo(id, last, YOU).ok, false, 'once only');
+
+  const first = s.activity(id).at(0).at;
+  assert.match(s.undo(id, first, YOU).error, /wrote to the same data since/);
+});
+
+test('a page can start with data, checked against its shape', () => {
+  const s = fresh();
+  const r = s.create(man(SHAPED), { 'index.html': INDEX }, { data: { queue: [{ file: 'a', status: 'queued' }] }, who: AGENT });
+  assert.equal(r.ok, true);
+  assert.equal(s.read(r.id).values.queue.length, 1);
+  assert.equal(s.activity(r.id).at(-1).text, 'starting data');
+  const bad = s.create(man(SHAPED), { 'index.html': INDEX }, { data: { queue: 'nope' } });
+  assert.match(bad.error, /starting data: .*queue should be a list/);
+  assert.equal(s.list().length, 1, 'the refused page left nothing behind');
+});
+
+test('two writes in the same millisecond stay apart, so undoing the first can\'t wipe the second', () => {
+  const root = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'shellby-pages-')));
+  const s = createStore(root, { now: () => 1_700_000_000_000 });
+  const { id } = s.create(man(), { 'index.html': INDEX });
+  s.write(id, { set: { a: 1 } }, YOU);
+  s.write(id, { set: { a: 2 } }, AGENT);
+  const [second, first] = s.activity(id).slice(-2).reverse().map(x => x.at);
+  assert.notEqual(first, second);
+  assert.deepEqual(s.undoable(id), [second]);
+  assert.equal(s.undo(id, first, YOU).ok, false);
+});
+
+test('edit is bounded: how many at once, what they match on, and only own fields match', () => {
+  const s = fresh();
+  const { id } = s.create(man(), { 'index.html': INDEX });
+  s.write(id, { set: { q: [{ a: 1 }, { a: 2 }] } }, YOU);
+  const many = Array.from({ length: LIMITS.EDITS + 1 }, () => ({ where: { a: 1 }, set: { b: 1 } }));
+  assert.match(s.write(id, { edit: { q: many } }, AGENT).error, /At most/);
+  assert.match(s.write(id, { edit: { q: { where: { toString: undefined }, remove: true } } }, AGENT).error, /can't be matched/);
+  assert.match(s.write(id, { edit: { q: { where: { missing: null }, remove: true } } }, AGENT).error, /No item/);
+  assert.deepEqual(s.read(id).values.q, [{ a: 1 }, { a: 2 }]);
+});

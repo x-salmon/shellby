@@ -9,7 +9,7 @@ const page = (access = NO_ACCESS) => ({ access, draft: false, enabled: true });
 test('every method a page can call is known, and nothing else is', () => {
   assert.equal(decide('require', [], page(ALL)).ok, false);
   assert.equal(decide('__proto__', [], page(ALL)).ok, false);
-  assert.equal(METHODS.length, 9);
+  assert.equal(METHODS.length, 10); // data.edit joined: no more than data.set already allows
 });
 
 test('a page always has its own data and the crab, nothing more, without access', () => {
@@ -71,4 +71,12 @@ test('ask is Ask first or Plan, never a mode that edits, and arguments are bound
   assert.equal(decide('ask', ['   '], page(ALL)).ok, false);
   assert.equal(decide('data.set', [[1]], page()).ok, false);
   assert.equal(decide('data.get', [{}], page()).ok, false);
+});
+
+test('data.edit takes a key, what to find, and a change or null', () => {
+  const p = page();
+  assert.equal(decide('data.edit', ['queue', { file: 'a' }, { done: true }], p).ok, true);
+  assert.equal(decide('data.edit', ['queue', { file: 'a' }, null], p).ok, true);
+  assert.equal(decide('data.edit', ['queue', 'a', null], p).ok, false);
+  assert.equal(decide('data.edit', [1, { file: 'a' }, null], p).ok, false);
 });

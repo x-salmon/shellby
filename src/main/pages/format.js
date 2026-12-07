@@ -143,8 +143,8 @@ function accessWords(access) {
  * page.json, as Claude wrote it or as it came back from disk, cleaned. `id`
  * comes from the store, never from the file.
  */
-/** @param {unknown} raw @param {{ id?: string | null }} [o] */
-function manifestOf(raw, { id } = {}) {
+/** @param {unknown} raw @param {{ id?: string | null, strictData?: boolean }} [o] */
+function manifestOf(raw, { id, strictData = false } = {}) {
   /** @type {Record<string, any>} */
   const m = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
   const name = line(m.name, LIMITS.NAME);
@@ -152,6 +152,12 @@ function manifestOf(raw, { id } = {}) {
   const access = accessOf(m.access);
   if (!access.ok) return access;
   const icon = typeof m.icon === 'string' ? [...m.icon.trim()].slice(0, 2).join('') : '';
+  // Lazy: shape.js uses this module's key rules.
+  // A bad shape is an error for Claude at save time (strictData). From disk or
+  // another PC, maybe a newer Shellby, the page still loads, just without a shape.
+  const shaped = require('./shape').shapeOf(m.data);
+  if (!shaped.ok && strictData) return shaped;
+  const data = shaped.ok ? shaped : { shape: {} };
   return ok({
     manifest: {
       format: FORMAT,
@@ -163,6 +169,7 @@ function manifestOf(raw, { id } = {}) {
       project: typeof m.project === 'string' && m.project.trim() ? m.project.trim().slice(0, 400) : null,
       access: access.access,
       agents: AGENTS.includes(m.agents) ? m.agents : 'any',
+      data: data.shape,
     },
   });
 }

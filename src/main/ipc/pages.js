@@ -11,6 +11,8 @@ const KEY = str({ max: 100 });
 const META = obj({ enabled: opt(v => typeof v === 'boolean'), pinned: opt(v => typeof v === 'boolean'), notifyOn: opt(v => typeof v === 'boolean') });
 const OPS = obj({ set: opt(obj()), remove: opt(list(KEY, 200)), append: opt(obj()) });
 const VERSION = v => Number.isInteger(v) && v > 0 && v < 1e6;
+// When a write happened (store.js undo): a ms timestamp.
+const WRITE_AT = v => Number.isSafeInteger(v) && v > 0;
 const AGENTS = str({ max: 10, re: /^(any|shellby|none)$/ });
 const TAB = str({ max: 100 });
 // Where it goes: the page Everywhere or This PC only; its data with it or staying here.
@@ -33,6 +35,7 @@ function registerPagesIpc(ipcMain, d) {
   ipcMain.handle('pages:data', (_e, id) => d.pages.data(id), [PAGE_ID]);
   ipcMain.handle('pages:write', (_e, id, ops) => d.pages.writeYou(id, ops), [PAGE_ID, OPS]);
   ipcMain.handle('pages:activity', (_e, id) => d.pages.activity(id), [PAGE_ID]);
+  ipcMain.handle('pages:undo', (_e, id, at) => d.pages.undoWrite(id, at), [PAGE_ID, WRITE_AT]);
   ipcMain.handle('pages:files', (_e, id, n) => d.pages.files(id, n ?? undefined), [PAGE_ID, opt(VERSION)]);
   ipcMain.handle('pages:set', (_e, id, patch) => d.pages.setMeta(id, patch), [PAGE_ID, META]);
   ipcMain.handle('pages:agents', (_e, id, agents) => d.pages.setAgents(id, agents), [PAGE_ID, AGENTS]);

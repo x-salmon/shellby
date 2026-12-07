@@ -91,6 +91,7 @@
       get: key => call('data.get', [key]),
       set: values => call('data.set', [values]),
       append: (key, item) => call('data.append', [key, item]),
+      edit: (key, where, patch) => call('data.edit', [key, where, patch === undefined ? null : patch]),
       remove: keys => call('data.remove', [keys]),
       onChange: fn => { if (typeof fn === 'function') changeFns.push(fn); return () => { const i = changeFns.indexOf(fn); if (i >= 0) changeFns.splice(i, 1); }; },
     }),

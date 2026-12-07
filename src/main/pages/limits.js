@@ -11,6 +11,10 @@ const LIMITS = Object.freeze({
   PAGES: 100,
   DRAFTS: 20,
   ACTIVITY: 200,               // writes kept in the activity list
+  EDITS: 20,                   // edits of one list in one write
+  EDIT_WHERE: 5,               // fields an edit matches on
+  UNDO_WRITES: 20,             // recent writes that can be undone
+  UNDO_BYTES: 1024 * 1024,     // what they replaced, together, as JSON
   MESSAGE_BYTES: 256 * 1024,   // one bridge message, either way
   NAME: 60,
   DESCRIPTION: 200,

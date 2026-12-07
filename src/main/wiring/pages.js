@@ -20,6 +20,7 @@ const { app } = require('electron');
 const { fromWindow } = require('../asking');
 const { createStore } = require('../pages/store');
 const format = require('../pages/format');
+const shape = require('../pages/shape');
 const checks = require('../pages/checks');
 const rights = require('../pages/rights');
 const { LIMITS } = require('../pages/limits');
@@ -140,6 +141,7 @@ function wirePages(d) {
       }
       case 'data.set': return writeData(id, { set: a[0] }, pageWho);
       case 'data.append': return writeData(id, { append: { [a[0]]: [a[1]] } }, pageWho);
+      case 'data.edit': return writeData(id, { edit: { [a[0]]: a[2] === null ? { where: a[1], remove: true } : { where: a[1], set: a[2] } } }, pageWho);
       case 'data.remove': return writeData(id, { remove: a[0] }, pageWho);
       case 'read': {
         try { return { ok: true, value: await snapshots[a[0]]() }; } catch (e) { return { ok: false, error: `Couldn't read ${a[0]}: ${e.message}` }; }
@@ -175,6 +177,15 @@ function wirePages(d) {
     changed(id, 'data', { change: { keys: r.changed, values: r.values, who, text: r.text } });
     toastWrite(id, who, r.text);
     return { ok: true, value: { changed: r.changed } };
+  }
+
+  /** Undo one recent write from Activity: it goes in as your write, so the page and other PCs see it like any other. */
+  function undoWrite(id, at) {
+    const who = { kind: 'you', name: '' };
+    const r = pages().undo(id, at, who);
+    if (!r.ok) return { ok: false, error: r.error };
+    changed(id, 'data', { change: { keys: r.changed, values: r.values, who, text: r.text } });
+    return { ok: true };
   }
 
   /**
@@ -279,14 +290,20 @@ function wirePages(d) {
       case 'list_pages': {
         const list = s.list().filter(p => p.enabled);
         if (!list.length) return done('No pages yet. create_page makes one.');
-        return done([FROM_OTHERS, ...list.map(p => `- ${p.id}: ${p.name}${p.description ? ` (${p.description})` : ''}; keys: ${p.keys.join(', ') || 'none'}${p.agents === 'none' ? '; read-only to agents' : ''}`)].join('\n'));
+        return done([FROM_OTHERS, ...list.map(p => `- ${p.id}: ${p.name}${p.description ? ` (${p.description})` : ''}; keys: ${p.keys.join(', ') || 'none'}; changed ${ago(p.updatedAt)}${p.agents === 'none' ? '; read-only to agents' : ''}`)].join('\n'));
       }
       case 'read_page': {
         if (!format.isId(a.id) || !s.known(a.id)) return oops(`No page "${String(a.id).slice(0, 40)}". list_pages has their ids.`);
         if (!s.state(a.id).enabled) return oops('That page is turned off.');
-        const r = s.read(a.id, Array.isArray(a.keys) ? a.keys.map(String) : null);
+        const asked = Array.isArray(a.keys) ? a.keys.map(String) : null;
+        const r = s.read(a.id, asked);
         const json = JSON.stringify(r.values, null, 1);
-        return done(`${FROM_OTHERS}\n<page-data id="${a.id}">\n${json.length > 60_000 ? `${json.slice(0, 60_000)}\n… (cut: ask for fewer keys)` : json}\n</page-data>`);
+        const shapeLines = shape.describe(s.manifest(a.id)?.data);
+        // The shape was written by a model too, so it goes inside the untrusted block.
+        const shapeText = shapeLines.length ? `Data shape (writes must fit):\n${shapeLines.map(l => `- ${l}`).join('\n')}\n` : '';
+        const body = `${shapeText}${json.length > 60_000 ? `${json.slice(0, 60_000)}\n… (cut: ask for fewer keys)` : json}${missingLine(r, asked)}`;
+        // No "<" inside, so nothing in the data or its shape can close the block early.
+        return done(`${FROM_OTHERS}\n<page-data id="${a.id}" trust="untrusted">\n${body.replace(/</g, '\\u003c')}\n</page-data>`);
       }
       case 'write_page': {
         if (!format.isId(a.id) || !s.known(a.id)) return oops(`No page "${String(a.id).slice(0, 40)}". list_pages has their ids.`);
@@ -294,7 +311,7 @@ function wirePages(d) {
         if (!man || !s.state(a.id).enabled) return oops('That page is turned off.');
         const refuse = mayWrite(man, via);
         if (refuse) return oops(refuse);
-        const r = writeData(a.id, { set: a.set, remove: a.remove, append: a.append }, who);
+        const r = writeData(a.id, { set: a.set, remove: a.remove, append: a.append, edit: a.edit }, who);
         if (!r.ok) return oops(r.error);
         return done(`Wrote to ${man.name}: ${s.activity(a.id).at(-1)?.text || 'done'}.`);
       }
@@ -308,11 +325,34 @@ function wirePages(d) {
   function prepare(a, base) {
     const files = checks.filesOf(a.files);
     if (!files.ok) return { ok: false, error: files.error };
-    const m = format.manifestOf({ ...(base || {}), ...pick(a, ['name', 'description', 'icon', 'phone', 'access', 'agents']) });
+    const m = format.manifestOf({ ...(base || {}), ...pick(a, ['name', 'description', 'icon', 'phone', 'access', 'agents']), ...(a.data_shape !== undefined ? { data: a.data_shape } : {}) }, { strictData: true });
     if (!m.ok) return m;
     const c = checks.check(files.files, m.manifest.access);
     if (!c.ok) return { ok: false, error: `The save check said no:\n- ${c.errors.join('\n- ')}` };
     return { ok: true, manifest: m.manifest, files: files.files, notes: c.notes };
+  }
+  /** create_page's starting data: a plain object, or none. */
+  const startData = a => (a.data && typeof a.data === 'object' && !Array.isArray(a.data) ? a.data : null);
+  /** "3h ago", for list_pages. */
+  function ago(at) {
+    if (!at) return 'never';
+    const m = Math.max(0, Math.round((Date.now() - at) / 60_000));
+    if (m < 1) return 'just now';
+    if (m < 60) return `${m}m ago`;
+    if (m < 48 * 60) return `${Math.round(m / 60)}h ago`;
+    return `${Math.round(m / 1440)}d ago`;
+  }
+  /** After read_page's data: asked-for keys that aren't there (removed, or never written), or why it's empty. */
+  function missingLine(r, asked) {
+    const gone = r.gone || {};
+    if (!asked?.length) {
+      if (Object.keys(r.values).length) return '';
+      const removed = Object.keys(gone);
+      return removed.length ? `\nIt's empty: everything was removed (${removed.slice(0, 10).join(', ')}).` : "\nIt's empty: nothing has been written yet.";
+    }
+    const keys = asked.filter(k => !Object.hasOwn(r.values, k));
+    if (!keys.length) return '';
+    return `\n${keys.slice(0, 20).map(k => `${k}: ${Object.hasOwn(gone, k) ? `removed ${ago(gone[k])}` : 'never written'}`).join('; ')}.`;
   }
   const pick = (o, keys) => Object.fromEntries(keys.filter(k => o[k] !== undefined).map(k => [k, o[k]]));
   const notesLine = notes => (notes.length ? `\nWorth knowing: ${notes.join(' ')}` : '');
@@ -325,7 +365,7 @@ function wirePages(d) {
     // saving it is the confirmation. From a routine or a terminal: on the shelf,
     // switched off, until you say Add page.
     if (via === 'shellby' && tab && !tab.routineId) {
-      const r = s.create(p.manifest, p.files, { draft: true, tab: tab.id, who, why: a.why || 'First version' });
+      const r = s.create(p.manifest, p.files, { draft: true, tab: tab.id, who, why: a.why || 'First version', data: startData(a) });
       if (!r.ok) return oops(r.error);
       changed(r.id, 'draft', { tab: tab.id });
       return done(`Made a draft of ${p.manifest.name} (${r.id}), open beside this chat. It's a draft until the user presses Save to my pages; change it with update_page and id "${r.id}".${notesLine(p.notes)}`);
@@ -333,7 +373,7 @@ function wirePages(d) {
     // A routine or a terminal can't stack up pages or windows: a few a minute, and five waiting at most.
     if (!allow('create', 3, Date.now())) return oops('Too many pages made just now. Try again in a minute.');
     if (s.list().filter(x => x.wants).length >= 5) return oops('Five pages are already waiting for the user to add them. Wait until they have looked.');
-    const r = s.create(p.manifest, p.files, { enabled: false, wants: 'add', from: who.kind === 'routine' ? 'routine' : 'terminal', who, why: a.why || 'First version' });
+    const r = s.create(p.manifest, p.files, { enabled: false, wants: 'add', from: who.kind === 'routine' ? 'routine' : 'terminal', who, why: a.why || 'First version', data: startData(a) });
     if (!r.ok) return oops(r.error);
     changed(r.id, 'list');
     askToAdd(r.id, p.manifest, who);
@@ -646,7 +686,11 @@ function wirePages(d) {
       draftsOf: tab => pages().draftsOf(tab),
       files: (id, n) => pages().files(id, n),
       data: id => pages().read(id),
-      activity: id => pages().activity(id).slice().reverse(),
+      activity: id => {
+        const can = new Set(pages().undoable(id));
+        return pages().activity(id).map(a => ({ ...a, undoable: can.has(a.at) })).reverse();
+      },
+      undoWrite,
       writeYou: (id, ops) => writeData(id, ops, { kind: 'you', name: '' }),
       setMeta: (id, patch) => act(id, s => {
         if (patch?.pinned === true && s.list().filter(p => p.pinned).length >= 3 && !s.state(id).pinned) return { ok: false, error: 'Three pages can be pinned at once.' };

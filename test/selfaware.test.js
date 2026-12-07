@@ -29,8 +29,9 @@ test('the note stays small: it rides along on every turn', () => {
   assert.ok(on - off <= 2100, `the board's tools are ${on - off} chars`);
   assert.ok(systemNote({ board: true }).length - systemNote().length <= 400, "the board's line in the note");
   // Pages' five tools and their line, while pages are on (wiring/pages.js).
+  // 1500 -> 1750 for write_page's edit and create_page's data_shape and data.
   const pages = JSON.stringify(toolsFor({ board: false })).length;
-  assert.ok(pages - off <= 1500, `pages' tools are ${pages - off} chars`);
+  assert.ok(pages - off <= 1750, `pages' tools are ${pages - off} chars`);
   assert.ok(systemNote({ pages: true }).length - systemNote().length <= 300, "pages' line in the note");
 });
 
