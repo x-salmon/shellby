@@ -154,3 +154,30 @@ test('a failed check is annotated with its last lines, escaped for a workflow co
   assert.ok(early.includes('::FAIL  early one%0A...%0APASS 15'), 'an early FAIL leads, before the tail');
   assert.match(failureAnnotation('e2e-b', ''), /::\(no output\)$/);
 });
+
+test('a "// ci(alone):" check is in the suite, and marked to run by itself', () => {
+  const { discoverAlone } = require('../scripts/e2e-ci');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'shellby-e2e-ci-'));
+  try {
+    fs.writeFileSync(path.join(dir, 'e2e-a.js'), '// ci: shares the machine\n');
+    fs.writeFileSync(path.join(dir, 'e2e-b.js'), '// ci(alone): watches the real desktop\n');
+    assert.deepEqual(discover(dir), ['e2e-a', 'e2e-b']);
+    assert.deepEqual([...discoverAlone(dir)], ['e2e-b']);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('--jobs is 1 on CI and up to 8 by hand, fewer on a small PC, and takes 1 to 16', () => {
+  const { jobsOf } = require('../scripts/e2e-ci');
+  assert.deepEqual(jobsOf([], { onCi: true, cores: 32 }), { jobs: 1 });
+  assert.deepEqual(jobsOf([], { onCi: false, cores: 32 }), { jobs: 8 });
+  assert.deepEqual(jobsOf([], { onCi: false, cores: 8 }), { jobs: 2 });
+  assert.deepEqual(jobsOf([], { onCi: false, cores: 2 }), { jobs: 1 });
+  assert.deepEqual(jobsOf(['--jobs=6'], { onCi: true, cores: 4 }), { jobs: 6 });
+  for (const bad of ['--jobs', '--jobs=0', '--jobs=17', '--jobs=x']) assert.ok(jobsOf([bad]).error, bad);
+});
+
+test('checks start slowest first, the alone ones after the rest', () => {
+  const { order } = require('../scripts/e2e-ci');
+  const times = { a: 5, b: 50, c: 20, d: 90 };
+  assert.deepEqual(order(['a', 'b', 'c', 'd', 'e'], new Set(['d']), times), { shared: ['b', 'c', 'a', 'e'], alone: ['d'] });
+});

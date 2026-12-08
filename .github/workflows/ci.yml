@@ -99,9 +99,9 @@ jobs:
   # own job, so a renderer regression and a failing unit test surface together
   # rather than one hiding behind the other.
   #
-  # The checks run one at a time on a machine (they share hook ports), so they
-  # are split across six shards that take about as long, by each check's time
-  # in scripts/e2e-times.json (scripts/e2e-ci.js --shard; refresh the times
+  # The checks run one at a time on a runner (four cores, where a PC runs up to
+  # eight at once), so they are split across six shards that take about as
+  # long, by each check's time in scripts/e2e-times.json (scripts/e2e-ci.js --shard; refresh the times
   # with scripts/e2e-times.js). fail-fast on: the first red shard cancels the
   # others, since the failure is the answer and the rest only burns runner
   # time before the fix. (A step calling `gh run cancel` instead marked the
