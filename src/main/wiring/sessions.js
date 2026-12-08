@@ -157,7 +157,7 @@ function wireSessions(d) {
       shareWindow: () => d.shareWindow(),
       // Claude knowing it's in Shellby: the note and the crab's tools (wiring/crab-api.js),
       // and a line about the plan's usage once it runs high. A /command goes as typed.
-      getSelfAware: () => d.getSelfAware(),
+      getSelfAware: cwd => d.getSelfAware(cwd),
       onTool: (tab, name, args) => d.crabTool(tab, name, args),
       // A new conversation in a project with Engineer mode on for every one (wiring/engineer.js).
       engineerDefault: tab => d.engineer?.engineerDefault(tab) || false,

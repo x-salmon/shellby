@@ -10,7 +10,9 @@
   const { h, api, state, $ } = SB;
   const L = window.ShellbyNotesLogic;
   const GENERAL = 'general';
-  const FILTER_FROM = 10;  // notes in a list before the find box shows
+  const FILTER_FROM = 4;   // notes in a list before the find box shows
+  const MAX_SECTIONS = 20, MAX_HEADING = 80, MAX_SECTION = 4000; // as src/main/notes.js
+  const TYPES = { idea: 'Idea', todo: 'To do', constraint: 'Constraint', reference: 'Reference' };
   // The list and the open note side by side from here up; notes.css has the same width.
   const WIDE = window.matchMedia('(min-width: 820px)');
   const input = /** @type {HTMLTextAreaElement} */ ($('noteInput'));
@@ -23,6 +25,7 @@
   let show = 'open';       // the chip picked over the list (notes-logic.js chips)
   let reading = false;     // a narrow panel showing the open note instead of the list
   let order = [];          // ids in the order the list shows them, for J/K
+  let previewOpen = false; // the "what Claude sees" preview under the share meter
   const picked = new Map(); // list -> id of the note open beside it
 
   const RUN = {
@@ -71,7 +74,9 @@
     filterBox.hidden = notes.length <= FILTER_FROM;
     if (filterBox.hidden) { filter = ''; filterBox.value = ''; }
     const want = filter.trim().toLowerCase();
-    const matching = want ? notes.filter(n => n.text.toLowerCase().includes(want)) : notes;
+    // Finding looks in every section too, headings and all.
+    const hay = n => [n.text, ...(n.sections || []).flatMap(x => [x.heading, x.body])].join('\n').toLowerCase();
+    const matching = want ? notes.filter(n => hay(n).includes(want)) : notes;
     const chips = L.chips(matching);
     if (!chips.some(c => c.key === show)) show = 'open';
     const groups = show === 'open' ? L.grouped(matching) : [{ key: show, label: '', notes: L.shown(matching, show) }];
@@ -80,6 +85,7 @@
     order = [...groups.flatMap(g => g.notes), ...(doneShown ? done : [])].map(n => n.id);
     pickOpen(notes);
     const kept = focusNow();
+    renderShare();
     renderChips(chips);
     renderList(notes, groups, want);
     renderDone(done, want, doneShown);
@@ -114,6 +120,26 @@
     const first = WIDE.matches ? order[0] : null;
     if (first) picked.set(scope, first); else picked.delete(scope);
     if (!first) reading = false;
+  }
+
+  // How much of this list (and General's) Claude reads at the start of each new
+  // conversation here, and a preview of exactly that text.
+  function renderShare() {
+    const box = $('notesShare');
+    const v = view();
+    const s = v.sharing?.[scope || GENERAL];
+    const cap = v.shareCap || 1500;
+    box.hidden = !s || (!s.count && !listNow().some(n => n.shared));
+    if (box.hidden) return box.replaceChildren();
+    const pct = Math.min(100, Math.round((s.used / cap) * 100));
+    box.replaceChildren(
+      h('div', { class: 'notes-share-row' },
+        h('span', { class: 'notes-share-label', text: `Shared with Claude: ${s.used.toLocaleString()} / ${cap.toLocaleString()} characters${s.omitted ? ' · some left out' : ''}` }),
+        h('button', { class: 'link-btn', type: 'button', 'aria-expanded': String(previewOpen), onclick: () => { previewOpen = !previewOpen; render(); } }, previewOpen ? 'Hide' : 'What Claude sees')),
+      h('div', { class: `notes-share-bar${s.omitted ? ' over' : ''}`, role: 'progressbar', 'aria-label': 'Shared notes', 'aria-valuemin': '0', 'aria-valuemax': String(cap), 'aria-valuenow': String(s.used) },
+        h('i', { style: `width:${pct}%` })),
+      previewOpen ? h('pre', { class: 'notes-share-preview', text: s.text || 'Nothing shared yet.' }) : null,
+      previewOpen ? h('p', { class: 'notes-share-hint', text: 'New conversations in this project start with this. Constraints go first; past the limit, the rest is left out.' }) : null);
   }
 
   function renderChips(chips) {
@@ -182,6 +208,9 @@
     const verdict = L.lastAnswer(n)?.verdict;
     return h('span', { class: 'note-meta' },
       n.pinned && !n.done ? h('span', { class: 'note-tag note-pin', text: 'Pinned' }) : null,
+      n.type && n.type !== 'idea' ? h('span', { class: `note-tag note-type t-${n.type}`, text: TYPES[n.type] }) : null,
+      n.shared && !n.done ? h('span', { class: 'note-tag note-shared', title: 'Claude reads this at the start of new conversations here', text: 'Shared' }) : null,
+      n.sections?.length ? h('span', { class: 'note-tag note-secs', text: `+${n.sections.length} section${n.sections.length === 1 ? '' : 's'}` }) : null,
       n.from === 'claude' ? h('span', { class: 'note-tag note-from', title: 'Claude noted this in a conversation. Plan, Build and Ask open it as a draft for you to read first', text: 'From Claude' }) : null,
       verdict ? h('span', { class: `note-tag note-verdict v-${verdict}`, title: 'What Claude said when you asked', text: L.VERDICT[verdict] }) : null,
       h('span', { class: last ? 'note-last' : null, text: last ? `${RUN[last.kind].done} ${SB.relTime(last.at)}` : `added ${SB.relTime(n.createdAt)}` }));
@@ -203,6 +232,10 @@
       editor: () => editor(n),
       onBack: () => { reading = false; render(); focusRow(n.id); },
       onEdit: () => startEdit(n.id),
+      onAddSection: () => { addSectionOnEdit = true; startEdit(n.id); },
+      onType: type => update(n, { type }),
+      onShare: shared => update(n, { shared }),
+      types: TYPES,
       onRun: (a, anchor) => run(n, a.kind, anchor, a.version),
       onDone: done => setDone(n, done),
       onPin: () => setPinned(n, !n.pinned),
@@ -229,23 +262,100 @@
 
   // ------------------------------------------------------------ editing
 
+  let addSectionOnEdit = false; // the edit was opened by "Add a section"
+
+  const grow = el => { el.style.height = 'auto'; el.style.height = `${el.scrollHeight + 2}px`; };
+
+  // The note's main text and its sections, edited together. Ctrl+Enter or Save
+  // saves, so Enter makes new lines for a long note; Esc cancels; clicking away
+  // saves too.
   function editor(n) {
-    const area = /** @type {HTMLTextAreaElement} */ (h('textarea', { class: 'field area note-edit', rows: '3', maxlength: '2000', 'aria-label': 'Edit note' }));
+    const secs = (n.sections || []).map(x => ({ ...x }));
+    if (addSectionOnEdit) { secs.push({ id: newId(), heading: '', body: '' }); }
+    const focusLast = addSectionOnEdit;
+    addSectionOnEdit = false;
+    const area = /** @type {HTMLTextAreaElement} */ (h('textarea', { class: 'field area note-edit', rows: '3', maxlength: '2000', 'aria-label': 'Note' }));
     area.value = n.text;
-    const save = async () => {
-      if (editing !== n.id) return;
+    area.addEventListener('input', () => grow(area));
+    // The main text saves on Enter as it always has (Shift+Enter for a new line); sections take Enter as a new line.
+    area.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.ctrlKey) { e.preventDefault(); save(); } });
+    const list = h('div', { class: 'ne-sections' });
+    const addBtn = h('button', { class: 'btn slim-btn ghost ne-add', type: 'button', onclick: () => { secs.push({ id: newId(), heading: '', body: '' }); draw(secs.length - 1); } }, '+ Add a section');
+    const box = h('div', { class: 'note-editor' }, area, list,
+      h('div', { class: 'ne-foot' }, addBtn,
+        h('span', { class: 'nd-spacer' }),
+        h('span', { class: 'ne-hint', text: 'Enter saves (Ctrl+Enter in a section) · Esc cancels' }),
+        h('button', { class: 'btn slim-btn ghost', type: 'button', onclick: () => cancel() }, 'Cancel'),
+        h('button', { class: 'btn slim-btn primary', type: 'button', onclick: () => save() }, 'Save')));
+
+    function move(i, by) {
+      const j = i + by;
+      if (j < 0 || j >= secs.length) return;
+      [secs[i], secs[j]] = [secs[j], secs[i]];
+      draw(j);
+    }
+    // The sections redrawn; `focusAt` gets the keyboard (its heading when empty).
+    function draw(focusAt = -1) {
+      list.replaceChildren(...secs.map((x, i) => {
+        const head = /** @type {HTMLInputElement} */ (h('input', { class: 'field slim ne-heading', maxlength: String(MAX_HEADING), placeholder: 'Section heading (optional)', 'aria-label': `Section ${i + 1} heading` }));
+        head.value = x.heading;
+        head.addEventListener('input', () => { x.heading = head.value; });
+        const body = /** @type {HTMLTextAreaElement} */ (h('textarea', { class: 'field area ne-body', rows: '3', maxlength: String(MAX_SECTION), placeholder: 'Write…', 'aria-label': `Section ${i + 1}` }));
+        body.value = x.body;
+        body.addEventListener('input', () => { x.body = body.value; grow(body); });
+        requestAnimationFrame(() => grow(body));
+        const el = h('section', { class: 'ne-section', 'data-i': String(i) },
+          h('div', { class: 'ne-section-head' }, head,
+            h('button', { class: 'icon-btn ne-mini', type: 'button', title: 'Move up (Alt+Up)', 'aria-label': 'Move section up', disabled: i === 0, onclick: () => move(i, -1) }, '↑'),
+            h('button', { class: 'icon-btn ne-mini', type: 'button', title: 'Move down (Alt+Down)', 'aria-label': 'Move section down', disabled: i === secs.length - 1, onclick: () => move(i, 1) }, '↓'),
+            h('button', { class: 'icon-btn ne-mini', type: 'button', title: 'Remove section', 'aria-label': 'Remove section', onclick: () => { secs.splice(i, 1); draw(Math.min(i, secs.length - 1)); } }, '×')),
+          body);
+        el.addEventListener('keydown', e => { if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) { e.preventDefault(); move(i, e.key === 'ArrowUp' ? -1 : 1); } });
+        return el;
+      }));
+      addBtn.hidden = secs.length >= MAX_SECTIONS;
+      if (focusAt >= 0) {
+        const at = list.querySelector(`[data-i="${focusAt}"]`);
+        const x = secs[focusAt];
+        /** @type {HTMLElement | null} */ (at?.querySelector(x && !x.heading && !x.body ? '.ne-heading' : '.ne-body'))?.focus();
+      }
+    }
+
+    let closed = false;
+    const cancel = () => { if (closed) return; closed = true; editing = null; render(); };
+    async function save() {
+      if (closed || editing !== n.id) return;
+      closed = true;
       editing = null;
-      if (area.value.trim() && area.value !== n.text) apply(await api.updateNote({ scope, id: n.id, text: area.value }));
-      else render();
-    };
-    area.addEventListener('keydown', e => {
-      if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); save(); }
+      const sections = secs.filter(x => x.heading.trim() || x.body.trim());
+      const same = area.value === n.text && JSON.stringify(sections.map(x => [x.heading, x.body])) === JSON.stringify((n.sections || []).map(x => [x.heading, x.body]));
+      if (!area.value.trim() || same) return render();
+      apply(await api.updateNote({ scope, id: n.id, text: area.value, sections }));
+    }
+
+    box.addEventListener('keydown', e => {
+      if (e.key === 'Enter' && e.ctrlKey) { e.preventDefault(); save(); }
       // Esc cancels the edit rather than leaving the screen.
-      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); editing = null; render(); }
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); cancel(); }
     });
-    area.addEventListener('blur', save);
-    requestAnimationFrame(() => { area.focus(); area.setSelectionRange(area.value.length, area.value.length); });
-    return area;
+    // Clicking away saves; moving between the editor's own fields doesn't.
+    box.addEventListener('focusout', e => {
+      const to = /** @type {Node | null} */ (e.relatedTarget);
+      if (to && box.contains(to)) return;
+      setTimeout(() => { if (!box.contains(document.activeElement)) save(); }, 0);
+    });
+    draw(focusLast ? secs.length - 1 : -1);
+    requestAnimationFrame(() => {
+      grow(area);
+      if (!focusLast) { area.focus(); area.setSelectionRange(area.value.length, area.value.length); }
+    });
+    return box;
+  }
+
+  const newId = () => `s${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+
+  async function update(n, patch) {
+    apply(await api.updateNote({ scope, id: n.id, ...patch }));
   }
 
   function startEdit(id) { editing = id; render(); }

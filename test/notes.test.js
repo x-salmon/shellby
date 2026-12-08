@@ -17,7 +17,7 @@ test('notes go to General or a project, newest first', () => {
   s = notes.add(s, GENERAL, 'tidy the desk', { id: 'b', now: 2 }).state;
   s = notes.add(s, P, 'add a dark mode', { id: 'c', now: 3, project }).state;
   assert.deepEqual(s.general.map(n => n.id), ['b', 'a']);
-  assert.deepEqual(s.projects[P], { name: '3d-rack', root: 'C:\\code\\3d-rack', notes: [{ id: 'c', text: 'add a dark mode', createdAt: 3, done: false, pinned: false, from: 'you', runs: [] }] });
+  assert.deepEqual(s.projects[P], { name: '3d-rack', root: 'C:\\code\\3d-rack', notes: [{ id: 'c', text: 'add a dark mode', createdAt: 3, done: false, pinned: false, from: 'you', runs: [], type: 'idea', shared: false, sections: [] }] });
   // A project already in the store doesn't need its details again.
   s = notes.add(s, P, 'export to STL', { id: 'd', now: 4 }).state;
   assert.equal(s.projects[P].notes.length, 2);
@@ -157,7 +157,7 @@ test('clearing done notes, and undoing it', () => {
 
 test('restore cleans up what the panel sends back', () => {
   const r = notes.restore(null, GENERAL, [{ note: { id: 'a', text: 'ok\u0007', runs: [{ kind: 'nuke', at: 1 }] }, at: 'x' }, { note: { text: 'no id' } }, null, 'junk']);
-  assert.deepEqual(r.state.general, [{ id: 'a', text: 'ok', createdAt: 0, done: false, pinned: false, from: 'you', runs: [] }]);
+  assert.deepEqual(r.state.general, [{ id: 'a', text: 'ok', createdAt: 0, done: false, pinned: false, from: 'you', runs: [], type: 'idea', shared: false, sections: [] }]);
   assert.deepEqual(notes.restore(null, GENERAL, 'nope').state.general, []);
 });
 

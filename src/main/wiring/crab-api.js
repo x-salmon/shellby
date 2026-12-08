@@ -137,13 +137,19 @@ function wireCrabApi(d) {
 
   // ---- Claude knowing it's in Shellby
 
-  /** The note and tools a new conversation's process gets (see selfaware.js), or null when off. */
-  function getSelfAware() {
-    if (!d.config.get('selfAware')) return null;
+  /**
+   * The note and tools a new conversation's process gets (see selfaware.js), or
+   * null when off. The notes you shared for its folder go on the end, even with
+   * the rest off: sharing them was your call (wiring/notes.js sharedNoteFor).
+   */
+  function getSelfAware(cwd) {
+    const shared = d.sharedNoteFor?.(cwd) || '';
+    if (!d.config.get('selfAware')) return shared ? { note: shared } : null;
     const suggestions = !!d.config.get('suggestions');
     const board = !!d.taskBoard?.enabled();
     const pages = !!d.pages?.enabled();
-    return { note: selfaware.systemNote({ suggestions, board, pages }), tools: crabmcp.toolsFor({ suggestions, board, pages }) };
+    const note = [selfaware.systemNote({ suggestions, board, pages }), shared].filter(Boolean).join('\n\n');
+    return { note, tools: crabmcp.toolsFor({ suggestions, board, pages }) };
   }
 
   /**
