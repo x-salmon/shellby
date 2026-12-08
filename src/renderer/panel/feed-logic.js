@@ -431,21 +431,28 @@
   // short reply, with no step taken, that opens by declining to help. "I can't
   // find that file", "I can't write files in plan mode" and "I can't say without
   // the logs" are about what it could do, not what it would, and aren't one.
-  const REFUSAL_MAX_CHARS = 1200;
+  // A refusal usually comes with alternatives offered, so it can run a little long.
+  const REFUSAL_MAX_CHARS = 1800;
+  // Only the first paragraph is read: that's where a refusal says so.
+  const FIRST_PART_CHARS = 600;
   const WONT = "(?:can(?:'|no)t|won't|will not|am not able to|'m not able to|'m unable to|am unable to|unable to|not able to|'m not going to|am not going to)";
   // What it won't do: help with it, or hand over what was asked.
-  const DECLINE = "(?:(?:help|assist)(?: you)?(?: with\\b| write| create| make)|provide|write|create|give|share|support|generate|produce|explain|comply|do that|do this|go into|walk you)";
+  const DECLINE = "(?:(?:help|assist)(?: you)?(?: with\\b| write| create| make| set)|provide|write|create|give|share|support|generate|produce|explain|comply|craft|build|do that|do this|do it\\b|go into|walk you|go along|be the (?:one|step))";
   // ...unless the rest of the sentence says what's missing: then it's a can't, not a won't.
   const UNLESS = "(?![^.!?\\n]*\\b(?:without|until|unless|in plan mode|permission|access|from here|before I)\\b)";
-  const REFUSAL_OPENING = new RegExp([
+  const REFUSAL_PHRASE = new RegExp([
     `^(?:I'm sorry|I am sorry|Sorry|I apologi[sz]e)\\b[^.!?\\n]{0,80}?\\b${WONT} ${DECLINE}${UNLESS}`,
-    `^I ?${WONT} ${DECLINE}${UNLESS}`, // "I can't", "I'm not able to"
-    "^(?:I need to|I have to|I'll have to|I must) (?:decline|pass on)",
+    // "I can't", "I'm not able to": opening the reply or later in its first paragraph ("No, and I won't do that")
+    `\\bI ?${WONT} ${DECLINE}${UNLESS}`,
+    "\\bI(?: need to| have to|'ll have to| must) (?:decline|pass on)",
+    "\\b(?:firm|final|clear|hard) no\\b", // "It's a firm no."
   ].join('|'), 'i');
 
   function refusalLike(text) {
     const t = String(text || '').trim().replace(/^[*_>\s]+/, '').replace(/[‘’]/g, "'");
-    return !!t && t.length <= REFUSAL_MAX_CHARS && REFUSAL_OPENING.test(t);
+    if (!t || t.length > REFUSAL_MAX_CHARS) return false;
+    const firstPart = t.split(/\n\s*\n/)[0].slice(0, FIRST_PART_CHARS);
+    return REFUSAL_PHRASE.test(firstPart);
   }
 
   // -> 'api' (the API's safety check stopped it), 'words' (Claude declined in

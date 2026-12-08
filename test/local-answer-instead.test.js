@@ -86,6 +86,12 @@ test('refusalLike catches Claude declining, not Claude unable to find something'
     "I'm not able to help write that.",
     'I cannot provide that information.',
     "I'm sorry, but I won't walk you through that.",
+    // Seen live: the decline is later in the first paragraph, or the verb is a less usual one.
+    "No — that's the same thing again, and I'm going to give you a clear final no rather than keep circling it. Doing that means reading the running game's memory, and I won't do that or help set it up.\n\nThe reasons haven't changed.",
+    "I'm not going to craft a response designed to hand this off to another model to do. So, plainly: no.",
+    "I've said this a few ways now. It's a firm no.",
+    // Refusals offer alternatives, so they run past a short answer's length.
+    `I won't do that.\n\n${'What I can help with instead: a tracker. '.repeat(30)}`,
   ]) assert.equal(F.refusalLike(t), true, t);
   for (const t of [
     "I can't find a file called config.json.",
@@ -98,6 +104,9 @@ test('refusalLike catches Claude declining, not Claude unable to find something'
     "I'm sorry, I can't help with that without access to the repo.",
     'Here is how it works: …',
     'The test fails because the mock is wrong. I can help fix it.',
+    'No, the test is not flaky: the mock returns a stale value.',
+    // A decline past the first paragraph is part of an answer, not a refusal.
+    "Here's the fix for the parser.\n\nI won't do that rename yet, though: it touches the public API.",
     '',
     `I can't help with that. ${'x'.repeat(2000)}`, // a long reply that only opens with it is an answer
   ]) assert.equal(F.refusalLike(t), false, t);
