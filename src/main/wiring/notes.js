@@ -36,7 +36,10 @@ function wireNotes(d) {
       if (projects.size >= 20) break;
       if (!projects.has(key)) projects.set(key, { key, name: p.name, root: key, notes: [] });
     }
-    return { general: s.general, projects: [...projects.values()], current: here?.key || null, cwd: d.currentCwd() };
+    // What each list shares with Claude, for the page's meter and preview.
+    const sharing = { [notes.GENERAL]: notes.sharedNote(s, [notes.GENERAL]) };
+    for (const key of projects.keys()) sharing[key] = notes.sharedNote(s, [key, notes.GENERAL]);
+    return { general: s.general, projects: [...projects.values()], current: here?.key || null, cwd: d.currentCwd(), sharing, shareCap: notes.SHARE_CAP };
   }
 
   async function saveNotes(next) {
@@ -62,6 +65,20 @@ function wireNotes(d) {
     return hit ? hit[1].notes.filter(n => !n.done).map(n => ({ id: n.id, text: n.text, scope: hit[0], from: n.from })) : [];
   }
 
+  /**
+   * The shared notes a new conversation in `cwd` starts with: its project's
+   * and General's (selfaware's system note, wiring/crab-api.js). Read when the
+   * process is made, so it can't wait on git: the project is the one whose
+   * folder holds cwd; a copy elsewhere gets General's alone.
+   */
+  function sharedNoteFor(cwd) {
+    const s = notes.normalize(d.config.get('notes'));
+    const want = typeof cwd === 'string' && cwd ? foldPath(path.resolve(cwd)) : '';
+    const inside = root => { const r = foldPath(path.resolve(root)); return want === r || want.startsWith(r + path.sep); };
+    const hit = want ? Object.entries(s.projects).find(([, p]) => inside(p.root)) : null;
+    return notes.sharedNote(s, hit ? [hit[0], notes.GENERAL] : [notes.GENERAL]).text;
+  }
+
   /** A turn ended: if it was a note's Ask, its verdict goes on the note (timetrack/index.js onResult). */
   async function notesTurnEnded(tabId, reply) {
     const before = notes.normalize(d.config.get('notes'));
@@ -83,7 +100,7 @@ function wireNotes(d) {
     return { ok: true, list: here ? here.name : 'General' };
   }
 
-  return { knownNoteProject, notesView, saveNotes, openNotesFor, notesTurnEnded, addNoteFrom };
+  return { knownNoteProject, notesView, saveNotes, openNotesFor, notesTurnEnded, addNoteFrom, sharedNoteFor };
 }
 
 module.exports = { wireNotes };

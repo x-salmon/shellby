@@ -22,14 +22,14 @@
 
   /**
    * The open note into `el`.
-   * ctx: { narrow, editing, editor(), onBack(), onEdit(), onRun(action, anchor),
-   *        onDone(done), onPin(), onMenu(anchor), onOpenRun(run) }
+   * ctx: { narrow, editing, editor(), onBack(), onEdit(), onAddSection(), onRun(action, anchor),
+   *        onDone(done), onPin(), onMenu(anchor), onOpenRun(run), onType(type), onShare(shared), types }
    */
   function render(el, n, ctx) {
     el.replaceChildren(
       top(n, ctx),
       h('div', { class: 'nd-body' },
-        h('div', { class: 'nd-main' }, text(n, ctx), meta(n), reply(n, ctx), buttons(n, ctx)),
+        h('div', { class: 'nd-main' }, text(n, ctx), settings(n, ctx), meta(n), reply(n, ctx), buttons(n, ctx)),
         rail(n, ctx)));
   }
 
@@ -49,13 +49,32 @@
         onclick: e => ctx.onMenu(e.currentTarget) }, SB.icon(SB.ICONS.more, { width: 2.6 })));
   }
 
+  // The main text, then each section under its heading; any of it opens the editor.
   function text(n, ctx) {
     if (ctx.editing) return ctx.editor();
-    return h('div', {
-      class: 'nd-text note-text', 'data-focus': 'text', text: n.text, title: 'Click to edit', tabindex: '0', role: 'button',
-      onclick: ctx.onEdit,
-      onkeydown: e => { if (e.key === 'Enter') { e.preventDefault(); ctx.onEdit(); } },
-    });
+    const secs = n.sections || [];
+    return h('div', { class: 'nd-note' },
+      h('div', {
+        class: 'nd-text note-text', 'data-focus': 'text', text: n.text, title: 'Click to edit', tabindex: '0', role: 'button',
+        onclick: ctx.onEdit,
+        onkeydown: e => { if (e.key === 'Enter') { e.preventDefault(); ctx.onEdit(); } },
+      }),
+      ...secs.map(x => h('section', { class: 'nd-section', title: 'Click to edit', onclick: ctx.onEdit },
+        x.heading ? h('h4', { class: 'nd-section-head', text: x.heading }) : null,
+        x.body ? h('p', { class: 'nd-section-body', text: x.body }) : null)),
+      secs.length < 20 ? h('button', { class: 'link-btn nd-add-section', type: 'button', 'data-focus': 'add-section', onclick: ctx.onAddSection }, '+ Add a section') : null);
+  }
+
+  // What kind of note it is, and whether Claude reads it at the start of new conversations here.
+  function settings(n, ctx) {
+    if (n.done) return null;
+    const pick = h('select', { class: 'field slim nd-type', 'aria-label': 'Kind of note', 'data-focus': 'type', onchange: e => ctx.onType(e.target.value) },
+      ...Object.entries(ctx.types).map(([value, label]) => h('option', { value, text: label, selected: n.type === value })));
+    return h('div', { class: 'nd-settings' },
+      pick,
+      h('label', { class: 'nd-share', title: 'New conversations in this project start with this note. Turn it off any time' },
+        h('input', { type: 'checkbox', 'data-focus': 'share', checked: !!n.shared, onchange: e => ctx.onShare(e.target.checked) }),
+        h('span', { text: n.shared ? 'Claude can see this' : 'Share with Claude' })));
   }
 
   function meta(n) {

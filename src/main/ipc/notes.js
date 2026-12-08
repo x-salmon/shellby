@@ -38,9 +38,12 @@ function registerNotesIpc(ipcMain, d) {
     return { ok: true, note: r.note, view: await d.saveNotes(r.state) };
   }, [opt(objCheck())]);
   ipcMain.handle('notes:update', (_e, req) => {
-    const { scope, id, text, done, pinned } = obj(req);
+    const { scope, id, text, done, pinned, sections, type, shared } = obj(req);
     const patch = {};
     if (typeof text === 'string') patch.text = text;
+    if (Array.isArray(sections)) patch.sections = sections.slice(0, notes.MAX_SECTIONS);
+    if (typeof type === 'string' && notes.TYPES.includes(type)) patch.type = type;
+    if (typeof shared === 'boolean') patch.shared = shared;
     if (typeof done === 'boolean') patch.done = done;
     if (typeof pinned === 'boolean') patch.pinned = pinned;
     return d.saveNotes(notes.update(d.config.get('notes'), scope, id, patch));
@@ -103,7 +106,9 @@ function registerNotesIpc(ipcMain, d) {
     if (!dir.ok) return dir;
     const short = note.text.split('\n')[0].slice(0, 50);
     const title = kind === 'plan' ? `Plan: ${short}` : kind === 'ask' ? `Ask: ${short}` : short;
-    const prompt = answer ? notes.planPrompt(note.text, answer.answer) : kind === 'ask' ? notes.askPrompt(note.text, dir.name) : note.text;
+    // The whole note, sections and all.
+    const body = notes.fullText(note);
+    const prompt = answer ? notes.planPrompt(body, answer.answer) : kind === 'ask' ? notes.askPrompt(body, dir.name) : body;
     const draft = note.from === 'claude' || !!answer;
     const mode = NOTE_MODE[kind];
     let r = kind === 'ask' ? null : await d.startTaskInCopy(dir.cwd, title, () => prompt, { mode, draft });

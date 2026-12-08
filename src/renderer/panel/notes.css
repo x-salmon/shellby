@@ -184,3 +184,41 @@ body[data-view="notes"] .view-notes { display: flex; flex-direction: column; ove
 .nd-keys kbd { padding: 1px 7px; border: 1px solid var(--line); border-radius: 5px; font: 11px var(--font-mono); color: var(--sand-dim); white-space: nowrap; }
 /* No keys on a touch screen or a narrow panel, where they'd crowd the note. */
 @media (max-width: 819px), (hover: none) { .nd-keys, .nd-rail h3:nth-of-type(2) { display: none; } }
+
+/* ---- Long notes: sections, kind, sharing with Claude ---- */
+.nd-note { display: flex; flex-direction: column; gap: 10px; }
+.nd-section { max-width: 60ch; margin: 0 -6px; padding: 4px 6px; border-left: 2px solid var(--line-soft); border-radius: 0 var(--r-sm) var(--r-sm) 0; cursor: text; }
+.nd-section:hover { background: var(--reef); }
+.nd-section-head { margin: 0 0 2px; font-size: .95em; color: var(--sand); }
+.nd-section-body { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--sand-dim); }
+.nd-add-section { align-self: flex-start; font-size: 12px; }
+.nd-settings { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.nd-type { width: auto; }
+.nd-share { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--sand-dim); cursor: pointer; }
+
+.note-editor { display: flex; flex-direction: column; gap: 10px; max-width: 70ch; }
+.note-editor textarea { resize: none; overflow: hidden; }
+.ne-sections { display: flex; flex-direction: column; gap: 10px; }
+.ne-section { display: flex; flex-direction: column; gap: 4px; padding-left: 10px; border-left: 2px solid var(--line); }
+.ne-section:focus-within { border-left-color: var(--glass); }
+.ne-section-head { display: flex; align-items: center; gap: 4px; }
+.ne-heading { flex: 1; min-width: 0; font-weight: 600; }
+.ne-mini { width: 24px; height: 24px; font-size: 13px; }
+.ne-mini[disabled] { opacity: .35; }
+.ne-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.ne-hint { font-size: 11px; color: var(--sand-faint); }
+
+.note-type { color: var(--sand-dim); }
+.note-type.t-constraint { color: var(--coral); border-color: color-mix(in srgb, var(--coral) 45%, transparent); }
+.note-type.t-todo { color: var(--amber); border-color: color-mix(in srgb, var(--amber) 45%, transparent); }
+.note-shared { color: var(--glass); border-color: color-mix(in srgb, var(--glass) 45%, transparent); }
+.note-secs { color: var(--sand-faint); }
+
+.notes-share { display: flex; flex-direction: column; gap: 6px; margin: 0 0 10px; font-size: 12px; color: var(--sand-dim); }
+.notes-share-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.notes-share-bar { height: 4px; border-radius: 4px; background: var(--line-soft); overflow: hidden; }
+.notes-share-bar i { display: block; height: 100%; background: var(--glass); }
+.notes-share-bar.over i { background: var(--coral); }
+.notes-share-preview { margin: 0; padding: 8px 10px; max-height: 220px; overflow: auto; white-space: pre-wrap; border: 1px dashed var(--line); border-radius: var(--r-sm); font: 11.5px/1.5 var(--mono, Consolas, monospace); color: var(--sand-dim); }
+.notes-share-hint { margin: 0; font-size: 11px; color: var(--sand-faint); }
+@media (prefers-reduced-motion: no-preference) { .notes-share-bar i { transition: width .2s ease-out; } }

@@ -49,7 +49,7 @@ const canPause = t => onClaude(t) && !!t.session.requestPause && !t.localTarget 
  * @property {Function} [compose]
  * @property {Function | null} [windowShare]
  * @property {(() => string) | null} [shareWindow]
- * @property {() => { note: string, tools?: unknown[] } | null} [getSelfAware]
+ * @property {(cwd?: string) => { note: string, tools?: unknown[] } | null} [getSelfAware]
  * @property {Function | null} [onTool]
  * @property {Function | null} [decorate]
  * @property {(cwd: string) => any} [getRemote]
@@ -75,7 +75,7 @@ class SessionManager extends Base {
   // shareWindow(): which window that is, 'fiveHour' or 'sevenDay' (limits.js planWindow),
   // put on its result before History keeps it.
   // Claude knowing it's in Shellby (see selfaware.js, crabmcp.js), all optional:
-  //   getSelfAware() -> { note, tools } | null, read when a tab's process is made
+  //   getSelfAware(cwd) -> { note, tools } | null, read when a tab's process is made (cwd: its folder, for shared notes)
   //   onTool(tab, name, args) -> Promise<{ text, isError? }>, a crab tool was called
   //   decorate(tab, prompt) -> the prompt Claude actually receives
   // getEffort() is the effort new conversations start on; with it on Auto ('')
@@ -110,7 +110,7 @@ class SessionManager extends Base {
     const exe = other ? null : this.getExe();
     // A folder on another computer needs Claude Code there, not here.
     if (!other && !exe && !this.getRemote(historyEntry?.cwd || cwd)) throw new Error('Claude Code is not installed.');
-    const aware = other ? null : this.getSelfAware();
+    const aware = other ? null : this.getSelfAware(historyEntry?.cwd || cwd);
     // Local model or Claude (local/agent.js), decided once: a saved conversation
     // keeps what it began on, a new one takes Settings' choice now. Never moved
     // later, so a local conversation is never carried on at Anthropic.
