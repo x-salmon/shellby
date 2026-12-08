@@ -70,7 +70,8 @@
     "@sentry/bundler-plugins": {
       "glob": "^14.0.3"
     },
-    "minimatch@>=7.0.0 <11.0.1": "^11.0.1"
+    "minimatch@>=7.0.0 <11.0.1": "^11.0.1",
+    "tar": "^8.1.5"
   },
   "build": {
     "appId": "com.xsalmon.shellby",
