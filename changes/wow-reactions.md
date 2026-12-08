@@ -1,3 +1,0 @@
-### New
-- **He reacts the moment your tests finish.** When a test run goes green after red, he breathes out with relief, and hops with both claws up when three or more tests came back, with a line saying how many ("4 tests green again"). When a run goes red, he ducks into his shell and peeks out, gently, with the count ("2 tests red: let's look"). A run that changes nothing stays quiet.
-- **Helpers come home with news.** A helper whose trip took it up a level lingers on its way home, hops, shows its new level and sends up a few stars. And when Claude puts a helper's find to use, a stamp with its name thunks down beside him in its colour.

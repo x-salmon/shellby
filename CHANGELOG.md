@@ -1,5 +1,57 @@
 # Changelog
 
+## 0.104.0: Your phone in daylight
+
+### New
+- **Pages keep their data in shape.** A page can say what each piece of its data looks like (a list of tasks with a title and a due date, say), and every save is checked against it, so a slip from Claude can't quietly break your tracker.
+- **Change one item, not the whole list.** Claude and your pages can now edit or remove a single entry in a page's list by what it says, instead of rewriting everything.
+- **Undo on a page.** A page's Activity has **Undo** for recent changes, as long as nothing has changed them since.
+- **Shellby on your phone in daylight.** The phone app follows your phone's light or dark setting, with a light beach that's as easy to read in the sun as the dark one is at night.
+- **Pull the beach down to refresh.** It reconnects to your PC there and then and says "Updated 09:12", or that it couldn't reach your PC yet.
+- **See how a task is going from the beach.** On your phone, each working conversation says the step he's on ("Running a command", "Editing"), how long the turn has run and what it has spent so far, without opening it.
+- **His context, on your phone.** An open conversation shows how full his context is, as the desk's meter does, and once it's filling up, **Compact** tidies it with one tap.
+- **The short version.** Under a long reply on your phone, **Short version** asks him to say it again in a few sentences, for reading on the go.
+- **"He looks stuck" on your phone.** When a conversation runs the same command on the same thing six times in one turn, or has been busy for fifteen minutes with nothing new (and isn't waiting on you), your phone hears about it once, so you can step in. It's its own event (turn it on in Settings → Alerts), and follows Guard my focus and quiet hours like the rest.
+- **Continue on phone.** Right-click a conversation's tab for **Continue on phone**: your paired phones get a notification that opens it right there. If no phone can take it, it says why.
+- **Commits, on your phone.** A conversation in its own copy has **Commits** beside See everything: each commit on its branch since it started, newest first, with its diff file by file.
+- **Paste on New task.** iPhones can't share into a web app, so New task has **Paste**: copy in the other app, paste here, text and pictures both.
+- **Swipe to answer on your phone.** On the beach, swipe a permission card right to allow it or left to deny it. The buttons are still there. Prompts with a warning or a Heads up still need a tap.
+- **Allow all at once.** When several conversations ask to run exactly the same thing in the same folder, a row above their cards answers all of them in one go. Your PC checks each prompt again before answering it.
+- **Send now on a queued message.** While he's working, each message waiting in the queue has **Send now**: he stops what he's doing and that message goes first, with the rest of the queue after it.
+- **Your week card has a real highlight.** Beside the counts, it now names your longest single run of Claude's work ("Longest single run: 1h 15m") and, when one day clearly stood out, your busiest day. No project names or code go on it.
+- **He remembers the rules you taught him.** When you add a rule from a lesson card, it goes in his journal on the Us page ("Learned a rule from you in shellby") and now and then he mentions it, so it feels like something you built together.
+- **He notices when a task lands at a telling moment.** A task finished in the small hours gets a line about the hour, and one on day three or more of a run gets "day 6 in a row". Each shows up at most once in a while, and never in quiet mode.
+- **A hint at his next home.** After a level-up, Shellby says which shell he'll grow into next and how many levels away it is. Once he has molted, it points at the next tier shell waiting at 99, and the Molt card names it too.
+- **Merged pull requests fly pennants.** A castle on the beach gets a pennant along its battlements for its first merged PR, then more at 3, 6, 10 and 15. Open a castle to see how many it's flying.
+- **Visitors on the horizon.** Some days a sailboat passes the beach, and now and then a whale surfaces. It's the same all day, there's nothing to catch, and nothing to miss if you're away.
+- **He reacts the moment your tests finish.** When a test run goes green after red, he breathes out with relief, and hops with both claws up when three or more tests came back, with a line saying how many ("4 tests green again"). When a run goes red, he ducks into his shell and peeks out, gently, with the count ("2 tests red: let's look"). A run that changes nothing stays quiet.
+- **Helpers come home with news.** A helper whose trip took it up a level lingers on its way home, hops, shows its new level and sends up a few stars. And when Claude puts a helper's find to use, a stamp with its name thunks down beside him in its colour.
+- **The morning hello remembers where you were.** The first morning start (or a return after a few days) now also says which project you were last in and its next step, with a click to pick it back up in a new conversation. It follows your chatter setting, so a quiet crab stays quiet.
+- **"While you were away" says what to pick up.** Each finished or failed conversation in the recap now shows its next step from the project journal, under the title.
+
+### Fixed
+- **The offer to ask your local model now shows when Claude says no in its own way.** A reply that opens with "No —" and declines later in its first paragraph, says "it's a firm no", or turns down the request with a less usual word ("I'm not going to craft that") no longer slips past, even when it goes on to suggest alternatives.
+- On an Apple silicon Mac, Local model setup counts the memory its GPU shares, so a 16 GB or bigger Mac is offered a coding model instead of being told it runs on the CPU.
+- On a Mac, a dev server whose port is taken names the program holding it and offers to stop it, as on Windows. AirPlay Receiver, the usual holder of :5000, is never offered.
+- On a Mac, Health and the crab read memory in use as Activity Monitor does. macOS keeps spare memory full of cache, which read as nearly full, so he looked dizzy on most Macs.
+- On a Mac, ssh to another computer asks for your key's passphrase or password in Shellby, as on Windows. Before, it couldn't ask at all.
+- On a Mac, a workflow's run steps get their values. Every {{ value }} came out empty there.
+- On a Mac, "Alt text" on the share card stays as words instead of turning into ⌥.
+- Split and Show beside the chat work when the panel is already as tall as the screen allows (a small display, or the Dock on a Mac). They said there was no room.
+- On a Mac, the `shellby` command reaches the running app (it looked for its token only where Windows and Linux keep it), so `shellby next` and the rest work there.
+- The Toolbox lists your own skills, agents and commands from CLAUDE_CONFIG_DIR when it's set, as Claude Code does, rather than always from ~/.claude.
+- A project's Next up list shows to-dos added or ticked off from a terminal or by Claude straight away. An add and a tick-off close together could leave it showing the old list.
+- Picking a Local mode preset while a model finishes downloading keeps your pick, rather than the download's re-pick undoing it.
+- Helpers like Check the docs open their conversation with the prompt waiting in the box every time. On a busy machine it sometimes opened empty.
+
+### Faster
+- **The panel is ready sooner after Shellby starts**, about 0.8 s sooner on our test PC. Shellby already checks Claude Code at startup, but the panel used to run its own second check alongside it and wait for that one. Now it uses the first.
+
+### Changed
+- On a Mac, a workflow's run steps run in dash rather than your own shell, and a command with a {{ value }} keeps to plain words and quotes ($HOME rather than ${HOME}, no [ ] or { }, no builtins that take a variable's name). The editor says what to change, so a value from a trigger can never run as code.
+- **The phone app's text follows your phone's text size**, Dynamic Type on an iPhone included, and the beach still fits at twice the size.
+- **A buzz you can tell apart.** On Android, an answer that didn't reach your PC buzzes three times, unlike the short tap when it did, and nothing buzzes in quiet hours.
+
 ## 0.103.3: Engineer mode stops re-asking
 
 ### Fixed
