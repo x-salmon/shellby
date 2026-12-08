@@ -4,8 +4,8 @@ const assert = require('node:assert/strict');
 const notes = require('../src/main/notes');
 
 const { GENERAL } = notes;
-const P = 'c:\code\rack';
-const project = { name: 'rack', root: 'C:\code\rack' };
+const P = 'c:\\code\\rack';
+const project = { name: 'rack', root: 'C:\\code\\rack' };
 const added = (text, opts = {}) => notes.add(null, GENERAL, text, { id: 'a', now: 1, ...opts }).state;
 
 test('an older note with no sections, type or sharing reads as a plain idea', () => {
