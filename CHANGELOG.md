@@ -1,5 +1,33 @@
 # Changelog
 
+## 0.105.0: The Plan beside the chat
+
+### New
+- Long notes: add sections under a note, each with its own heading and text. Reorder them with the arrows or Alt+Up/Down. Plan, Build and Ask send the whole note.
+- Notes have a kind: Idea, To do, Constraint or Reference, shown as a tag in the list.
+- Share a note with Claude: new conversations in that project start with it. A meter on the Notes page shows how much is shared (up to 1,500 characters), and "What Claude sees" previews the exact text. Constraints are shared by default and go first.
+- **The Plan, beside the chat.** Ctrl+Shift+L (or the Plan tab next to All files and Trail) shows what Claude is doing step by step as it works: the goal, a bar filling as steps get done, the one running now and for how long, and roughly how long is left. Open a step to see the files it changed.
+- **Steer the work from the Plan.** Pin a step to have it done first, skip one, add your own, or keep notes on the task. Claude hears about it once, with your next message, without it cluttering your chat.
+- **Questions don't get missed.** When Claude asks you something, the Plan tab shows a badge and puts the question at the top. Your answers stay listed beside each question, and a plan Claude writes in plan mode is kept under Written plan, with a History of how the steps changed and Copy as Markdown for the lot.
+
+### Fixed
+- Claude no longer hears "Done." when Shellby's answer is too long to read (a big page, for one): it gets the data, or is told the answer was too long.
+- The phone's Commits and Everything screens offer Try again when your PC didn't answer. A commit that couldn't be read loads again when you reopen it.
+- A photo too big to send from the phone says so, instead of looking like a dropped connection.
+- The phone reads files that end mid-character, or come back short, as the text they are, and a file another program has locked says it's in use.
+- A passphrase pasted with a line break at the end works, instead of reading as Cancel.
+- Pairing tries from programs on this PC no longer use up the hour's tries for your phone.
+- Ending a session with a web MCP server never follows a redirect with your keys.
+- A dev server that can't start says why in its own log.
+- A file dropped on the crab that can't be attached says so in his bubble.
+- Times like 59.6 seconds read "1m 0s", never "60s" or "1m 60s".
+- A folder whose name only starts like your home folder (C:\Users\bobby next to C:\Users\bob) no longer shows as "~by".
+- A long path with no folders in it keeps its end visible.
+
+### Changed
+- The find box on Notes shows once a list has 5 notes instead of 11, and searches section headings and text too.
+- Time has its own button on the bar, instead of sitting as a tab under History. Anyone who already had History has it straight away.
+
 ## 0.104.1: Check again sees what's rolling out
 
 ### Fixed
