@@ -10,7 +10,6 @@ body[data-view="time"] .view-time {
   -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 14px);
   mask-image: linear-gradient(to bottom, transparent 0, #000 14px);
 }
-.view-history .auto-switch, .view-time .auto-switch { width: 240px; }
 .tm-onoff { margin-left: auto; font-size: var(--fs-13); font-weight: 700; }
 
 /* ---------------------------------------------------------------- intro and now */

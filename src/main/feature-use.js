@@ -15,9 +15,7 @@ const SCREENS = Object.freeze([
   ...ROOMS.filter(r => !r.part).map(({ id, name, text, in: inside }) => ({ id, name, text, ...(inside ? { in: inside } : {}) })), // a part (the Reef) is a card, not a screen
   { id: 'wardrobe', name: 'Outfits', text: 'His wardrobe: hats, shells and colours, more as he levels up.' },
   { id: 'shop', in: 'toolbox', name: 'Skill Shop', text: 'The Toolbox’s Get more tab: plugins with skills, agents and tools to add to Claude Code.' },
-  { id: 'routines', in: 'workflows', name: 'Routines', text: 'A prompt that runs on a schedule, or Claude cloud routines.' },
-  { id: 'time', in: 'history', name: 'Time', text: 'Hours per project from your conversations, for a timesheet.' },
-]);
+  { id: 'routines', in: 'workflows', name: 'Routines', text: 'A prompt that runs on a schedule, or Claude cloud routines.' },]);
 const BY_ID = new Map(SCREENS.map(s => [s.id, s]));
 
 // Every thing you can do with him worth counting, each with the line Settings
