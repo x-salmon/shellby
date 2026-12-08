@@ -79,6 +79,18 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     await wait(500);
     check(await ev("SB.$('input').value") === 'after stop', 'queued message is back in the box');
     check(await ev('SB.activeTab().queue.length') === 0, 'nothing was sent automatically');
+    await ev("SB.$('input').value = ''");
+
+    // 4b. A chip's Send now stops the turn and sends that message at once.
+    await type('slow job');
+    await until('SB.activeTab().busy');
+    await type('rush me');
+    check(await ev("!!document.querySelector('#queued .queue-now')"), 'a queued chip has Send now while busy');
+    const beforeRush = await ev("document.querySelectorAll('.msg.user').length");
+    await ev("document.querySelector('#queued .queue-now').click()");
+    check(await until(`document.querySelectorAll('.msg.user').length === ${beforeRush + 1} && [...document.querySelectorAll('.msg.user')].at(-1).textContent.includes('rush me')`, 15000), 'Send now stopped the turn and sent it');
+    check(await ev("SB.$('input').value") === '', '...instead of handing it back to the box');
+    check(await until("!SB.activeTab().busy && SB.activeTab().queue.length === 0", 15000), 'and that turn ran');
 
     // 5. An error pauses the queue until you say so.
     await ev("SB.$('input').value = ''");

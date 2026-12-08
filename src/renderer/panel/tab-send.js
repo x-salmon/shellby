@@ -307,6 +307,7 @@
     const tab = SB.activeTab();
     const parked = tab?.pause?.phase === 'parked';
     if (!tab?.busy && !parked) return;
+    tab.rushId = null; // your own Stop: the queue comes back to the box, even after a chip's Send now
     api.stopTask(tab.id);
     tab.pause = null; // Stop ends a pause too (main's control.js interrupt)
     if (tab.busy) tab.setStatus('Stopping…');

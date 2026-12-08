@@ -11,7 +11,7 @@
 const { LIMITS } = require('./limits');
 const format = require('./format');
 
-const METHODS = Object.freeze(['data.get', 'data.set', 'data.append', 'data.remove', 'read', 'ask', 'notify', 'fetch', 'say']);
+const METHODS = Object.freeze(['data.get', 'data.set', 'data.append', 'data.edit', 'data.remove', 'read', 'ask', 'notify', 'fetch', 'say']);
 
 const ok = args => ({ ok: true, args });
 const bad = error => ({ ok: false, error });
@@ -47,6 +47,12 @@ function decide(method, rawArgs, ctx) {
     case 'data.append': {
       if (typeof args[0] !== 'string') return bad('data.append takes a key and an item.');
       return ok([args[0], args[1]]);
+    }
+    case 'data.edit': {
+      const [key, where, patch] = args;
+      const plain = v => v && typeof v === 'object' && !Array.isArray(v);
+      if (typeof key !== 'string' || !plain(where) || !(patch === null || plain(patch))) return bad('data.edit takes a key, { field: value } to find items, and { field: value } to change them or null to remove them.');
+      return ok([key, where, patch]);
     }
     case 'data.remove': {
       const keys = Array.isArray(args[0]) ? args[0] : [args[0]];

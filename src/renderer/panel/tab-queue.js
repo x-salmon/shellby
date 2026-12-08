@@ -1,6 +1,7 @@
 /* Shellby panel — messages queued behind a running turn: steered into it at
    Claude's next step, edited, removed, sent together as one turn when it ends,
-   or handed back to the box after Stop. A message typed while idle waits a
+   sent now by stopping the turn (a chip's Send now), or handed back to the box
+   after Stop. A message typed while idle waits a
    moment here too, so a thought in several Enters goes as one turn
    (queue-turns.js). tab-send.js puts them in the queue. */
 'use strict';
@@ -108,6 +109,8 @@
         h('span', { class: 'queue-tag', text: L.queueTag(m, i) }),
         h('button', { class: 'queue-text', type: 'button', disabled: !!m.taken, title: m.taken ? 'Claude is reading this now' : 'Edit (puts it back in the box)', onclick: () => editQueued(tab, i) },
           L.queueText(m)),
+        m.taken || !tab.busy ? null : h('button', { class: 'queue-now btn slim-btn ghost', type: 'button', disabled: !!tab.rushId, title: 'Stop what he is doing and send this now', onclick: () => rushQueued(tab, m.id) },
+          tab.rushId === m.id ? 'Sending…' : 'Send now'),
         m.taken ? null : h('button', { class: 'queue-x icon-btn', type: 'button', 'aria-label': 'Remove from queue', onclick: () => removeQueued(tab, m.id) },
           SB.icon('M4.5 4.5l7 7M11.5 4.5l-7 7', { width: 1.5 })))),
       ...later,
@@ -135,6 +138,39 @@
     (next?.querySelector('.queue-x') || next?.querySelector('.queue-text:not([disabled])') || input).focus();
   }
   SB.removeQueued = removeQueued;
+
+  // Send now on a chip: rather than wait for his next step (or for the turn to
+  // end, as a /command does), the turn is stopped and this goes first in the
+  // next one. Main takes it back first, so it can't slip into the turn being
+  // stopped; once Stop is in, main steers nothing more (session/control.js).
+  // onTurnEnded sees rushId and drains instead of handing the queue back.
+  async function rushQueued(tab, id) {
+    if (!tab.busy || tab.rushId || !tab.queue.some(m => m.id === id && !m.taken)) return;
+    tab.rushId = id;
+    const r = await api.unsteerTask(tab.id, id).catch(() => ({ ok: true }));
+    const at = tab.queue.findIndex(m => m.id === id);
+    if (r?.taken || at < 0 || !tab.busy) {
+      tab.rushId = null;
+      if (r?.taken) SB.toast('Claude already has that one.', { ms: 3500 });
+      else if (!tab.busy && at >= 0) rushIdle(tab, at); // the turn ended while main looked
+      if (tab.isActive) syncBusyUi();
+      return;
+    }
+    const [m] = tab.queue.splice(at, 1);
+    tab.queue.unshift(m);
+    tab.pause = null; // Stop ends a pause too (main's control.js interrupt)
+    api.stopTask(tab.id);
+    tab.setStatus?.('Stopping to send yours…');
+    if (tab.isActive) syncBusyUi();
+  }
+  SB.rushQueued = rushQueued;
+
+  function rushIdle(tab, at) {
+    const [m] = tab.queue.splice(at, 1);
+    tab.queue.unshift(m);
+    tab.queuePaused = false;
+    drain(tab);
+  }
 
   // Pull a queued message back into the box to edit (whatever was typed there is queued in its place,
   // with the pick as it is now). Its own pick stays behind: sent again, it takes the one then.
@@ -179,6 +215,15 @@
   SB.onTurnEnded = (tab, result) => {
     // Handed over but never read (main let that process go): ordinary queued messages again.
     tab.queue = tab.queue.map(m => (m.taken ? { ...m, taken: false } : m));
+    // Send now on a chip stopped this turn (or it ended first): what's queued
+    // goes now, the chosen one first, instead of coming back to the box.
+    const rushed = !!tab.rushId;
+    tab.rushId = null;
+    if (rushed && tab.queue.length && !result.parked) {
+      tab.queuePaused = false;
+      drain(tab);
+      return;
+    }
     // It finished before reaching a step to pause at: say so, as the button just goes back to Pause.
     if (result.pauseMissed && tab.isActive) SB.toast('He finished before there was a step to pause at.');
     // Parked (main's session/pause.js): the queue waits for Continue.

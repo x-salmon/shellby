@@ -26,6 +26,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { LIMITS } = require('./limits');
 const format = require('./format');
+const pageShape = require('./shape');
 const { writeFileDurable } = require('../durable');
 
 const DRAFTS = '.drafts';
@@ -195,7 +196,7 @@ function createStore(root, { now = Date.now } = {}) {
 
   /**
    * A new page or draft from a checked manifest and files.
-   * o: { draft, who, why, enabled, wants, from, tab }
+   * o: { draft, who, why, enabled, wants, from, tab, data }
    */
   function create(man, fileMap, o = {}) {
     if (o.draft && draftIds().length >= LIMITS.DRAFTS) return no(`There are already ${LIMITS.DRAFTS} drafts. Save or delete one first.`);
@@ -212,6 +213,11 @@ function createStore(root, { now = Date.now } = {}) {
       sync: { where: 'everywhere', data: 'with', at, sharedAt: 0, from: null, pending: null, lost: null },
     });
     writeJson(path.join(dirOf(id), 'data.json'), { values: {}, by: {}, gone: {} });
+    // Starting data: written like any write, so it's checked against the shape and shows in Activity.
+    if (o.data && Object.keys(o.data).length) {
+      const w = write(id, { set: o.data }, o.who, { text: 'starting data' });
+      if (!w.ok) { fs.rmSync(dirOf(id), { recursive: true, force: true }); return no(`Its starting data: ${w.error}`); }
+    }
     return ok({ id, version: 1 });
   }
 
@@ -516,20 +522,26 @@ function createStore(root, { now = Date.now } = {}) {
   /**
    * Change keys: { set: { k: v }, remove: [k], append: { k: item | [items] } }.
    * Every key's change is checked before any is made: all or nothing.
+   * edit: { k: { where: { field: value }, set?: { field: value }, remove?: true } | [those] }
+   * changes or removes the list items whose fields match `where`.
+   * Every value is checked against the page's data shape (page.json "data").
+   * opts.text: the activity line, for writes Shellby makes itself (undo).
    * -> { changed: [keys], values, appended }
    */
-  function write(id, ops, who) {
+  function write(id, ops, who, opts = {}) {
     if (!known(id)) return no('No such page.');
     const o = ops && typeof ops === 'object' ? ops : {};
     const set = o.set && typeof o.set === 'object' && !Array.isArray(o.set) ? o.set : {};
     const remove = Array.isArray(o.remove) ? o.remove : [];
     const append = o.append && typeof o.append === 'object' && !Array.isArray(o.append) ? o.append : {};
-    const keys = [...Object.keys(set), ...remove, ...Object.keys(append)];
-    if (!keys.length) return no('Nothing to write: give set, remove or append.');
+    const edit = plainObj(o.edit);
+    const keys = [...Object.keys(set), ...remove, ...Object.keys(append), ...Object.keys(edit)];
+    if (!keys.length) return no('Nothing to write: give set, remove, append or edit.');
     for (const k of keys) if (!format.isDataKey(k)) return no(`"${String(k).slice(0, 40)}" isn't a key: 1 to 100 characters, no control characters.`);
     const { values, by, gone } = data(id);
     const next = { ...values };
-    const at = now();
+    // Never the same ms as an earlier write: undo tells writes apart by it.
+    const at = Math.max(now(), 1 + Math.max(0, ...Object.values(by).map(b => num(b?.at)), ...Object.values(gone).map(num)));
     const w = whoOf(who);
     let appended = 0;
     for (const [k, v] of Object.entries(set)) {
@@ -546,18 +558,35 @@ function createStore(root, { now = Date.now } = {}) {
       next[k] = [...cur, ...JSON.parse(JSON.stringify(items))].slice(-LIMITS.LIST_ITEMS);
       if (jsonBytes(next[k]) > LIMITS.VALUE_BYTES) return no(`${k} would be too big: one key holds at most ${LIMITS.VALUE_BYTES / 1024} KB.`);
     }
+    let edited = 0;
+    for (const [k, list] of Object.entries(edit)) {
+      const r = editItems(next[k], k, list);
+      if (!r.ok) return r;
+      next[k] = r.items;
+      edited += r.count;
+    }
+    const man = manifest(id);
+    if (!man) return no("The page's page.json can't be read, so its data can't be checked.");
+    for (const k of opts.unchecked ? [] : new Set(keys)) {
+      // Only appended: check just the new items, so one old bad item (from before a shape) doesn't block every append.
+      const onlyNew = !Object.hasOwn(set, k) && !Object.hasOwn(edit, k) && Object.hasOwn(append, k);
+      const v = onlyNew ? (Array.isArray(append[k]) ? append[k] : [append[k]]) : next[k];
+      const bad = Object.hasOwn(next, k) ? pageShape.checkValue(man.data, k, v) : null;
+      if (bad) return no(`That doesn't fit the page's data: ${bad}`);
+    }
     if (Object.keys(next).length > LIMITS.DATA_KEYS) return no(`A page holds at most ${LIMITS.DATA_KEYS} keys.`);
     if (jsonBytes(next) > LIMITS.DATA_BYTES) return no(`A page's data is at most ${LIMITS.DATA_BYTES / 1024 / 1024} MB.`);
+    const changed = [...new Set(keys)];
+    keepUndo(id, at, w, changed, values);
     const nextBy = { ...by };
     const nextGone = { ...gone };
-    // op: an append merges item by item with another PC's appends (sync/pages.js); a set replaces.
-    const onlyAppended = k => !Object.hasOwn(set, k) && Object.hasOwn(append, k);
-    for (const k of new Set(keys)) {
+    // op: an append merges item by item with another PC's appends (sync/pages.js); a set or an edit replaces.
+    const onlyAppended = k => !Object.hasOwn(set, k) && !Object.hasOwn(edit, k) && Object.hasOwn(append, k);
+    for (const k of changed) {
       if (Object.hasOwn(next, k)) { nextBy[k] = { who: w, at, op: onlyAppended(k) ? 'append' : 'set' }; delete nextGone[k]; } else { delete nextBy[k]; nextGone[k] = at; }
     }
     writeJson(dataFile(id), { values: next, by: nextBy, gone: Object.fromEntries(Object.entries(nextGone).slice(-MAX_GONE)) });
-    const changed = [...new Set(keys)];
-    const text = describeWrite(set, remove, append, appended);
+    const text = opts.text ? format.line(opts.text, 120) : describeWrite(set, remove, append, appended, edit, edited);
     logActivity(id, { at, who: w, text, keys: changed });
     const s = state(id);
     const whoText = w.kind === 'you' ? 'You' : w.kind === 'page' ? 'On the page' : w.name || 'Someone';
@@ -610,9 +639,85 @@ function createStore(root, { now = Date.now } = {}) {
     return ok({ changed: touched, values: Object.fromEntries(touched.filter(k => Object.hasOwn(next, k)).map(k => [k, next[k]])), text, who });
   }
 
-  function describeWrite(set, remove, append, appended) {
+  /** A list's items with edits applied: { ok, items, count } or an error. Every edit must match something. */
+  function editItems(cur, k, raw) {
+    if (!Array.isArray(cur)) return no(`${k} isn't a list, so its items can't be edited. Use set.`);
+    const edits = Array.isArray(raw) ? raw : [raw];
+    if (edits.length > LIMITS.EDITS) return no(`At most ${LIMITS.EDITS} edits of ${k} at once.`);
+    let items = cur;
+    let count = 0;
+    for (const e of edits) {
+      const where = plainObj(e?.where);
+      const fields = Object.entries(where);
+      if (!fields.length) return no(`Each edit of ${k} needs where: { field: value } to find its items.`);
+      if (fields.length > LIMITS.EDIT_WHERE) return no(`An edit of ${k} matches on at most ${LIMITS.EDIT_WHERE} fields.`);
+      if (fields.some(([f, v]) => !format.isDataKey(f) || v === undefined || jsonBytes(v) === Infinity)) return no(`An edit of ${k} has a where field that can't be matched.`);
+      const want = fields.map(([f, v]) => [f, v !== null && typeof v === 'object' ? JSON.stringify(v) : v]);
+      const patch = plainObj(e?.set);
+      if (e?.remove === true && Object.keys(patch).length) return no(`An edit of ${k} either sets or removes, not both.`);
+      if (e?.remove !== true && !Object.keys(patch).length) return no(`Each edit of ${k} needs set: { field: value } or remove: true.`);
+      if (Object.keys(patch).some(f => !format.isDataKey(f))) return no(`An edit of ${k} names a field that can't be one.`);
+      if (jsonBytes(patch) === Infinity) return no(`What an edit of ${k} sets must be JSON.`);
+      // Own fields only, scalars compared as they are, objects as JSON.
+      const same = (a, b) => (a !== null && typeof a === 'object' ? JSON.stringify(a) === b : a === b);
+      const hits = it => it && typeof it === 'object' && !Array.isArray(it) && want.every(([f, v]) => Object.hasOwn(it, f) && same(it[f], v));
+      const n = items.filter(hits).length;
+      if (!n) return no(`No item in ${k} has ${fields.map(([f, v]) => `${f} = ${JSON.stringify(v)}`).join(' and ').slice(0, 120)}. read_page shows what's there.`);
+      count += n;
+      const copy = JSON.parse(JSON.stringify(patch));
+      items = e.remove === true ? items.filter(it => !hits(it)) : items.map(it => (hits(it) ? { ...it, ...copy } : it));
+      // Checked after every edit, so a run of edits can't grow it past the limit on the way.
+      if (jsonBytes(items) > LIMITS.VALUE_BYTES) return no(`${k} would be too big: one key holds at most ${LIMITS.VALUE_BYTES / 1024} KB.`);
+    }
+    return ok({ items, count });
+  }
+
+  // ------------------------------------------------------------------ undo
+  // What each recent write replaced, so it can be put back. A write can be
+  // undone while it's still the last one to touch every key it changed.
+  const undoFile = id => path.join(dirOf(id), 'undo.json');
+  function undoLog(id) {
+    const raw = readJson(undoFile(id), []);
+    return (Array.isArray(raw) ? raw : []).filter(u => u && num(u.at) && Array.isArray(u.keys) && u.before && typeof u.before === 'object' && !Array.isArray(u.before));
+  }
+  function keepUndo(id, at, who, keys, values) {
+    const before = Object.fromEntries(keys.filter(k => Object.hasOwn(values, k)).map(k => [k, values[k]]));
+    const entry = { at, who, keys, before };
+    const old = undoLog(id);
+    // Too big to keep on its own: this write can't be undone, the others still can.
+    if (jsonBytes([entry]) > LIMITS.UNDO_BYTES) return writeJson(undoFile(id), old);
+    let log = [...old, entry].slice(-LIMITS.UNDO_WRITES);
+    while (jsonBytes(log) > LIMITS.UNDO_BYTES) log = log.slice(1);
+    writeJson(undoFile(id), log);
+  }
+  /** Whether the write at `at` is still the last to touch each of its keys. */
+  function stillLast(u, { by, gone }) {
+    return u.keys.every(k => (Object.hasOwn(by, k) ? by[k].at === u.at : gone[k] === u.at));
+  }
+  /** The times of the writes that can be undone now, newest first. */
+  function undoable(id) {
+    if (!known(id)) return [];
+    const d = data(id);
+    return undoLog(id).filter(u => stillLast(u, d)).map(u => u.at).reverse();
+  }
+  /** Put back what the write at `at` replaced, as a write of its own. */
+  function undo(id, at, who) {
+    if (!known(id)) return no('No such page.');
+    const u = undoLog(id).find(x => x.at === at);
+    if (!u) return no('That write is too old to undo.');
+    if (!stillLast(u, data(id))) return no('Something wrote to the same data since, so that write can\'t be undone on its own.');
+    const set = Object.fromEntries(u.keys.filter(k => Object.hasOwn(u.before, k)).map(k => [k, u.before[k]]));
+    const remove = u.keys.filter(k => !Object.hasOwn(u.before, k));
+    // Shapes are skipped: this puts back what was there, which may predate a shape.
+    const r = write(id, { set, remove }, who, { text: `undid ${u.keys.slice(0, 3).join(', ')}`, unchecked: true });
+    if (r.ok) writeJson(undoFile(id), undoLog(id).filter(x => x.at !== at));
+    return r;
+  }
+
+  function describeWrite(set, remove, append, appended, edit = {}, edited = 0) {
     const parts = [];
     if (appended) parts.push(`added ${appended} to ${Object.keys(append).join(', ')}`.slice(0, 80));
+    if (edited) parts.push(`edited ${edited} in ${Object.keys(edit).join(', ')}`.slice(0, 80));
     const s = Object.keys(set);
     if (s.length) parts.push(`changed ${s.slice(0, 3).join(', ')}${s.length > 3 ? ` and ${s.length - 3} more` : ''}`);
     if (remove.length) parts.push(`removed ${remove.slice(0, 3).join(', ')}${remove.length > 3 ? ` and ${remove.length - 3} more` : ''}`);
@@ -644,7 +749,7 @@ function createStore(root, { now = Date.now } = {}) {
     const { values } = data(id);
     return {
       id, name: man.name, description: man.description, icon: man.icon, project: man.project, phone: man.phone,
-      agents: man.agents, access: man.access, keys: Object.keys(values).slice(0, 50),
+      agents: man.agents, access: man.access, data: man.data, keys: Object.keys(values).slice(0, 50),
       enabled: s.enabled, pinned: s.pinned, notifyOn: s.notifyOn, wants: s.wants, from: s.from,
       version: s.version, updatedAt: s.updatedAt, createdAt: s.createdAt, openedAt: s.openedAt, lastChange: s.lastChange,
       needsOk: !format.isDraftId(id) && s.enabled && format.accessGrowth(s.agreed, man.access).length > 0,
@@ -684,7 +789,7 @@ function createStore(root, { now = Date.now } = {}) {
   }
 
   return {
-    root, ids, draftIds, known, state, manifest, files, readFile, create, update, revert, saveDraft, remove, trash,
+    root, ids, draftIds, known, state, manifest, files, readFile, create, update, revert, undo, undoable, saveDraft, remove, trash,
     setMeta, setAgents, agree, addHost, access, pendingAccess, read, write, activity, list, summary, markBroken, draftsOf, writeThumb, thumb,
     // Between PCs (sync/pages.js, wiring/pages.js)
     arrive, arriveData, turnOn, decline, setWhere, markShared, touchOpened, syncState, pendingThumb: readPendingThumb,

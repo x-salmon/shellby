@@ -24,15 +24,35 @@ editor (through the Shellby plugin), have five tools:
 
 | Tool | What it does |
 |---|---|
-| `list_pages` | Your pages, with their data keys |
-| `read_page` | A page's data |
-| `write_page` | Changes keys, or appends to a list without overwriting anyone |
-| `create_page` | A new page: a draft beside the chat, or switched off until you add it when it comes from a routine or a terminal |
+| `list_pages` | Your pages, with their data keys and when each last changed |
+| `read_page` | A page's data and its data shape, and whether a missing key was removed or never written |
+| `write_page` | Changes keys, appends to a list without overwriting anyone, or edits the list items that match some fields |
+| `create_page` | A new page, with its data shape and starting data if it has them: a draft beside the chat, or switched off until you add it when it comes from a routine or a terminal |
 | `update_page` | New files for a page, with why, for its History |
 
 Each page's **Settings** say who may write: any conversation, only Shellby's
 own, or nobody. Its **Activity** shows the last 200 writes and who made each
-one.
+one. The last 20 have **Undo** while nothing has written the same keys since;
+an undo is a write of its own, so it shows on your other PCs too. It puts
+back the whole key, so an item another PC added to that list since, and
+hasn't synced yet, can be lost.
+
+### Its data shape
+
+A page can say what its data holds, in `page.json`'s `data`:
+
+```json
+"data": {
+  "queue": { "type": "list", "item": { "file": "string", "eta_min": "number" }, "about": "What prints next" },
+  "paused": "boolean"
+}
+```
+
+Types are `string`, `number`, `boolean`, `list`, `object` and `any`. Agents
+see the shape in `read_page`, and a write that doesn't fit, from anyone, is
+turned away with what was wrong. A key with no shape takes anything, and fields
+a shape doesn't name, or leaves out, are fine. Data that arrives from another
+PC isn't checked again: it was checked where it was written.
 
 ## What a page can do
 

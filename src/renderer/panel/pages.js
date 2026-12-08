@@ -308,7 +308,9 @@
     const a = await api.pages.activity(id).catch(() => []);
     return h('div', { class: 'pg-dpane' },
       h('p', { class: 'muted small', text: a.length ? 'The last 200 writes to its data.' : 'No writes yet.' }),
-      h('ul', { class: 'pg-activity' }, ...a.map(x => h('li', {}, h('b', { text: whoText(x.who) }), ' ', x.text, h('span', { class: 'faint small', text: ` · ${SB.relTime(x.at)}` })))));
+      h('ul', { class: 'pg-activity' }, ...a.map(x => h('li', {}, h('b', { text: whoText(x.who) }), ' ', x.text, h('span', { class: 'faint small', text: ` · ${SB.relTime(x.at)}` }),
+        // Only while nothing has written the same keys since (store.js undoable).
+        x.undoable ? h('button', { type: 'button', class: 'btn ghost slim-btn', text: 'Undo', onclick: async () => { fail(await api.pages.undo(id, x.at)); drawDrawer(); } }) : null))));
   }
 
   async function settingsPane(id) {
