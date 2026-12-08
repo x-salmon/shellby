@@ -79,7 +79,12 @@ SB.tildify = p => {
   if (!p) return '~';
   const there = SB.remotePlace(p);
   if (there) return there;
-  return home && p.toLowerCase().startsWith(home.toLowerCase()) ? '~' + p.slice(home.length) : p;
+  if (!home) return p;
+  const lower = p.toLowerCase();
+  const base = home.toLowerCase().replace(/[\\/]+$/, '');
+  // C:\Users\bob is home; C:\Users\bobby is not.
+  const inside = lower === base || (lower.startsWith(base) && /[\\/]/.test(p[base.length]));
+  return inside ? '~' + p.slice(base.length) : p;
 };
 
 // Keep the end of long paths visible: C:\…\projects\shellby
@@ -89,6 +94,7 @@ SB.shortPath = (p, max = 34) => {
   if (SB.remotePlace(p)) return `…${t.slice(-(max - 1))}`;
   const sep = '\\';
   const parts = t.split(/[\\/]/).filter(Boolean);
+  if (parts.length < 2) return `…${t.slice(-(max - 1))}`;
   const head = parts.shift();
   let tail = parts.pop();
   while (parts.length && parts[parts.length - 1].length + tail.length + head.length + 4 <= max) tail = parts.pop() + sep + tail;
@@ -120,8 +126,10 @@ SB.untilTime = t => {
 SB.duration = ms => {
   if (ms == null) return '';
   const s = ms / 1000;
-  if (s < 60) return `${s.toFixed(s < 10 ? 1 : 0)}s`;
-  return `${Math.floor(s / 60)}m ${Math.round(s % 60)}s`;
+  if (s < 9.95) return `${s.toFixed(1)}s`;
+  const whole = Math.round(s); // rounded before the minute test: never "60s" or "1m 60s"
+  if (whole < 60) return `${whole}s`;
+  return `${Math.floor(whole / 60)}m ${whole % 60}s`;
 };
 
 // A running clock, whole seconds so it ticks steadily: 7s, 1m 05s, 1h 02m.

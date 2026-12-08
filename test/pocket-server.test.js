@@ -375,3 +375,32 @@ test("a page's bridge calls have their own allowance: a busy page can't use up t
   assert.ok(pageCalls > 0 && pageCalls < 1000, `a page's calls stop at a limit (${pageCalls})`);
   assert.equal(server.allowed(device), true, "and the phone's own actions still go");
 });
+
+test('a photo over the cap is told so, not cut off', async () => {
+  const { server, port } = await boot({ onUpload: async () => ({ ok: true, id: 'p1' }) });
+  try {
+    const big = 'x'.repeat(6 * 1024 * 1024 + 1);
+    const r = await request(port, { method: 'POST', url: `${API}/upload`, headers: { ...auth, 'Content-Type': 'image/jpeg' }, body: big });
+    assert.equal(r.status, 413);
+    assert.match(r.json.error, /too big/);
+  } finally { server.stop(); }
+});
+
+test('a JSON body is capped in bytes, not characters', async () => {
+  const { server, port } = await boot();
+  try {
+    // 6,000 four-byte characters: 12,000 UTF-16 units but 24,000 bytes, over MAX_BODY.
+    const r = await request(port, { method: 'POST', url: `${API}/answer`, headers: auth, body: { text: '😀'.repeat(6000) } });
+    assert.equal(r.status, 413);
+  } finally { server.stop(); }
+});
+
+test('pairing tries from this PC do not use up a phone\'s', async () => {
+  const { server, port } = await boot({ ownerLogin: () => 'me@example.com' });
+  try {
+    for (let i = 0; i < 31; i++) await request(port, { method: 'POST', url: `${API}/pair`, body: { code: 'NOPE' } });
+    assert.equal((await request(port, { method: 'POST', url: `${API}/pair`, body: { code: 'NOPE' } })).status, 429);
+    const phone = await request(port, { method: 'POST', url: `${API}/pair`, headers: { Host: DNS, 'Tailscale-User-Login': 'me@example.com' }, body: { code: 'GOODCODE' } });
+    assert.equal(phone.json.ok, true);
+  } finally { server.stop(); }
+});

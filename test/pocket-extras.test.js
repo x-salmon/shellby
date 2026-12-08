@@ -122,3 +122,29 @@ test('his progress goes to the phone as the XP card draws it, clipped, and a pho
   assert.equal(r.refuse({ rights: 'readonly' }, 'progress'), null);
   assert.ok(r.refuse({ rights: 'readonly' }, 'look-over'));
 });
+
+test('a long file is cut on a whole character, and a short one has no stray zeros', async () => {
+  const root = folder();
+  // MAX_READ lands in the middle of a three-byte character.
+  const { MAX_READ } = require('../src/main/pocket/extras');
+  const n = MAX_READ;
+  fs.writeFileSync(path.join(root, 'long.txt'), 'a'.repeat(n - 1) + '€€€');
+  const { x } = extrasFor({ root });
+  const f = await x.actions.file({ tabId: 't1', file: 'long.txt' });
+  assert.equal(f.ok, true);
+  assert.equal(f.truncated, true);
+  assert.ok(!f.text.includes('\uFFFD'), 'no half character at the end');
+  assert.equal(f.text, 'a'.repeat(n - 1));
+});
+
+test('a file that cannot be opened says so instead of failing', async () => {
+  const root = folder();
+  const { x } = extrasFor({ root });
+  const real = fs.openSync;
+  fs.openSync = () => { throw Object.assign(new Error('busy'), { code: 'EBUSY' }); };
+  try {
+    const f = await x.actions.file({ tabId: 't1', file: 'src/app.js' });
+    assert.equal(f.ok, false);
+    assert.match(f.error, /in use/);
+  } finally { fs.openSync = real; }
+});

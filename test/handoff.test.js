@@ -442,3 +442,11 @@ test('launchPlans can start a fresh session on the ultra review, and on nothing 
   // No prompt: still a resume, and still only of a real session id.
   assert.equal(handoff.launchPlans({ exe: EXE, cwd: CWD, ...SYS }).ok, false);
 });
+
+test('a terminal that errors after it started does not throw in the main process', async () => {
+  const child = new EventEmitter();
+  child.unref = () => {};
+  const r = handoff.launch([{ file: 'x', args: [], options: {}, shell: 'pwsh' }], () => { setImmediate(() => child.emit('spawn')); return child; });
+  assert.deepEqual(await r, { ok: true, shell: 'pwsh' });
+  assert.doesNotThrow(() => child.emit('error', new Error('late')));
+});

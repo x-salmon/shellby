@@ -481,3 +481,29 @@ test('the panel is the panel; a popped-out window knows its one conversation fro
   assert.equal(popout.SB.solo, 'tab-123');
   assert.equal(popout.document.body.classList.contains('solo'), true);
 });
+
+test('duration rounds before it picks seconds or minutes', () => {
+  const { SB } = loadCore();
+  assert.equal(SB.duration(4200), '4.2s');
+  assert.equal(SB.duration(59600), '1m 0s');
+  assert.equal(SB.duration(119600), '2m 0s');
+  assert.equal(SB.duration(42000), '42s');
+});
+
+test('tildify only swaps the home folder itself, not a longer name that starts the same', () => {
+  const { SB } = loadCore();
+  SB.state.home = 'C:/Users/bob';
+  SB.state.settings = {};
+  assert.equal(SB.tildify('C:/Users/bob/code'), '~/code');
+  assert.equal(SB.tildify('C:/Users/bob'), '~');
+  assert.equal(SB.tildify('C:/Users/bobby/x'), 'C:/Users/bobby/x');
+});
+
+test('shortPath keeps the end of a long name with no folders in it', () => {
+  const { SB } = loadCore();
+  SB.state.home = '';
+  SB.state.settings = {};
+  const long = 'x'.repeat(50);
+  const s = SB.shortPath(long);
+  assert.ok(s.startsWith('…') && s.endsWith('xxx') && s.length === 34, s);
+});

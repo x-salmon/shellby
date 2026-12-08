@@ -174,7 +174,10 @@ class PocketServer extends EventEmitter {
     this.status = 'off';           // 'off' | 'listening' | 'busy' | 'error'
     /** @type {NodeJS.Timeout | null} */
     this.keepalive = null;
+    // Phones over the tailnet and callers on this PC count separately, so a
+    // local program can't use up the hour's tries for a real phone.
     this.pairs = limiter(PAIR_PER_HOUR, 60 * 60 * 1000);
+    this.localPairs = limiter(PAIR_PER_HOUR, 60 * 60 * 1000);
     this.actionLimits = new Map(); // device id -> limiter
   }
 
@@ -448,7 +451,8 @@ class PocketServer extends EventEmitter {
   }
 
   pair(req, res, place) {
-    if (!this.pairs(this.now())) { json(res, 429, { ok: false, error: 'slow down' }); return; }
+    const bucket = place.tailnet ? this.pairs : this.localPairs;
+    if (!bucket(this.now())) { json(res, 429, { ok: false, error: 'slow down' }); return; }
     readJson(req, res, async msg => {
       if (typeof msg?.code !== 'string') { json(res, 400, { ok: false, error: 'bad' }); return; }
       let r;
@@ -475,7 +479,7 @@ class PocketServer extends EventEmitter {
     req.on('data', chunk => {
       if (over) return;
       size += chunk.length;
-      if (size > MAX_UPLOAD) { over = true; json(res, 413, { ok: false, error: 'That picture is too big.' }); req.destroy(); return; }
+      if (size > MAX_UPLOAD) { over = true; refuse(req, res, 'That picture is too big.'); return; }
       chunks.push(chunk);
     });
     req.on('end', () => {
@@ -511,19 +515,32 @@ function json(res, code, body) {
   res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }).end(JSON.stringify(body));
 }
 
+/**
+ * 413 for a body over the cap. The reply goes out first and closes the
+ * connection; the rest of the upload is read and thrown away, so the phone
+ * sees the message instead of a reset.
+ */
+function refuse(req, res, error) {
+  res.setHeader('Connection', 'close');
+  json(res, 413, { ok: false, error });
+  req.resume();
+}
+
 /** A JSON body, capped at max; answers 415, 413 or 400 itself. */
 function readJson(req, res, then, max = MAX_BODY) {
   if (!/^application\/json\b/.test(String(req.headers['content-type'] || ''))) { json(res, 415, { ok: false, error: 'json' }); return; }
-  let body = '';
+  const chunks = [];
+  let size = 0;
   let over = false;
-  req.setEncoding('utf8');
   req.on('data', chunk => {
     if (over) return;
-    body += chunk;
-    if (body.length > max) { over = true; json(res, 413, { ok: false, error: 'too big' }); req.destroy(); }
+    size += chunk.length; // bytes: max is a byte limit
+    if (size > max) { over = true; refuse(req, res, 'too big'); return; }
+    chunks.push(chunk);
   });
   req.on('end', () => {
     if (over) return;
+    const body = Buffer.concat(chunks).toString('utf8');
     let msg;
     try { msg = JSON.parse(body || '{}'); } catch { json(res, 400, { ok: false, error: 'json' }); return; }
     then(msg);

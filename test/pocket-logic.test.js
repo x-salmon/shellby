@@ -176,6 +176,9 @@ test('words: durations, tokens, a typed code', () => {
   assert.equal(L.duration(42), '42s');
   assert.equal(L.duration(252), '4m 12s');
   assert.equal(L.duration(3 * 3600 + 120), '3h 02m');
+  // Rounded before the minute test: never "60s" or "1m 60s".
+  assert.equal(L.duration(59.6), '1m 00s');
+  assert.equal(L.duration(119.6), '2m 00s');
   assert.equal(L.tokens(23100), '23.1k tokens');
   assert.equal(L.formatCode('k7q2m9xd'), 'K7Q2-M9XD');
   assert.equal(L.formatCode('k7-q2'), 'K7Q2');

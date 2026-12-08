@@ -171,7 +171,7 @@ class ClaudeUpdates extends EventEmitter {
   start() {
     if (this.timer) return;
     this.first = setTimeout(() => this.tick(), FIRST_TICK_MS);
-    this.timer = setInterval(() => this.tick(), TICK_MS);
+    this.timer = setInterval(() => { Promise.resolve(this.tick()).catch(() => {}); }, TICK_MS); // tick handles its own errors; this keeps a slip from going unhandled
     this.first.unref?.();
     this.timer.unref?.();
   }
