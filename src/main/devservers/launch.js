@@ -127,13 +127,18 @@ function launch({ app, commandLine, cwd, env, logFile }) {
     }
     return null;
   } catch (e) {
-    console.warn('[shellby] dev server launch failed:', e.message);
+    noteFailure(logFile, e);
     return null;
   } finally {
     // The child has its own copies now.
     if (log !== INVALID_HANDLE) a.CloseHandle(log);
     if (nul !== INVALID_HANDLE) a.CloseHandle(nul);
   }
+}
+
+/** Why it didn't start, written where you read the server's output. */
+function noteFailure(logFile, err) {
+  try { fs.appendFileSync(logFile, `\nShellby couldn't start this: ${err?.message || err}\n`); } catch { /* no log to write to */ }
 }
 
 /**
@@ -146,11 +151,11 @@ function launchPosix({ commandLine, cwd, env, logFile }) {
   try {
     log = fs.openSync(logFile, 'a');
     const child = spawn('/bin/sh', ['-c', commandLine], { cwd, env, detached: true, stdio: ['ignore', log, log] });
-    child.on('error', e => console.warn('[shellby] dev server launch failed:', e.message));
+    child.on('error', e => noteFailure(logFile, e));
     child.unref();
     return child.pid ? { pid: child.pid } : null;
   } catch (e) {
-    console.warn('[shellby] dev server launch failed:', e.message);
+    noteFailure(logFile, e);
     return null;
   } finally {
     if (log !== INVALID_HANDLE) fs.closeSync(log); // the child has its own

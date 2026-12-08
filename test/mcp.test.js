@@ -830,3 +830,33 @@ test('the server must have the crab token for the project tools and the journal'
     fs2.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('an answer from the app too long to read is an error, not "Done."', async () => {
+  const http = require('node:http');
+  const os = require('node:os');
+  const tmp = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'mcp-big-')));
+  // A page's data, as long as the app's cap allows and then some.
+  const app = http.createServer((req, res) => { req.resume(); res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ text: 'x'.repeat(2 * 1024 * 1024) })); });
+  await new Promise(r => app.listen(0, '127.0.0.1', r));
+  const port = app.address().port;
+  fs.writeFileSync(path.join(tmp, `shellby-hooks-${port}`), '');
+  try {
+    // stdin stays open until the answer is in: closing it stops the server mid-call.
+    const child = spawn(process.execPath, [SERVER], { stdio: ['pipe', 'pipe', 'pipe'], env: { ...process.env, SHELLBY_PORT: String(port), TEMP: tmp, TMP: tmp, TMPDIR: tmp, SHELLBY_CRAB_TOOLS: '' } });
+    const r = await new Promise((resolve, reject) => {
+      const timer = setTimeout(() => { child.kill(); reject(new Error('no answer')); }, 10000);
+      let out = '';
+      child.stdout.setEncoding('utf8');
+      child.stdout.on('data', c => {
+        out += c;
+        for (const line of out.split(/\r?\n/)) {
+          try { const m = JSON.parse(line); if (m.id === 2) { clearTimeout(timer); child.stdin.end(); resolve(m.result); } } catch { /* partial */ }
+        }
+      });
+      const ask = { jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'say', arguments: { text: 'hi' } } };
+      child.stdin.write([INIT, ask].map(m => JSON.stringify(m)).join(String.fromCharCode(10)) + String.fromCharCode(10));
+    });
+    assert.equal(r.isError, true);
+    assert.match(r.content[0].text, /too long/);
+  } finally { app.close(); fs.rmSync(tmp, { recursive: true, force: true }); }
+});

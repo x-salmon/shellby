@@ -383,8 +383,11 @@ window.addEventListener('drop', async e => {
   dragDepth = 0;
   setDropping(false);
   // A picture with no file behind it (dragged out of a browser) is saved first.
-  const { paths } = await window.shellby.attachFiles([...(e.dataTransfer?.files || [])]);
-  if (paths.length) api.drop(paths);
+  let got;
+  try { got = await window.shellby.attachFiles([...(e.dataTransfer?.files || [])]); } catch { got = { paths: [], error: 'failed' }; }
+  if (got.paths.length) api.drop(got.paths);
+  // Nothing made it: say so in his bubble rather than doing nothing.
+  else if (got.error) { say = { text: 'can’t take that', occasion: 'drop', until: Date.now() + 4000 }; paintBody(); }
 });
 
 // The focus countdown in his bubble ticks on its own between state updates.

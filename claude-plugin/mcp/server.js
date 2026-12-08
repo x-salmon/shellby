@@ -24,6 +24,7 @@
 // accounts on this PC can reach the port, but can't read that file).
 'use strict';
 
+const MAX_REPLY = 1024 * 1024; // what the plugin reads of one answer from the app
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -470,12 +471,15 @@ function callApp(action, args, timeoutMs = TIMEOUT_MS) {
     }, res => {
       const chunks = [];
       let size = 0;
-      res.on('data', c => { size += c.length; if (size < 64 * 1024) chunks.push(c); });
+      // Big enough for a page's data (60,000 characters, escaped twice over).
+      res.on('data', c => { size += c.length; if (size <= MAX_REPLY) chunks.push(c); });
       res.on('end', () => {
         if (res.statusCode === 404) {
           resolve({ ok: false, error: 'This Shellby is too old to be driven from Claude Code. Update it and try again.' });
           return;
         }
+        // A reply cut short can't be read: say so, never a hollow "Done."
+        if (size > MAX_REPLY) { resolve({ ok: false, error: 'Shellby’s answer was too long to read. Ask for less and try again.' }); return; }
         let payload = null;
         try { payload = JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch { /* no body */ }
         if (res.statusCode >= 200 && res.statusCode < 300) resolve({ ok: true, text: payload?.text || 'Done.' });

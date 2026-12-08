@@ -152,7 +152,9 @@ function createAskpass({ dir, ask, log = () => {}, compiler = findCompiler(), pl
       /** @type {string | null} */
       let answer = null;
       try { answer = await ask({ prompt, kind: kindOf(prompt) }); } catch (err) { log(`askpass: ${err.message}`); }
-      // A line break would end the answer early for ssh: never part of one.
+      // A pasted passphrase often brings its line break along: drop one at the end.
+      if (typeof answer === 'string') answer = answer.replace(/\r?\n$/, '');
+      // A line break inside would end the answer early for ssh: never part of one.
       done(200, typeof answer === 'string' && !/[\r\n]/.test(answer) ? `1\n${answer}` : '0');
     });
   }

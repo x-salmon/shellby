@@ -223,19 +223,33 @@ function createPocketExtras(d, { allowed, tabRoot, now = Date.now }) {
     return ok({ dir: p.rel, entries: list, more: Math.max(0, entries.length - MAX_LIST), root: path.win32.basename(p.root) });
   }
 
+  /** The length of buf without a UTF-8 character cut off at its end. */
+  function utf8Whole(buf) {
+    let i = buf.length;
+    let back = 0;
+    while (i > 0 && back < 4 && (buf[i - 1] & 0xc0) === 0x80) { i--; back++; } // continuation bytes
+    if (i === 0) return buf.length;
+    const lead = buf[i - 1];
+    const need = lead >= 0xf0 ? 4 : lead >= 0xe0 ? 3 : lead >= 0xc0 ? 2 : 1;
+    return need > back + 1 ? i - 1 : buf.length;
+  }
+
   function readFile({ tabId, file }) {
     const p = placeOf(tabId, file);
     if (p.error) return no(p.error);
     let st;
     try { st = fs.statSync(p.full); } catch { return no('That file has gone.'); }
     if (!st.isFile()) return no('That isn’t a file.');
-    const fd = fs.openSync(p.full, 'r');
+    let fd;
+    try { fd = fs.openSync(p.full, 'r'); } catch (e) { return no(e.code === 'ENOENT' ? 'That file has gone.' : 'That file is in use, so it can’t be read right now.'); }
     let buf;
     try {
       if (!fs.fstatSync(fd).isFile()) return no('That isn’t a file.');
-      buf = Buffer.alloc(Math.min(st.size, MAX_READ));
-      fs.readSync(fd, buf, 0, buf.length, 0);
-    } finally { fs.closeSync(fd); }
+      const room = Buffer.alloc(Math.min(st.size, MAX_READ));
+      buf = room.subarray(0, fs.readSync(fd, room, 0, room.length, 0)); // only what was read
+    } catch { return no('That file is in use, so it can’t be read right now.'); } finally { fs.closeSync(fd); }
+    // A cut at MAX_READ can split a character: drop its first bytes.
+    if (st.size > MAX_READ) buf = buf.subarray(0, utf8Whole(buf));
     if (buf.includes(0)) return no('That file isn’t text, so it shows at the desk.');
     return ok({ file: p.rel, text: buf.toString('utf8'), truncated: st.size > MAX_READ, size: st.size });
   }

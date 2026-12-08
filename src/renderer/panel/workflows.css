@@ -47,7 +47,7 @@ body[data-view="workflows"] .view-workflows {
 /* ---------------------------------------------------------------- list rows
    Shared by Workflows and Routines (routines.js): a tile for what starts it,
    the name (click to edit), one status line, then the actions and the switch. */
-.ar-list, .wf-list, .routine-list {
+.wf-list, .routine-list {
   list-style: none; padding: 0; display: grid; gap: 6px;
   /* A long name or description must shorten, not push the actions off the panel. */
   grid-template-columns: minmax(0, 1fr);

@@ -489,11 +489,8 @@ body:not(.newcomer) .newcomer-only { display: none; }
 .icon-btn.pin.on svg path { fill: currentColor; }
 
 /* Cost in every conversation, against the costliest listed; amber when it isn't earning it. */
-.tool-meter { display: flex; align-items: center; gap: 8px; min-width: 0; margin-top: 1px; font: 500 var(--fs-10-5)/14px var(--font-mono); color: var(--sand-faint); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .cost-bar { flex: none; width: 64px; height: 4px; border-radius: 2px; background: var(--abyss); overflow: hidden; }
 .cost-bar i { display: block; width: var(--w, 0%); height: 100%; border-radius: inherit; background: var(--glass); opacity: .75; }
-.tool-meter.idle .cost-bar i { background: var(--amber); opacity: .9; }
-.tool-meter.idle .meter-uses { color: var(--amber); }
 
 .tool-detail { display: grid; gap: 7px; padding: 0 12px 11px; animation: tool-open .18s var(--ease-out); }
 @keyframes tool-open { from { opacity: 0; transform: translateY(-3px); } }
@@ -650,8 +647,7 @@ body:not(.newcomer) .newcomer-only { display: none; }
 .setup-intro p { flex: 1; margin: 0; font-size: var(--fs-12-5); line-height: 1.45; color: var(--sand-dim); }
 .setup-intro .btn { flex: none; }
 .setup-warn { margin: 0 0 10px; padding: 8px 10px; border-radius: var(--r-sm); border: 1px solid rgba(255, 196, 92, .35); color: var(--amber); font-size: var(--fs-12-5); overflow-wrap: anywhere; }
-.matcher-pill { flex: none; font: 600 var(--fs-10-5)/16px var(--font-mono); padding: 0 6px; border-radius: 99px; background: var(--abyss); border: 1px solid var(--line-soft); color: var(--glass); max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.hook-cmd, .mem-where code { font: var(--fs-11-5) var(--font-mono); color: var(--sand-dim); overflow-wrap: anywhere; }
+.mem-where code { font: var(--fs-11-5) var(--font-mono); color: var(--sand-dim); overflow-wrap: anywhere; }
 .mem-title { font-size: var(--fs-13-5); color: var(--sand); }
 .setup-form { display: grid; gap: 10px; padding: 12px; border: 1px solid var(--line); border-radius: var(--r); background: var(--reef); }
 .setup-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
@@ -661,7 +657,6 @@ body:not(.newcomer) .newcomer-only { display: none; }
 /* the global textarea rule is sized for the composer; an editor needs room */
 .setup-form textarea.mem-text { min-height: 200px; max-height: none; height: 30vh; resize: vertical; tab-size: 2; }
 .field-hint { font-weight: 400; font-size: var(--fs-11-5); color: var(--sand-faint); line-height: 1.4; }
-.setup-pair > .field-label { flex: 1; }
 .setup-status { flex: 1; margin: 0; font-size: var(--fs-12); color: var(--sand-faint); }
 .setup-status.err { color: var(--danger); }
 .setup-actions { justify-content: flex-end; }

@@ -198,6 +198,7 @@ async function launch(plans, spawn) {
       child.once('error', () => resolve(false));
     });
     if (!started) continue;
+    child.on('error', () => {}); // a late error must not reach the main process uncaught
     child.unref?.();
     return { ok: true, shell: plan.shell };
   }

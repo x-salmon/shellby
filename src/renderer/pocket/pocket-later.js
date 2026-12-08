@@ -199,6 +199,6 @@
 
     if (outbox().length) later();
 
-    return { send, flush, outboxCard, onOutbox, outboxCount: () => outbox().length, savedRow, speakButton, heard, hush, heldTools };
+    return { send, flush, outboxCard, onOutbox, savedRow, speakButton, heard, heldTools };
   };
 })(window);
