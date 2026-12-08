@@ -192,10 +192,8 @@ async function cdp(url) {
     await send('Emulation.clearDeviceMetricsOverride');
     await wait(300);
 
-    await ev("document.querySelector('#timeView [data-goto-view=\"history\"]').click()");
-    await wait(300);
-    check(await ev("document.body.dataset.view") === 'history', 'Conversations goes to History');
-    check(await ev("document.querySelector('[data-view-btn=\"history\"].dock-btn').getAttribute('aria-current')") === 'page', 'the History dock button stays lit on both');
+    check(await ev("document.querySelector('.dock [data-view-btn=\"time\"]').getAttribute('aria-current')") === 'page', 'Time has its own lit dock button');
+    check(await ev("!document.querySelector('#timeView .auto-switch, #historyView .auto-switch')"), 'History and Time no longer share a switcher');
 
     // The timesheet PDF, rendered by the main process exactly as Save PDF does.
     const targets = await (await fetch(`http://127.0.0.1:${INSPECT}/json/list`)).json();

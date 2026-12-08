@@ -20,6 +20,7 @@ const ROOMS = Object.freeze([
   // Open from the start: its Logbook is the one place that says what to do next (logbook.js).
   { id: 'trophies', tasks: 0, in: 'wardrobe', name: 'Trophies', text: 'What you two have done together, and the Logbook: what’s going on and what to do next.' },
   { id: 'history', tasks: 1, name: 'History', text: 'Every conversation you two have had, to pick back up any time.' },
+  { id: 'time', tasks: 1, name: 'Time', text: 'Hours on each project, focus sessions and timesheets for invoices.' },
   { id: 'projects', tasks: 1, name: 'Projects', text: 'Every repo you work in on one page, with its dev server a click away.' },
   { id: 'notes', tasks: 1, name: 'Notes', text: 'Ideas to plan, build or ask Claude about, for each project and in one General list.' },
   { id: 'finds', game: true, tasks: 2, in: 'wardrobe', name: 'Finds', text: 'Things he digs up on the desk while you work, to keep on a shelf.' },
@@ -37,7 +38,7 @@ const ROOMS = Object.freeze([
 ]);
 const IDS = new Set(ROOMS.map(r => r.id));
 // The bar's tool screens: open from the start for someone who already uses Claude Code.
-const TOOL_ROOMS = Object.freeze(['history', 'projects', 'notes', 'health', 'toolbox', 'workflows', 'pages']);
+const TOOL_ROOMS = Object.freeze(['history', 'time', 'projects', 'notes', 'health', 'toolbox', 'workflows', 'pages']);
 const ALL = Object.freeze({ tasks: 0, open: [], all: true, core: true, fresh: [] });
 
 const count = n => Math.max(0, Math.floor(Number(n) || 0));
@@ -56,9 +57,12 @@ const CARDS_SINCE_CORE = Object.freeze(['reef', 'mastery']);
 function normalizeRooms(v) {
   if (!v || typeof v !== 'object') return null;
   const before = v.core === undefined;
+  const open = Array.isArray(v.open) ? v.open : [];
+  // Time was a tab of History before it had its own door: whoever has History has it.
+  const timeWithHistory = open.includes('history') ? ['time'] : [];
   return {
     tasks: count(v.tasks),
-    open: known([...(Array.isArray(v.open) ? v.open : []), ...(before ? CARDS_SINCE_CORE : [])]),
+    open: known([...open, ...timeWithHistory, ...(before ? CARDS_SINCE_CORE : [])]),
     all: !!v.all,
     core: before || !!v.core,
     fresh: known(v.fresh),
