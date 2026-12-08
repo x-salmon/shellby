@@ -841,7 +841,7 @@ button.rq-title:hover, button.rq-title:focus-visible { color: var(--glass); text
 /* ================================================================ queued messages */
 .queued { display: grid; gap: 4px; margin: 0 0 8px; }
 .queue-item {
-  display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 8px;
+  display: grid; grid-template-columns: auto 1fr auto auto; align-items: center; gap: 8px;
   padding: 4px 4px 4px 9px; border-radius: var(--r-sm);
   background: var(--reef); border: 1px dashed var(--line);
   animation: fadein .18s var(--ease-out);
@@ -857,6 +857,8 @@ button.rq-title:hover, button.rq-title:focus-visible { color: var(--glass); text
 .queue-item.taken .queue-tag { color: var(--sand-dim); }
 .queue-item.taken .queue-text { cursor: default; color: var(--sand-dim); }
 .queue-x { width: 24px; height: 24px; }
+/* Send now: stop the turn and send this one (tab-queue.js rushQueued). */
+.queue-now { height: 24px; padding: 0 8px; font-size: var(--fs-12); }
 .queue-paused { display: flex; align-items: center; gap: 8px; font-size: var(--fs-12); color: var(--amber); }
 .queue-paused .slim-btn { height: 26px; margin-left: auto; }
 /* The merge window: a message typed while idle waits a moment for company (tab-queue.js). */
