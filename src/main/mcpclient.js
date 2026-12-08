@@ -238,7 +238,7 @@ function httpSession(def, { env, fetchImpl = fetch, signal } = {}) {
     // Ending the session is a courtesy: the server times it out anyway.
     close() {
       if (!session) return;
-      fetchImpl(url.href, { method: 'DELETE', headers: { ...base, 'Mcp-Session-Id': session }, signal: AbortSignal.timeout(5000) }).catch(() => {});
+      fetchImpl(url.href, { method: 'DELETE', headers: { ...base, 'Mcp-Session-Id': session }, signal: AbortSignal.timeout(5000), redirect: 'error' }).catch(() => {});
     },
   };
 }

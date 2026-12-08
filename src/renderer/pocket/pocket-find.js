@@ -193,7 +193,12 @@
         asked = true;
         list.replaceChildren(h('div', { class: 'loading small' }, D.crab({ px: 2.5, state: 'working' }), h('p', { text: 'Reading the branch…' })));
         const r = await N.post('branch', { tabId }, { timeoutMs: 60000 });
-        if (!r.ok) { list.replaceChildren(h('div', { class: 'empty' }, h('p', { text: r.error || 'Your PC didn’t answer.' }))); return; }
+        if (!r.ok) {
+          const again = h('button', { type: 'button', class: 'btn ghost slim', text: 'Try again' });
+          again.addEventListener('click', () => { if (live()) load(); });
+          list.replaceChildren(h('div', { class: 'empty' }, h('p', { text: r.error || 'Your PC didn’t answer.' }), again));
+          return;
+        }
         head.replaceChildren(h('h2', { class: 'tab-title', text: t?.title || 'Everything' }),
           h('p', { class: 'muted' }, h('span', { class: 'mono', text: r.branch }), ` against ${r.base} · `, h('span', { class: 'add', text: `+${r.added}` }), ' ', h('span', { class: 'del', text: `−${r.removed}` }), ` · ${L.plural(r.files.length + (r.more || 0), 'file')}`),
           h('p', { class: 'muted small', text: 'Everything Bring it home would bring: every turn, and anything left uncommitted.' }));
@@ -242,7 +247,7 @@
     async function commitBody(tabId, sha, body) {
       body.replaceChildren(h('p', { class: 'muted small pad', text: 'Loading…' }));
       const r = await N.post('commits', { tabId, sha }, { timeoutMs: 60000 });
-      if (!r.ok) { body.replaceChildren(h('p', { class: 'warn small pad', text: r.error || "Couldn't read that commit." })); return; }
+      if (!r.ok) { body.replaceChildren(h('p', { class: 'warn small pad', text: r.error || "Couldn't read that commit." })); return false; }
       const kept = r.hidden ? h('p', { class: 'muted small pad', text: `${L.plural(r.hidden, 'file')} that may hold secrets stay on your PC.` }) : null;
       if (!r.files.length) { body.replaceChildren(kept || h('p', { class: 'muted small pad', text: 'No file changes.' })); return; }
       if (typeof r.patch === 'string') { patchInto(body, r); if (kept) body.append(kept); return; }
@@ -264,6 +269,7 @@
       }
       if (r.more) body.append(h('p', { class: 'muted small pad', text: `And ${r.more} more on your PC.` }));
       if (kept) body.append(kept);
+      return true;
     }
 
     function commitsScreen(tabId) {
@@ -280,7 +286,13 @@
         asked = true;
         list.replaceChildren(h('div', { class: 'loading small' }, D.crab({ px: 2.5, state: 'working' }), h('p', { text: 'Reading the commits…' })));
         const r = await N.post('commits', { tabId }, { timeoutMs: 60000 });
-        if (!r.ok) { list.replaceChildren(h('div', { class: 'empty' }, h('p', { text: r.error || 'Your PC didn’t answer.' }))); return; }
+        if (!r.ok) {
+          // Asked once per visit; this is how to ask again once the PC is back.
+          const again = h('button', { type: 'button', class: 'btn ghost slim', text: 'Try again' });
+          again.addEventListener('click', () => { if (live()) load(); });
+          list.replaceChildren(h('div', { class: 'empty' }, h('p', { text: r.error || 'Your PC didn’t answer.' }), again));
+          return;
+        }
         head.replaceChildren(h('h2', { class: 'tab-title', text: t?.title || 'Commits' }),
           h('p', { class: 'muted' }, h('span', { class: 'mono', text: r.branch }), ` since it left ${r.base} · ${L.plural(r.commits.length, 'commit')}${r.more ? '+' : ''}`),
           h('p', { class: 'muted small', text: 'Only what’s committed. See everything shows uncommitted work too.' }));
@@ -291,7 +303,11 @@
           const det = h('details', { class: 'file commit' },
             h('summary', {}, h('span', { class: 'mono commit-sha', text: c.short }), h('span', { class: 'commit-subject', text: c.subject || '(no message)' }), h('span', { class: 'muted small', text: c.at ? L.ago(c.at) : '' })),
             body);
-          det.addEventListener('toggle', () => { if (det.open && !det.classList.contains('loaded')) { det.classList.add('loaded'); commitBody(tabId, c.sha, body); } });
+          det.addEventListener('toggle', async () => {
+            if (!det.open || det.classList.contains('loaded')) return;
+            det.classList.add('loaded'); // no second fetch while this one runs
+            if ((await commitBody(tabId, c.sha, body)) === false) det.classList.remove('loaded'); // reopening tries again
+          });
           list.append(det);
         }
         if (r.more) list.append(h('p', { class: 'muted small pad', text: 'Older ones are on your PC.' }));

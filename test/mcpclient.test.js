@@ -142,3 +142,20 @@ test('tool results are read into text and data', () => {
   assert.deepEqual(client.readResult({ structuredContent: { n: 1 }, isError: true }), { text: '', json: { n: 1 }, isError: true });
   assert.deepEqual(client.sseMessages('data: {"a":1}\n\ndata: nope\n\n: comment\n\ndata: {"b":\ndata: 2}\n\n'), [{ a: 1 }, { b: 2 }]);
 });
+
+test('ending a session never follows a redirect with your headers', async () => {
+  const seen = [];
+  const fetchImpl = async (url, init) => {
+    seen.push(init);
+    if (init.method === 'DELETE') return new Response(null, { status: 204 });
+    const body = JSON.parse(init.body);
+    if (!body.id) return new Response(null, { status: 202 });
+    const result = body.method === 'initialize' ? { protocolVersion: '2025-03-26' } : { content: [{ type: 'text', text: '{}' }] };
+    return new Response(JSON.stringify({ jsonrpc: '2.0', id: body.id, result }), { status: 200, headers: { 'Content-Type': 'application/json', 'Mcp-Session-Id': 's1' } });
+  };
+  await client.callTool({ type: 'http', url: 'https://mcp.example/mcp', headers: { 'X-API-Key': 'k' } }, 'go', {}, { env: {}, fetchImpl, timeoutMs: 5000 }).catch(() => {});
+  await new Promise(r => setTimeout(r, 10));
+  const del = seen.find(s => s.method === 'DELETE');
+  assert.ok(del, 'the session is ended');
+  assert.equal(del.redirect, 'error');
+});

@@ -50,9 +50,10 @@
 
   function duration(seconds) {
     if (!Number.isFinite(seconds) || seconds < 0) return '';
-    if (seconds < 60) return `${Math.max(1, Math.round(seconds))}s`;
-    const m = Math.floor(seconds / 60);
-    if (m < 60) return `${m}m ${String(Math.round(seconds % 60)).padStart(2, '0')}s`;
+    const whole = Math.round(seconds); // rounded before the minute test: never "1m 60s"
+    if (whole < 60) return `${Math.max(1, whole)}s`;
+    const m = Math.floor(whole / 60);
+    if (m < 60) return `${m}m ${String(whole % 60).padStart(2, '0')}s`;
     return `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, '0')}m`;
   }
 
