@@ -92,6 +92,7 @@
     SB.renderPanes();
     SB.trailFollow?.(); // the trail shows the conversation you're in (trail.js)
     SB.filesFollow?.(); // and so does All files (files-dock.js)
+    SB.planFollow?.(); // and the Plan (plan-dock.js)
     input.value = tab.draft || '';
     autosize();
     renderAttachments();
@@ -300,6 +301,7 @@
     outline: tab => SB.openOutline?.(tab),     // outline.js
     trail: () => SB.toggleDrawer?.('trail', { focus: true }), // trail.js: the File manager on its Trail tab
     files: () => SB.toggleDrawer?.('files', { focus: true }), // and on All files (files-dock.js)
+    plan: () => SB.toggleDrawer?.('plan', { focus: true }), // and on the Plan (plan-dock.js)
     problems: tab => SB.openProblems?.(tab),   // problems.js
   };
 

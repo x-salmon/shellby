@@ -90,7 +90,12 @@
   // in All files when you typed it (files-select.js); a message Shellby composed carries none.
   // opts.fromQueue: the queue sending it by itself, which isn't you back at the PC (Keep warm).
   async function sendNow(tab, text, attachments, opts) {
-    const r = await api.sendTask(tab.id, text, attachments, opts);
+    // What you changed in the Plan beside the chat goes along once, unseen in the chat (plan-dock.js).
+    // Not with a command (/…) or a shell line (!…), which Claude never reads as a message.
+    const toClaude = !text.startsWith('/') && (!text.startsWith('!') || text.startsWith('!!'));
+    const steer = toClaude ? SB.planSteer?.(tab) : null;
+    const r = await api.sendTask(tab.id, text, attachments, steer ? { ...opts, planNote: steer.text } : opts);
+    if (r.ok && steer) SB.planTold?.(tab, steer.told);
     if (!r.ok) {
       // Out in a terminal: the way back is one click from the refusal. Not set
       // up (or signed out): the toast takes you to the fix.
