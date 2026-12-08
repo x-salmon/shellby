@@ -7,6 +7,7 @@ const { installFakeElectron, createFakeIpc, FakeBrowserWindow } = require('./hel
 
 const electron = installFakeElectron();
 electron.app.on = () => {}; // registerPanelIpc listens for the app's own events too
+electron.app.getVersion = () => '0.0.0'; // and app:bootstrap says which version is running
 const { grownBounds, shrunkBounds, wirePanel, ROOMY } = require('../src/main/wiring/panel');
 const { registerPanelIpc } = require('../src/main/ipc/panel');
 
@@ -147,6 +148,42 @@ test('panel:fit: only the panel, only a sensible size, passed through untouched'
   assert.deepEqual(await ipc.invoke('panel:fit', { width: 1300, height: 760 }), { ok: false, grew: false });
   await assert.rejects(ipc.invokeAs(ipc.senders.critter, 'panel:fit', { width: 1300, height: 760 }));
   assert.equal(asked.length, 1);
+});
+
+// The least of main's `shared` that app:bootstrap reads: no tabs to restore, and
+// every view it gathers empty.
+function bootstrapHarness(extra) {
+  const ipc = createFakeIpc();
+  const none = () => null;
+  const d = {
+    CAPTURE: false, FAKE_CLI: false, claudeStatus: null, welcomeTrophies: [], startView: null,
+    manager: { tabs: new Map(), summary: [] }, config: { get: none }, history: { get: none, list: () => [], load: () => [] },
+    heldList: () => [], isPoppedOut: () => false, panelSettings: () => ({}), activeSkin: none, allSkins: () => [],
+    outfit: none, xpView: none, homesView: none, stickersView: none, wardrobe: { view: none }, toolbox: { current: null },
+    pinnedTools: () => [], snippetList: () => [], routinesView: () => [], outlookView: none, currentCwd: none,
+    updateView: none, claudeUpdateView: none, claudeTricksPending: () => [], registryUrl: none,
+    ...extra,
+  };
+  registerPanelIpc(ipc.ipcMain, d);
+  return { ipc, d };
+}
+
+test('the panel boots on the boot-time Claude check, not a second one of its own', async () => {
+  const status = { installed: true, loggedIn: true, version: '2.1.300' };
+  let finish;
+  const { ipc, d } = bootstrapHarness({ statusAtBoot: new Promise(r => { finish = r; }) });
+  const booting = ipc.invoke('app:bootstrap');
+  finish(status);
+  const view = await booting;
+  assert.equal(view.status, status, 'the panel gets what the boot-time check found');
+  assert.equal(d.claudeStatus, status);
+  assert.equal(d.statusAtBoot, null, 'taken once: a reloaded panel checks afresh');
+});
+
+test('a fake-CLI run boots on the faked status, whatever the boot-time check found', async () => {
+  const { FAKE_STATUS } = require('../src/main/capture');
+  const { ipc } = bootstrapHarness({ FAKE_CLI: true, statusAtBoot: Promise.resolve({ installed: false }) });
+  assert.equal((await ipc.invoke('app:bootstrap')).status, FAKE_STATUS);
 });
 
 test('giving the room back says the size it went back to, so the page can wait for it', () => {

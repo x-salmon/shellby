@@ -274,6 +274,7 @@ const shared = {
 
   // ---- as he runs
   claudeStatus: /** @type {Awaited<ReturnType<typeof checkStatus>> | null} */ (null),
+  statusAtBoot: /** @type {Promise<unknown> | null} */ (null), // the boot-time check, until the panel's bootstrap takes it (ipc/panel.js)
   // Does the installed Claude Code take this flag? Its --help says (claude/cli.js helpFlags); the fake CLI takes anything.
   claudeSupports: flag => !!FAKE_CLI || !!shared.claudeStatus?.flags?.includes(flag),
   lastInit: null,                 // the newest init report from a conversation: its MCP list is refreshed from mcp_status
@@ -577,8 +578,10 @@ app.whenReady().then(() => {
   // Through recheckClaude (ipc/panel.js), like every later check: it notes the
   // sign-in the watch compares against, and Shellby opening on another account
   // than it closed on drops the meter's reading from the old one. Fake-CLI and
-  // screenshot runs get the faked status there.
-  shared.recheckClaude()
+  // screenshot runs get the faked status there. The panel's bootstrap waits on
+  // this same check (ipc/panel.js bootStatus) rather than running its own.
+  shared.statusAtBoot = shared.recheckClaude();
+  shared.statusAtBoot
     .then(() => { noteClaudeVersion(); refreshModels(); })
     .catch(err => log.warn('Claude CLI status check failed at boot', err?.message || String(err)))
     .finally(startScheduler);
