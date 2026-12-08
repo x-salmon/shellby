@@ -68,8 +68,8 @@ async function cdp(url) {
     const until = async (expr, ms = 15000) => { const end = Date.now() + ms; for (;;) { const v = await ev(expr); if (v || Date.now() > end) return v; await wait(200); } };
     await panelBooted(ev);
 
-    // The dock has it, with Ctrl+7.
-    check(await ev("document.querySelector('.dock [data-view-btn=\"projects\"]')?.getAttribute('aria-keyshortcuts') === 'Control+7'"), 'Projects is in the dock (Ctrl+7)');
+    // The dock has it, with Ctrl+8 (Time is Ctrl+7).
+    check(await ev("document.querySelector('.dock [data-view-btn=\"projects\"]')?.getAttribute('aria-keyshortcuts') === 'Control+8'"), 'Projects is in the dock (Ctrl+8)');
     await ev("SB.setView('projects')");
     // No remote, so the project is named for its folder.
     const name = path.basename(repo);
