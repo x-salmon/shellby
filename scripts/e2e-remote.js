@@ -180,6 +180,32 @@ function otherComputer() {
     check(await until("[...document.querySelectorAll('#queued .queue-item.held .queue-text')].some(b => b.textContent === 'carry on over there')"), 'Ctrl+Shift+Enter holds the message');
     check(await ev("Math.abs(SB.state.outlook.held[0].at - SB.outlookHere().limit.resetsAt) <= 5 * 60000"), "until homebox's reset");
     await shot('held-for-other-account');
+
+    // 8. A conversation on a computer that needs a password asks for it in
+    // Shellby's box too, as Check does, and goes on once it's given.
+    const answerAsk = async answer => {
+      if (!await until("!document.getElementById('rcAskSheet').hidden", 30000)) return false;
+      await ev(`(() => { document.getElementById('rcAskInput').value = ${JSON.stringify(answer)}; document.getElementById('rcAskForm').requestSubmit(); })()`);
+      return true;
+    };
+    // Not awaited here: it waits on the box this step answers.
+    await ev("void (window.__asksFolder = shellby.remoteAddFolder('asks', '~/code/app'))");
+    check(await answerAsk('right'), 'adding a folder on asks asks for its passphrase');
+    const asksFolder = await ev('window.__asksFolder');
+    check(!!asksFolder?.ok, `the folder on asks is added: ${JSON.stringify(asksFolder)}`);
+    await ev(`shellby.remoteWorkHere(${JSON.stringify(asksFolder?.anchor || '')}).then(r => SB.folderChanged(r))`);
+    await ev("SB.setView('chat')");
+    await ev('SB.newTab()');
+    check(await until("document.getElementById('folderLabel').textContent === 'asks: ~/code/app'"), `a new conversation opens in the folder on asks: ${await ev("document.getElementById('folderLabel').textContent")}`);
+    await ev(`(i => { i.value = 'edit made-on-asks.txt asked first'; i.dispatchEvent(new Event('input')); i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); })(SB.$('input'))`);
+    check(await until("!document.getElementById('rcAskSheet').hidden", 30000), 'a new conversation there asks for the passphrase in Shellby');
+    await shot('conversation-asks');
+    await answerAsk('right');
+    const asksFile = path.join(remoteHome, 'code', 'app', 'made-on-asks.txt');
+    const asksEnd = Date.now() + 30000;
+    while (Date.now() < asksEnd && !fs.existsSync(asksFile)) await wait(250);
+    check(fs.existsSync(asksFile), 'and with it given, Claude Code there does the work');
+    check(await until('!SB.activeTab().busy', 20000), 'that turn finished');
   } catch (e) {
     check(false, e.stack || e.message);
   } finally {
