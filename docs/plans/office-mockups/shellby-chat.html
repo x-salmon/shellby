@@ -1,0 +1,598 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Office mockups: Talking to Shellby</title>
+<link rel="stylesheet" href="../../../src/renderer/shared/tokens.css">
+<link rel="stylesheet" href="../../../src/renderer/shared/fonts.css">
+<link rel="stylesheet" href="kit/kit.css">
+<style>
+  /* ------------------------------------------------ shared chat primitives
+     The pieces every variant reuses: the tab row, the thread, Shellby's and
+     your messages, step rows, the escalation card, the composer. Per-variant
+     CSS is scoped under .v-a ... .v-g further down. */
+  :is(button, a, input, [tabindex]):focus-visible { outline: 2px solid var(--glass); outline-offset: 2px; }
+  .is-focus { outline: 2px solid var(--glass); outline-offset: 2px; }
+  button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+  .btn--sm { min-height: 28px; padding: 0 10px; font-size: var(--fs-12); }
+  .btn--ghost { background: transparent; border: 1px solid var(--line); color: var(--sand); }
+  .btn--amber { background: var(--amber); color: var(--ink); }
+  .link { color: var(--glass); font-weight: 700; text-decoration: none; }
+
+  .tabs { flex: none; display: flex; align-items: flex-end; gap: 4px; height: 42px; padding: 0 8px; border-bottom: 1px solid var(--line-soft); }
+  .tab { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 10px; border-radius: var(--r-sm) var(--r-sm) 0 0; font-weight: 700; font-size: var(--fs-12-5); color: var(--sand-dim); white-space: nowrap; }
+  .tab.on { color: var(--sand); background: var(--reef-2); box-shadow: inset 0 2px 0 var(--coral); }
+  .tab .x { margin-left: 4px; color: var(--sand-faint); font-weight: 400; }
+  .tab--plus { color: var(--sand-dim); font-size: var(--fs-16); font-weight: 400; padding: 0 8px; }
+  .tabs .spacer { flex: 1; }
+  .tab--pin::after { content: ""; width: 5px; height: 5px; border-radius: 50%; background: var(--glass); }
+
+  .ctx { flex: none; display: flex; align-items: center; gap: 10px; height: 36px; padding: 0 14px; border-bottom: 1px solid var(--line-soft); font-size: var(--fs-12); color: var(--sand-dim); }
+  .ctx .bar { width: 46px; height: 5px; border-radius: 3px; background: var(--reef-3); position: relative; overflow: hidden; }
+  .ctx .bar::after { content: ""; position: absolute; inset: 0; width: var(--w, 40%); background: var(--glass); }
+
+  .thread { display: flex; flex-direction: column; gap: 12px; padding: 14px 14px 10px; }
+  .me { align-self: flex-end; max-width: 84%; padding: 8px 12px; border-radius: var(--r-lg) var(--r-lg) var(--r-sm) var(--r-lg); background: var(--reef-2); color: var(--sand); }
+  .sh { display: grid; grid-template-columns: 30px 1fr; gap: 8px; align-items: start; }
+  .sh > i.crab { margin-top: 2px; }
+  .sh p { margin: 0 0 6px; }
+  .sh p:last-child { margin-bottom: 0; }
+  .sh .later { font-size: var(--fs-11); color: var(--sand-faint); margin-bottom: 4px; }
+
+  .steps { margin-left: 38px; padding-left: 10px; border-left: 2px solid var(--line); display: grid; gap: 7px; font-size: var(--fs-12-5); }
+  .step { display: grid; grid-template-columns: 14px 1fr; gap: 6px; align-items: baseline; color: var(--sand-dim); }
+  .step b { color: var(--sand); font-weight: 700; }
+  .step .ok { color: var(--glass); font-weight: 700; }
+  .step .live { color: var(--coral); }
+  .step .ask { color: var(--amber); font-weight: 700; }
+  .step .m { font-family: var(--font-mono); font-size: var(--fs-11); }
+
+  .who { position: relative; display: inline-block; line-height: 0; }
+  .dot { position: absolute; right: -3px; bottom: -3px; width: 9px; height: 9px; border-radius: 50%; border: 2px solid var(--ink); background: var(--sand-faint-deco); }
+  .dot--work { background: var(--coral); }
+  .dot--wait { background: var(--amber); }
+  .dot--ok { background: var(--glass); }
+
+  .emp { display: inline-flex; align-items: center; gap: 6px; padding: 2px 9px 2px 5px; border-radius: 999px; background: var(--reef-2); font-weight: 700; font-size: var(--fs-12); color: var(--sand); vertical-align: middle; }
+  .emp i.crab { line-height: 0; }
+
+  .esc { margin-left: 38px; border: 1px solid rgba(255, 193, 94, .45); border-radius: var(--r-lg); padding: 12px; background: var(--reef); display: grid; gap: 10px; }
+  .esc .head { display: grid; grid-template-columns: 46px 1fr; gap: 8px; align-items: center; }
+  .esc h4 { margin: 0; font: 600 var(--fs-16)/1.15 var(--font-pixel); color: var(--coral); }
+  .esc .sub { font-size: var(--fs-12); color: var(--sand-dim); }
+  .esc .box { background: var(--reef-2); border-radius: var(--r); padding: 8px 10px; font-size: var(--fs-12-5); }
+  .esc .box.m { font-family: var(--font-mono); font-size: var(--fs-11); line-height: 1.5; }
+  .esc .acts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .esc .acts .btn { min-height: 36px; }
+  .esc .keys { font-size: var(--fs-11-5); color: var(--sand-faint); }
+  kbd { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 4px; border: 1px solid var(--line); background: var(--reef-2); color: var(--sand); font: 700 var(--fs-11)/1 var(--font-body); }
+
+  .card { border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--reef); padding: 12px; display: grid; gap: 8px; }
+  .card.in-thread { margin-left: 38px; }
+  .card .row { display: flex; align-items: center; gap: 8px; }
+  .card .row .spacer { flex: 1; }
+  .card .name { font-weight: 700; }
+  .card .role { color: var(--sand-dim); font-size: var(--fs-12); }
+  .card .task { font-weight: 700; }
+  .card .quote { color: var(--sand); font-size: var(--fs-12-5); border-left: 2px solid var(--glass); padding-left: 10px; }
+  .card .acts { display: flex; gap: 8px; flex-wrap: wrap; }
+  .card--wait { border-color: rgba(255, 193, 94, .5); }
+  .card--ok { border-color: rgba(127, 214, 194, .45); }
+  .progress { height: 5px; border-radius: 3px; background: var(--reef-3); overflow: hidden; }
+  .progress i { display: block; height: 100%; width: var(--w, 50%); background: var(--coral); }
+  .progress--wait i { background: var(--amber); }
+  .progress--ok i { background: var(--glass); width: 100%; }
+
+  .composer { flex: none; padding: 8px 12px 6px; border-top: 1px solid var(--line-soft); }
+  .composer .status { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; font-size: var(--fs-12-5); color: var(--sand-dim); }
+  .composer .status::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--glass); }
+  .composer .status.wait::before { background: var(--amber); }
+  .composer .stop { margin-left: auto; display: inline-flex; gap: 6px; align-items: center; padding: 3px 8px; border: 1px solid var(--coral); border-radius: var(--r); color: var(--coral); font-weight: 700; }
+  .composer .input { display: flex; align-items: center; gap: 8px; min-height: 50px; padding: 8px 8px 8px 12px; border: 1.5px solid var(--line); border-radius: var(--r-lg); color: var(--sand-faint); }
+  .composer .input .clip { width: 14px; height: 16px; border: 1.5px solid var(--sand-faint-deco); border-radius: 4px; flex: none; }
+  .composer .input .text { flex: 1; }
+  .composer .input .send { width: 34px; height: 34px; border-radius: var(--r); background: var(--reef-2); display: grid; place-items: center; color: var(--sand-dim); flex: none; }
+  .composer .input .send::after { content: ""; width: 8px; height: 8px; border-left: 2px solid currentColor; border-top: 2px solid currentColor; transform: translateY(2px) rotate(45deg); }
+  .composer .input.hot { border-color: var(--glass); color: var(--sand); }
+  .composer .hint { display: flex; justify-content: space-between; gap: 10px; margin-top: 6px; font-size: var(--fs-11); color: var(--sand-faint); }
+
+  .chat-body { padding: 0; }
+  .ring { --p: 41; width: 34px; height: 34px; border-radius: 50%; background: conic-gradient(var(--glass) calc(var(--p) * 1%), var(--reef-3) 0); display: grid; place-items: center; position: relative; flex: none; }
+  .ring::before { content: ""; position: absolute; inset: 4px; border-radius: 50%; background: var(--ink); }
+  .ring span { position: relative; font: 700 var(--fs-11)/1 var(--font-body); color: var(--sand); }
+
+  /* ------------------------------------------------ A: quiet thread */
+  .v-a .thread { gap: 10px; }
+  .v-a .ctx .office { display: inline-flex; align-items: center; gap: 6px; }
+  .v-a .ctx .office b { color: var(--sand); }
+  .v-a .ctx .office .n { display: inline-flex; align-items: center; gap: 4px; }
+  .v-a .ctx .office .n::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--coral); }
+  .v-a .ctx .office .n.wait::before { background: var(--amber); }
+  .v-a .ctx .spend { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; }
+
+  /* ------------------------------------------------ B: crew strip */
+  .v-b .strip { flex: none; display: flex; align-items: center; gap: 2px; padding: 8px 10px 6px; border-bottom: 1px solid var(--line-soft); background: var(--reef); }
+  .v-b .strip button { display: grid; justify-items: center; gap: 3px; padding: 4px 5px 3px; border-radius: var(--r-sm); font-size: var(--fs-11); font-weight: 700; color: var(--sand-dim); }
+  .v-b .strip button.here { background: var(--reef-2); color: var(--sand); }
+  .v-b .strip button.away { color: var(--sand-faint); }
+  .v-b .strip button.away .who { opacity: .55; }
+  .v-b .strip .ring { margin-left: auto; }
+  .v-b .work { margin-left: 38px; }
+  .v-b .work .line { font-size: var(--fs-12-5); color: var(--sand-dim); }
+  .v-b .work .line b { color: var(--sand); }
+
+  /* ------------------------------------------------ C: side rail */
+  .v-c .split { flex: 1; min-height: 0; display: flex; }
+  .v-c .col { width: 460px; flex: none; display: flex; flex-direction: column; border-right: 1px solid var(--line-soft); min-height: 0; }
+  .v-c .col .p-body { padding: 0; }
+  .v-c .rail { flex: 1; overflow: auto; padding: 14px 16px; display: grid; gap: 14px; align-content: start; scrollbar-width: thin; }
+  .v-c .rail h3 { margin: 0; }
+  .v-c .rail h5 { margin: 0 0 6px; font-size: var(--fs-11-5); font-weight: 700; color: var(--sand-faint); }
+  .v-c .rail .head { display: flex; align-items: center; gap: 10px; }
+  .v-c .rail .head .company { color: var(--sand-dim); font-size: var(--fs-12); }
+  .v-c .rail .list { display: grid; gap: 6px; }
+  .v-c .rail .r { display: grid; grid-template-columns: 46px 1fr auto; gap: 8px; align-items: center; padding: 6px 8px; border-radius: var(--r); background: var(--reef); font-size: var(--fs-12-5); }
+  .v-c .rail .r .t { color: var(--sand-dim); font-size: var(--fs-12); }
+  .v-c .rail .r .t b { color: var(--sand); font-weight: 700; }
+  .v-c .rail .r.away .who { opacity: .55; }
+  .v-c .rail .r .dev { font-size: var(--fs-11); color: var(--sand-faint); }
+  .v-c .rail .since { display: grid; gap: 4px; font-size: var(--fs-12-5); color: var(--sand-dim); }
+  .v-c .rail .since li { list-style: none; display: grid; grid-template-columns: 26px 1fr; gap: 6px; align-items: center; }
+  .v-c .rail .since ul { margin: 0; padding: 0; display: grid; gap: 5px; }
+  .v-c .rail .spendbar { height: 8px; border-radius: 4px; background: var(--reef-3); overflow: hidden; display: flex; }
+  .v-c .rail .spendbar i { display: block; height: 100%; }
+  .v-c .rail .spendbar .pc { width: 29%; background: var(--glass); }
+  .v-c .rail .spendbar .lap { width: 12%; background: var(--glass); opacity: .5; }
+  .v-c .rail .legend { display: flex; gap: 12px; font-size: var(--fs-11-5); color: var(--sand-dim); margin-top: 4px; }
+  .v-c .rail .kb { display: flex; flex-wrap: wrap; gap: 6px; }
+  .v-c .rail .kb .chip { color: var(--sand); }
+
+  /* ------------------------------------------------ D: digest first */
+  .v-d .digest { border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--reef); padding: 12px; display: grid; gap: 10px; }
+  .v-d .digest .t { display: flex; align-items: baseline; gap: 8px; }
+  .v-d .digest .t .px-title { font-size: var(--fs-18); }
+  .v-d .digest .t .when { color: var(--sand-faint); font-size: var(--fs-11-5); }
+  .v-d .digest ul { margin: 0; padding: 0; display: grid; gap: 7px; }
+  .v-d .digest li { list-style: none; display: grid; grid-template-columns: 46px 1fr; gap: 8px; align-items: center; font-size: var(--fs-12-5); }
+  .v-d .digest li b { color: var(--sand); }
+  .v-d .digest li .ago { color: var(--sand-faint); }
+  .v-d .digest .foot { display: flex; align-items: center; gap: 8px; }
+  .v-d .digest .foot .spend { flex: 1; font-size: var(--fs-12); color: var(--sand-dim); }
+  .v-d .plan { margin-left: 38px; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--reef); padding: 10px 12px; display: grid; gap: 8px; }
+  .v-d .plan .t { display: flex; align-items: baseline; gap: 8px; }
+  .v-d .plan .t h4 { margin: 0; font: 600 var(--fs-15)/1.15 var(--font-pixel); }
+  .v-d .plan .t span { color: var(--sand-faint); font-size: var(--fs-11); margin-left: auto; }
+  .v-d .plan .item { display: grid; grid-template-columns: 18px 1fr auto; gap: 8px; align-items: center; font-size: var(--fs-12-5); }
+  .v-d .plan .item .box { width: 14px; height: 14px; border-radius: 4px; border: 1.5px solid var(--sand-faint-deco); display: grid; place-items: center; }
+  .v-d .plan .item.done .box { background: var(--glass); border-color: var(--glass); }
+  .v-d .plan .item.done .box::after { content: ""; width: 4px; height: 7px; border-right: 2px solid var(--ink); border-bottom: 2px solid var(--ink); transform: translateY(-1px) rotate(45deg); }
+  .v-d .plan .item.wait .box { border-color: var(--amber); }
+  .v-d .plan .item.wait .box::after { content: "!"; color: var(--amber); font: 700 var(--fs-11)/1 var(--font-body); }
+  .v-d .plan .item .owner { color: var(--sand-dim); }
+  .v-d .inline-acts { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+
+  /* ------------------------------------------------ E: nested sub-threads */
+  .v-e .sub { margin-left: 38px; border: 1px solid var(--line); border-left-width: 3px; border-radius: var(--r); background: var(--reef); }
+  .v-e .sub--wait { border-left-color: var(--amber); }
+  .v-e .sub--ok { border-left-color: var(--glass); }
+  .v-e .sub .h { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-bottom: 1px solid var(--line-soft); }
+  .v-e .sub .h .name { font-weight: 700; }
+  .v-e .sub .h .role { color: var(--sand-dim); font-size: var(--fs-12); }
+  .v-e .sub .h .spacer { flex: 1; }
+  .v-e .sub .h .open { color: var(--glass); font-size: var(--fs-12); font-weight: 700; }
+  .v-e .sub .body { padding: 10px; display: grid; gap: 8px; }
+  .v-e .sub .steps { margin-left: 0; border-left: 0; padding-left: 0; }
+  .v-e .sub .mini { border: 1px solid rgba(255, 193, 94, .45); border-radius: var(--r); padding: 10px; display: grid; gap: 8px; background: var(--ink); }
+  .v-e .sub .mini .q { font-weight: 700; }
+  .v-e .sub .mini .acts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .v-e .sub.collapsed .body { padding-top: 8px; }
+  .v-e .sub .toggle { color: var(--sand-dim); font-size: var(--fs-12); display: inline-flex; gap: 6px; align-items: center; }
+  .v-e .sub .toggle::before { content: ""; width: 0; height: 0; border-left: 5px solid currentColor; border-top: 4px solid transparent; border-bottom: 4px solid transparent; }
+
+  /* ------------------------------------------------ F: mention to delegate */
+  .v-f .emp.live { padding-right: 6px; }
+  .v-f .emp .st { font-size: var(--fs-11); font-weight: 700; padding: 1px 6px; border-radius: 999px; }
+  .v-f .emp .st.work { color: var(--coral); background: var(--coral-dim); }
+  .v-f .emp .st.wait { color: var(--amber); background: rgba(255, 193, 94, .16); }
+  .v-f .emp .st.ok { color: var(--glass); background: var(--glass-dim); }
+  .v-f .lines { margin-left: 38px; display: grid; gap: 6px; font-size: var(--fs-12-5); color: var(--sand-dim); }
+  .v-f .lines div { display: grid; grid-template-columns: auto 1fr; gap: 8px; align-items: center; }
+  .v-f .ask { margin-left: 38px; display: grid; grid-template-columns: 1fr auto auto; gap: 8px; align-items: center; padding: 8px 10px; border-radius: var(--r); border: 1px solid rgba(255, 193, 94, .45); background: var(--reef); font-size: var(--fs-12-5); }
+  .v-f .ask b { color: var(--amber); }
+  .v-f .free { display: flex; align-items: center; gap: 4px; padding: 0 0 8px; font-size: var(--fs-11); color: var(--sand-faint); }
+  .v-f .free .who { margin-left: 2px; }
+  .v-f .free .lbl { margin-right: 6px; }
+  .v-f .picker { position: absolute; left: 12px; right: 12px; bottom: 170px; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--reef); box-shadow: 0 16px 40px -20px rgba(0, 0, 0, .9); overflow: hidden; }
+  .v-f .picker .pt { padding: 8px 12px 4px; font-size: var(--fs-11); color: var(--sand-faint); }
+  .v-f .picker button { width: 100%; display: grid; grid-template-columns: 46px 1fr auto; gap: 8px; align-items: center; padding: 6px 12px; text-align: left; font-size: var(--fs-12-5); }
+  .v-f .picker button.sel { background: var(--reef-2); }
+  .v-f .picker button .n { font-weight: 700; }
+  .v-f .picker button .n span { font-weight: 400; color: var(--sand-dim); }
+  .v-f .picker button .st { font-size: var(--fs-11-5); color: var(--sand-dim); }
+  .v-f .picker button .st.ok { color: var(--glass); }
+  .v-f .picker button .st.wait { color: var(--amber); }
+  .v-f .composer .input .text .at { color: var(--glass); font-weight: 700; }
+  .v-f .composer .input .text .caret { display: inline-block; width: 1.5px; height: 14px; background: var(--sand); vertical-align: -2px; margin-left: 1px; }
+  .v-f .frame { position: relative; }
+
+  /* ------------------------------------------------ G: talk to Fig */
+  .v-g .emp-head { flex: none; display: grid; grid-template-columns: auto 1fr; gap: 10px; align-items: center; padding: 10px 14px; border-bottom: 1px solid var(--line-soft); background: var(--reef); }
+  .v-g .emp-head .nr { display: flex; align-items: center; gap: 8px; }
+  .v-g .emp-head .n { font: 600 var(--fs-17)/1.1 var(--font-pixel); }
+  .v-g .emp-head .r { color: var(--sand-dim); font-size: var(--fs-12-5); }
+  .v-g .emp-head .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+  .v-g .emp-head .acts { margin-left: auto; display: flex; gap: 6px; }
+  .v-g .emp-head .acts .btn { white-space: nowrap; }
+  .v-g .seen { flex: none; display: flex; align-items: center; gap: 8px; padding: 6px 14px; font-size: var(--fs-11-5); color: var(--sand-dim); border-bottom: 1px solid var(--line-soft); }
+  .v-g .seen i.crab { flex: none; }
+  .v-g .seen b { color: var(--sand); }
+  .v-g .fig { display: grid; grid-template-columns: 30px 1fr; gap: 8px; }
+  .v-g .fig p { margin: 0 0 6px; }
+  .v-g .fig p:last-child { margin: 0; }
+  .v-g .mail { margin-left: 38px; display: grid; gap: 4px; }
+  .v-g .mail div { display: grid; grid-template-columns: 1fr auto; gap: 8px; padding: 6px 10px; border-radius: var(--r-sm); background: var(--reef); font-size: var(--fs-12-5); }
+  .v-g .mail div b { font-weight: 700; }
+  .v-g .mail div span { color: var(--sand-dim); }
+  .v-g .mail div em { font-style: normal; color: var(--sand-faint); font-size: var(--fs-11-5); }
+  .v-g .noted { margin-left: 38px; display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-11-5); color: var(--sand-faint); }
+</style>
+</head>
+<body>
+<header class="gallery-head">
+  <h1>Talking to Shellby</h1>
+  <p>The orchestrator's conversation. You give Shellby a job, he splits it between employees, their progress shows up inline, results and escalations come back into the same thread, and the state of the whole office stays visible while you chat. The last variant is talking to an employee directly, with Shellby still in the loop. <a href="index.html">All features</a></p>
+</header>
+<main class="variants">
+
+  <!-- ============================================================ A -->
+  <section class="variant v-a" aria-labelledby="v-a-h">
+    <header>
+      <h2 id="v-a-h"><span class="letter">A</span>Quiet thread</h2>
+      <p>Fits the panel as it is today. Delegation is just more step rows, a result is a quoted block, and the escalation is the permission card you already know. The office's state is one line where the folder usually sits.</p>
+    </header>
+    <div class="frame frame--tall">
+      <div class="p-top"><i class="crab" data-px="2"></i><span class="mode">Ask</span><span class="spacer"></span><span class="ic"></span><span class="ic"></span></div>
+      <div class="tabs"><span class="tab on tab--pin"><i class="crab" data-px="1"></i>Shellby</span><span class="tab"><i class="crab" data-kind="coconut" data-px="1"></i>Cole</span><span class="tab"><i class="crab" data-kind="porcelain" data-px="1"></i>Pearl</span><span class="tab tab--plus">+</span><span class="spacer"></span><span class="tab">3 more</span></div>
+      <div class="ctx"><span class="office"><b>Office</b> <span class="n">3 working</span> <span class="n wait">1 needs you</span></span><span class="spend">41% of today <span class="bar" style="--w:41%"></span></span></div>
+      <div class="p-body chat-body">
+        <div class="thread">
+          <div class="me">Get the Brightline invoice out and find out why our blog traffic dipped.</div>
+          <div class="sh"><i class="crab" data-px="1"></i><div>
+            <p>Two jobs, two crabs. Cole has the invoice, Pearl is on the traffic dip. I'll tell you here the moment either one needs you.</p>
+          </div></div>
+          <div class="steps">
+            <div class="step"><span class="ok">&#10003;</span><span><b>Assigned Cole</b> Send invoice #1042 to Brightline Co.</span></div>
+            <div class="step"><span class="ok">&#10003;</span><span><b>Assigned Pearl</b> Why did blog traffic dip this week?</span></div>
+            <div class="step"><span class="live">&#9675;</span><span>Pearl is reading last week's Search Console export</span></div>
+            <div class="step"><span class="live">&#9675;</span><span>Cole has the draft open in Xero <span class="m">INV-1042</span></span></div>
+          </div>
+          <div class="card card--ok in-thread">
+            <div class="row"><span class="who"><i class="crab" data-kind="porcelain" data-px="2"></i><b class="dot dot--ok"></b></span><span class="name">Pearl</span><span class="role">Researcher</span><span class="spacer"></span><span class="chip chip--ok">Done in 4 min</span></div>
+            <div class="quote">Traffic is down 31% on last week. Two causes: the Pricing 2027 post lost its featured snippet on Tuesday, and Thursday's newsletter never went out. <a class="link" href="#">Her report</a></div>
+          </div>
+          <div class="esc">
+            <div class="head"><i class="crab" data-kind="coconut" data-px="2"></i><div><h4>Cole needs your OK</h4><div class="sub">Send an email through Gmail, as Cole (Bookkeeper)</div></div></div>
+            <div class="box">Invoice #1042 to Brightline Co. for <b>$2,400</b>, due in 14 days per <b>Invoice terms</b>. PDF attached.</div>
+            <div class="acts"><button class="btn btn--glass is-focus">Send invoice</button><button class="btn">Keep as draft</button></div>
+          </div>
+        </div>
+      </div>
+      <div class="composer">
+        <div class="status wait">Waiting for your OK on Cole's send<span class="stop">Stop <kbd>Esc</kbd></span></div>
+        <div class="input"><span class="clip"></span><span class="text">Give Shellby a task... (/ for commands, @ for an employee)</span><span class="send"></span></div>
+        <div class="hint"><span>I'll ask before anything leaves the studio</span><span>Enter to queue for his next step</span></div>
+      </div>
+      <nav class="p-dock"><span>Shellby</span><span class="on">Chat</span><span>Office</span><span>Automate</span><span>History</span><span>Notes</span></nav>
+    </div>
+  </section>
+
+  <!-- ============================================================ B -->
+  <section class="variant v-b" aria-labelledby="v-b-h">
+    <header>
+      <h2 id="v-b-h"><span class="letter">B</span>Crew strip and work cards</h2>
+      <p>A row of every crab sits under the tabs, so the office is always one glance away; the two in this conversation are lit. Each delegated job is one card that keeps updating in place, with a progress bar and the latest line, instead of a trail of steps.</p>
+    </header>
+    <div class="frame frame--tall">
+      <div class="p-top"><i class="crab" data-px="2"></i><span class="mode">Ask</span><span class="spacer"></span><span class="ic"></span><span class="ic"></span></div>
+      <div class="tabs"><span class="tab on tab--pin"><i class="crab" data-px="1"></i>Shellby</span><span class="tab"><i class="crab" data-kind="fiddler" data-px="1"></i>Fig</span><span class="tab tab--plus">+</span></div>
+      <div class="strip" aria-label="The office right now">
+        <button class="here"><span class="who"><i class="crab" data-kind="porcelain" data-px="2"></i><b class="dot dot--ok"></b></span>Pearl</button>
+        <button><span class="who"><i class="crab" data-kind="fiddler" data-px="2" data-busy></i><b class="dot dot--work"></b></span>Fig</button>
+        <button class="here"><span class="who"><i class="crab" data-kind="coconut" data-px="2"></i><b class="dot dot--wait"></b></span>Cole</button>
+        <button><span class="who"><i class="crab" data-kind="slate" data-px="2" data-busy></i><b class="dot dot--work"></b></span>Sprocket</button>
+        <button><span class="who"><i class="crab" data-kind="spider" data-px="2"></i><b class="dot"></b></span>Dune</button>
+        <button class="away"><span class="who"><i class="crab" data-kind="rose" data-px="2" data-busy></i><b class="dot dot--work"></b></span>Ruby</button>
+        <span class="ring" title="41% of today's budget"><span>41%</span></span>
+      </div>
+      <div class="p-body chat-body">
+        <div class="thread">
+          <div class="me">Get the Brightline invoice out and find out why our blog traffic dipped.</div>
+          <div class="sh"><i class="crab" data-px="1"></i><div><p>Two jobs. Cole takes the invoice, Pearl takes the traffic. Watch the cards; I'll speak up when one needs you.</p></div></div>
+          <div class="card card--wait work">
+            <div class="row"><span class="who"><i class="crab" data-kind="coconut" data-px="2"></i><b class="dot dot--wait"></b></span><span class="name">Cole</span><span class="role">Bookkeeper, Xero and Excel</span><span class="spacer"></span><span class="chip chip--wait">Needs you</span></div>
+            <div class="task">Send invoice #1042 to Brightline Co.</div>
+            <div class="progress progress--wait"><i style="--w:80%"></i></div>
+            <div class="line"><b>Draft ready.</b> $2,400, due in 14 days. Waiting for your OK to send it.</div>
+            <div class="acts"><button class="btn btn--sm btn--glass">Send invoice</button><button class="btn btn--sm">Open the draft</button><button class="btn btn--sm btn--ghost">Keep as draft</button></div>
+          </div>
+          <div class="card card--ok work">
+            <div class="row"><span class="who"><i class="crab" data-kind="porcelain" data-px="2"></i><b class="dot dot--ok"></b></span><span class="name">Pearl</span><span class="role">Researcher</span><span class="spacer"></span><span class="chip chip--ok">Done in 4 min</span></div>
+            <div class="task">Why did blog traffic dip this week?</div>
+            <div class="progress progress--ok"><i></i></div>
+            <div class="quote">Down 31% on last week. The Pricing 2027 post lost its featured snippet on Tuesday, and Thursday's newsletter never went out.</div>
+            <div class="acts"><button class="btn btn--sm">Read her report</button><button class="btn btn--sm btn--ghost">Ask a follow-up</button></div>
+          </div>
+          <div class="sh"><i class="crab" data-px="1"></i><div><p>Both on your plate now: one yes for Cole, one read from Pearl. Want me to put Dune on a snippet-fixing rewrite of that post?</p></div></div>
+        </div>
+      </div>
+      <div class="composer">
+        <div class="status wait">Cole is waiting for your OK<span class="stop">Stop <kbd>Esc</kbd></span></div>
+        <div class="input"><span class="clip"></span><span class="text">Give Shellby a task...</span><span class="send"></span></div>
+        <div class="hint"><span>I'll ask before anything leaves the studio</span><span>Shift+Enter new line</span></div>
+      </div>
+      <nav class="p-dock"><span>Shellby</span><span class="on">Chat</span><span>Office</span><span>Automate</span><span>History</span><span>Notes</span></nav>
+    </div>
+  </section>
+
+  <!-- ============================================================ C -->
+  <section class="variant v-c" aria-labelledby="v-c-h">
+    <header>
+      <h2 id="v-c-h"><span class="letter">C</span>Side rail</h2>
+      <p>The expanded panel gives the office its own column beside the chat: what needs you, who's working on which device, what happened since you last looked, today's spend and the knowledge base. The thread stays lean because the rail carries the state.</p>
+    </header>
+    <div class="frame frame--wide frame--tall">
+      <div class="p-top"><i class="crab" data-px="2"></i><span class="mode">Ask</span><span class="spacer"></span><span class="ic"></span><span class="ic"></span></div>
+      <div class="split">
+        <div class="col">
+          <div class="tabs"><span class="tab on tab--pin"><i class="crab" data-px="1"></i>Shellby</span><span class="tab"><i class="crab" data-kind="coconut" data-px="1"></i>Cole</span><span class="tab tab--plus">+</span></div>
+          <div class="p-body">
+            <div class="thread">
+              <div class="me">Get the Brightline invoice out and find out why our blog traffic dipped.</div>
+              <div class="sh"><i class="crab" data-px="1"></i><div><p>Cole has the invoice, Pearl has the traffic question. Both are in the rail; I'll say when something changes.</p></div></div>
+              <div class="steps">
+                <div class="step"><span class="ok">&#10003;</span><span><b>Assigned Cole</b> Send invoice #1042 to Brightline Co.</span></div>
+                <div class="step"><span class="ok">&#10003;</span><span><b>Assigned Pearl</b> Why did blog traffic dip this week?</span></div>
+                <div class="step"><span class="ok">&#10003;</span><span><b>Pearl finished</b> in 4 minutes</span></div>
+                <div class="step"><span class="ask">!</span><span><b>Cole is asking</b> to send the email</span></div>
+              </div>
+              <div class="sh"><i class="crab" data-px="1"></i><div>
+                <p>Pearl says the dip is two things: the Pricing 2027 post lost its featured snippet on Tuesday, and Thursday's newsletter never went out. Her full notes are a click away in the rail.</p>
+                <p>Cole's ready to send $2,400 to Brightline Co., due in 14 days. Your call is on the right.</p>
+              </div></div>
+            </div>
+          </div>
+          <div class="composer">
+            <div class="status wait">Waiting for your OK on Cole's send<span class="stop">Stop <kbd>Esc</kbd></span></div>
+            <div class="input"><span class="clip"></span><span class="text">Give Shellby a task...</span><span class="send"></span></div>
+          </div>
+        </div>
+        <aside class="rail" aria-label="The office">
+          <div class="head"><h3 class="px-title">Office</h3><span class="company">Saltmarsh Studio</span><span class="spacer" style="flex:1"></span><button class="btn btn--sm">Open the Office</button></div>
+          <section>
+            <h5>Needs you</h5>
+            <div class="card card--wait">
+              <div class="row"><span class="who"><i class="crab" data-kind="coconut" data-px="2"></i><b class="dot dot--wait"></b></span><span class="name">Cole</span><span class="role">Bookkeeper</span></div>
+              <div class="task">Send invoice #1042 to Brightline Co. ($2,400)?</div>
+              <div class="acts"><button class="btn btn--sm btn--glass">Send invoice</button><button class="btn btn--sm">Open the draft</button></div>
+            </div>
+          </section>
+          <section>
+            <h5>Right now</h5>
+            <div class="list">
+              <div class="r"><span class="who"><i class="crab" data-kind="fiddler" data-px="2" data-busy></i><b class="dot dot--work"></b></span><span class="t"><b>Fig</b> is sorting 23 new emails</span><span class="chip chip--work">Working</span></div>
+              <div class="r"><span class="who"><i class="crab" data-kind="slate" data-px="2" data-busy></i><b class="dot dot--work"></b></span><span class="t"><b>Sprocket</b> is reviewing pull request #88</span><span class="chip chip--work">Working</span></div>
+              <div class="r away"><span class="who"><i class="crab" data-kind="rose" data-px="2" data-busy></i><b class="dot dot--work"></b></span><span class="t"><b>Ruby</b> is following up with 4 warm leads<br><span class="dev">On the Studio laptop</span></span><span class="chip chip--work">Working</span></div>
+              <div class="r"><span class="who"><i class="crab" data-kind="porcelain" data-px="2"></i><b class="dot dot--ok"></b></span><span class="t"><b>Pearl</b> finished the blog traffic question</span><span class="chip chip--ok">Done</span></div>
+              <div class="r"><span class="who"><i class="crab" data-kind="spider" data-px="2"></i><b class="dot"></b></span><span class="t"><b>Dune</b> is free. Next: draft this week's blog post, Fri 9:00</span><span class="chip chip--idle">Idle</span></div>
+            </div>
+          </section>
+          <section class="since">
+            <h5>Since you last looked</h5>
+            <ul>
+              <li><i class="crab" data-kind="porcelain" data-px="1"></i><span>Pearl finished <b>Competitor pricing for 3 studios</b>, 2 h ago</span></li>
+              <li><i class="crab" data-kind="fiddler" data-px="1"></i><span>Fig's 8:00 run found 4 emails that need a reply from you</span></li>
+              <li><i class="crab" data-kind="rose" data-px="1"></i><span>Ruby booked a call with Harbor Dental for Thursday</span></li>
+            </ul>
+          </section>
+          <section>
+            <h5>Today</h5>
+            <div class="spendbar"><i class="pc"></i><i class="lap"></i></div>
+            <div class="legend"><span>41% of the day's budget</span><span>This PC 29%</span><span>Studio laptop 12%</span></div>
+          </section>
+          <section>
+            <h5>Knowledge base</h5>
+            <div class="kb"><span class="chip">Pricing 2027</span><span class="chip">Brand voice</span><span class="chip">Client list</span><span class="chip">Invoice terms</span><span class="chip chip--wait">1 proposal to review</span></div>
+          </section>
+        </aside>
+      </div>
+      <nav class="p-dock"><span>Shellby</span><span class="on">Chat</span><span>Office</span><span>Automate</span><span>History</span><span>Notes</span></nav>
+    </div>
+  </section>
+
+  <!-- ============================================================ D -->
+  <section class="variant v-d" aria-labelledby="v-d-h">
+    <header>
+      <h2 id="v-d-h"><span class="letter">D</span>Digest first, then a living plan</h2>
+      <p>Opening Shellby starts with what changed since you last looked. When you hand him a job he posts one plan card that he keeps current, so a long job never turns into a long thread. Escalations are a plain question with buttons.</p>
+    </header>
+    <div class="frame frame--tall">
+      <div class="p-top"><i class="crab" data-px="2"></i><span class="mode">Ask</span><span class="spacer"></span><span class="ic"></span><span class="ic"></span></div>
+      <div class="tabs"><span class="tab on tab--pin"><i class="crab" data-px="1"></i>Shellby</span><span class="tab tab--plus">+</span></div>
+      <div class="p-body chat-body">
+        <div class="thread">
+          <div class="digest">
+            <div class="t"><h4 class="px-title">Since you last looked</h4><span class="when">Yesterday 6:10 pm to now</span></div>
+            <ul>
+              <li><span class="who"><i class="crab" data-kind="porcelain" data-px="2"></i><b class="dot dot--ok"></b></span><span><b>Pearl</b> finished Competitor pricing for 3 studios <span class="ago">2 h ago</span></span></li>
+              <li><span class="who"><i class="crab" data-kind="fiddler" data-px="2" data-busy></i><b class="dot dot--work"></b></span><span><b>Fig</b> is sorting 23 new emails; 4 need a reply from you</span></li>
+              <li><span class="who"><i class="crab" data-kind="rose" data-px="2" data-busy></i><b class="dot dot--work"></b></span><span><b>Ruby</b>, on the Studio laptop, is following up with 4 warm leads</span></li>
+              <li><span class="who"><i class="crab" data-kind="slate" data-px="2" data-busy></i><b class="dot dot--work"></b></span><span><b>Sprocket</b> is reviewing pull request #88 on saltmarsh-site</span></li>
+            </ul>
+            <div class="foot"><span class="spend">41% of today's budget so far</span><button class="btn btn--sm">Read Fig's four</button><button class="btn btn--sm btn--ghost">Open the Office</button></div>
+          </div>
+          <div class="me">Get the Brightline invoice out and find out why our blog traffic dipped.</div>
+          <div class="sh"><i class="crab" data-px="1"></i><div><p>Here's the plan. I'll keep this card up to date so you don't have to scroll.</p></div></div>
+          <div class="plan">
+            <div class="t"><h4>The plan</h4><span>Updated just now</span></div>
+            <div class="item wait"><span class="box"></span><span>Send invoice #1042 to Brightline Co.</span><span class="owner">Cole, needs your OK</span></div>
+            <div class="item done"><span class="box"></span><span>Why did blog traffic dip this week?</span><span class="owner">Pearl, done in 4 min</span></div>
+          </div>
+          <div class="sh"><i class="crab" data-px="1"></i><div>
+            <p>Pearl's answer: the Pricing 2027 post lost its featured snippet on Tuesday, and Thursday's newsletter never went out. Down 31% on the week. <a class="link" href="#">Her report</a> has the numbers.</p>
+            <p>Cole's ready to send $2,400 to Brightline Co., due in 14 days per Invoice terms. Send it?</p>
+            <div class="inline-acts"><button class="btn btn--glass">Send invoice</button><button class="btn">Open the draft</button><button class="btn btn--ghost">Keep as draft</button></div>
+          </div></div>
+        </div>
+      </div>
+      <div class="composer">
+        <div class="status wait">Cole is waiting on you<span class="stop">Stop <kbd>Esc</kbd></span></div>
+        <div class="input"><span class="clip"></span><span class="text">Give Shellby a task...</span><span class="send"></span></div>
+        <div class="hint"><span>I'll ask before anything leaves the studio</span><span>Enter to queue</span></div>
+      </div>
+      <nav class="p-dock"><span>Shellby</span><span class="on">Chat</span><span>Office</span><span>Automate</span><span>History</span><span>Notes</span></nav>
+    </div>
+  </section>
+
+  <!-- ============================================================ E -->
+  <section class="variant v-e" aria-labelledby="v-e-h">
+    <header>
+      <h2 id="v-e-h"><span class="letter">E</span>Nested sub-threads</h2>
+      <p>Each employee's work is a fold inside Shellby's reply, the way helper crabs nest today. You can read Cole's own steps and answer his question without leaving Shellby, or open his tab for the whole conversation. Finished folds collapse to a summary.</p>
+    </header>
+    <div class="frame frame--tall">
+      <div class="p-top"><i class="crab" data-px="2"></i><span class="mode">Ask</span><span class="spacer"></span><span class="ic"></span><span class="ic"></span></div>
+      <div class="tabs"><span class="tab on tab--pin"><i class="crab" data-px="1"></i>Shellby</span><span class="tab"><i class="crab" data-kind="coconut" data-px="1"></i>Cole</span><span class="tab"><i class="crab" data-kind="porcelain" data-px="1"></i>Pearl</span><span class="tab tab--plus">+</span></div>
+      <div class="p-body chat-body">
+        <div class="thread">
+          <div class="me">Get the Brightline invoice out and find out why our blog traffic dipped.</div>
+          <div class="sh"><i class="crab" data-px="1"></i><div><p>Splitting it. Cole's fold is the invoice, Pearl's is the traffic. Open either to see their working.</p></div></div>
+          <div class="sub sub--ok collapsed">
+            <div class="h"><span class="who"><i class="crab" data-kind="porcelain" data-px="2"></i><b class="dot dot--ok"></b></span><span class="name">Pearl</span><span class="role">Researcher</span><span class="spacer"></span><span class="chip chip--ok">Done in 4 min</span><button class="open">Open her tab</button></div>
+            <div class="body">
+              <div class="quote card" style="border:0;padding:0;background:none;border-left:2px solid var(--glass);border-radius:0;padding-left:10px">Traffic is down 31% on last week. The Pricing 2027 post lost its featured snippet on Tuesday, and Thursday's newsletter never went out.</div>
+              <button class="toggle">Show her 6 steps</button>
+            </div>
+          </div>
+          <div class="sub sub--wait">
+            <div class="h"><span class="who"><i class="crab" data-kind="coconut" data-px="2"></i><b class="dot dot--wait"></b></span><span class="name">Cole</span><span class="role">Bookkeeper</span><span class="spacer"></span><span class="chip chip--wait">Needs you</span><button class="open">Open his tab</button></div>
+            <div class="body">
+              <div class="steps">
+                <div class="step"><span class="ok">&#10003;</span><span>Found Brightline Co. in <b>Client list</b></span></div>
+                <div class="step"><span class="ok">&#10003;</span><span>Drafted invoice #1042 in Xero, <b>$2,400</b></span></div>
+                <div class="step"><span class="ok">&#10003;</span><span>Checked <b>Invoice terms</b>: due in 14 days</span></div>
+                <div class="step"><span class="ask">!</span><span>Asked to send the email</span></div>
+              </div>
+              <div class="mini">
+                <div class="q">Send invoice #1042 to Brightline Co. ($2,400)?</div>
+                <div class="dim" style="font-size:var(--fs-12)">Through Gmail, to accounts@brightline.co, PDF attached.</div>
+                <div class="acts"><button class="btn btn--glass">Send invoice</button><button class="btn">Keep as draft</button></div>
+              </div>
+            </div>
+          </div>
+          <div class="sh"><i class="crab" data-px="1"></i><div><p>That's both. Say yes on Cole's and I'll note the send against Brightline in the client list.</p></div></div>
+        </div>
+      </div>
+      <div class="composer">
+        <div class="status wait">Waiting for your OK on Cole's send<span class="stop">Stop <kbd>Esc</kbd></span></div>
+        <div class="input"><span class="clip"></span><span class="text">Give Shellby a task...</span><span class="send"></span></div>
+        <div class="hint"><span>I'll ask before anything leaves the studio</span><span>Enter to queue</span></div>
+      </div>
+      <nav class="p-dock"><span>Shellby</span><span class="on">Chat</span><span>Office</span><span>Automate</span><span>History</span><span>Notes</span></nav>
+    </div>
+  </section>
+
+  <!-- ============================================================ F -->
+  <section class="variant v-f" aria-labelledby="v-f-h">
+    <header>
+      <h2 id="v-f-h"><span class="letter">F</span>Mention to delegate</h2>
+      <p>Employees are names you can say. Shellby's reply names who has what as live pills that change state in place, and typing @ in the composer hands a task straight to someone, with Shellby still watching. The office lives in the composer, where your attention already is.</p>
+    </header>
+    <div class="frame frame--tall">
+      <div class="p-top"><i class="crab" data-px="2"></i><span class="mode">Ask</span><span class="spacer"></span><span class="ic"></span><span class="ic"></span></div>
+      <div class="tabs"><span class="tab on tab--pin"><i class="crab" data-px="1"></i>Shellby</span><span class="tab tab--plus">+</span></div>
+      <div class="p-body chat-body">
+        <div class="thread">
+          <div class="me">Get the Brightline invoice out and find out why our blog traffic dipped.</div>
+          <div class="sh"><i class="crab" data-px="1"></i><div>
+            <p>On it. <span class="emp live"><i class="crab" data-kind="coconut" data-px="1"></i>Cole <span class="st wait">Needs you</span></span> has the invoice and <span class="emp live"><i class="crab" data-kind="porcelain" data-px="1"></i>Pearl <span class="st ok">Done</span></span> has the traffic question.</p>
+          </div></div>
+          <div class="lines">
+            <div><span class="emp"><i class="crab" data-kind="porcelain" data-px="1"></i>Pearl</span><span>Down 31% on the week: the Pricing 2027 post lost its featured snippet on Tuesday, and Thursday's newsletter never went out. <a class="link" href="#">Her report</a></span></div>
+            <div><span class="emp"><i class="crab" data-kind="coconut" data-px="1"></i>Cole</span><span>Invoice #1042 drafted in Xero, $2,400, due in 14 days.</span></div>
+          </div>
+          <div class="ask"><span><b>Cole needs your OK</b> to send $2,400 to Brightline Co. through Gmail.</span><button class="btn btn--sm btn--glass">Send invoice</button><button class="btn btn--sm">Keep as draft</button></div>
+          <div class="sh"><i class="crab" data-px="1"></i><div><p>Want a rewrite of that post to win the snippet back? Dune is free.</p></div></div>
+          <div class="me">@Dune rewrite the Pricing 2027 post for the featured snippet</div>
+          <div class="sh"><i class="crab" data-px="1"></i><div><p>Handed to <span class="emp live"><i class="crab" data-kind="spider" data-px="1"></i>Dune <span class="st work">Working</span></span>. He has Brand voice and Pearl's notes.</p></div></div>
+        </div>
+      </div>
+      <div class="picker" role="listbox" aria-label="Hand a task to">
+        <div class="pt">Hand a task straight to someone. Shellby sees it too.</div>
+        <button class="sel"><span class="who"><i class="crab" data-kind="fiddler" data-px="2" data-busy></i><b class="dot dot--work"></b></span><span class="n">Fig <span>Inbox triage</span></span><span class="st">Sorting 23 emails</span></button>
+        <button><span class="who"><i class="crab" data-kind="slate" data-px="2" data-busy></i><b class="dot dot--work"></b></span><span class="n">Sprocket <span>Code reviewer</span></span><span class="st">Reviewing PR #88</span></button>
+        <button><span class="who"><i class="crab" data-kind="rose" data-px="2" data-busy></i><b class="dot dot--work"></b></span><span class="n">Ruby <span>Sales follow-ups</span></span><span class="st">On the Studio laptop</span></button>
+        <button><span class="who"><i class="crab" data-kind="porcelain" data-px="2"></i><b class="dot dot--ok"></b></span><span class="n">Pearl <span>Researcher</span></span><span class="st ok">Free now</span></button>
+        <button><span class="who"><i class="crab" data-kind="coconut" data-px="2"></i><b class="dot dot--wait"></b></span><span class="n">Cole <span>Bookkeeper</span></span><span class="st wait">Waiting on you</span></button>
+      </div>
+      <div class="composer">
+        <div class="free"><span class="lbl">Free now</span><span class="who"><i class="crab" data-kind="porcelain" data-px="1"></i></span><span class="who"><i class="crab" data-kind="spider" data-px="1"></i></span><span style="margin-left:auto">41% of today</span></div>
+        <div class="input hot"><span class="clip"></span><span class="text"><span class="at">@F</span><span class="caret"></span></span><span class="send"></span></div>
+        <div class="hint"><span>@ hands a task to one crab; no @ and Shellby decides</span><span>Enter to send</span></div>
+      </div>
+      <nav class="p-dock"><span>Shellby</span><span class="on">Chat</span><span>Office</span><span>Automate</span><span>History</span><span>Notes</span></nav>
+    </div>
+  </section>
+
+  <!-- ============================================================ G -->
+  <section class="variant v-g" aria-labelledby="v-g-h">
+    <header>
+      <h2 id="v-g-h"><span class="letter">G</span>Talk to Fig directly</h2>
+      <p>An employee's tab is an ordinary tab with a name card on top: who Fig is, what he can reach, when he runs. A quiet line says Shellby can see this chat and counts it as a task, so nothing you ask Fig falls out of the manager's picture.</p>
+    </header>
+    <div class="frame frame--tall">
+      <div class="p-top"><i class="crab" data-px="2"></i><span class="mode">Ask</span><span class="spacer"></span><span class="ic"></span><span class="ic"></span></div>
+      <div class="tabs"><span class="tab tab--pin"><i class="crab" data-px="1"></i>Shellby</span><span class="tab on"><i class="crab" data-kind="fiddler" data-px="1"></i>Fig<span class="x">&times;</span></span><span class="tab tab--plus">+</span></div>
+      <div class="emp-head">
+        <i class="crab" data-kind="fiddler" data-px="3" data-busy></i>
+        <div>
+          <div class="nr"><span class="n">Fig</span><span class="r">Inbox triage</span><span class="acts"><button class="btn btn--sm">Fig's page</button><button class="btn btn--sm btn--ghost">Hand to Shellby</button></span></div>
+          <div class="chips"><span class="chip chip--work">Working</span><span class="chip">Gmail</span><span class="chip">Every weekday 8:00</span><span class="chip">This PC</span></div>
+        </div>
+      </div>
+      <div class="seen"><i class="crab" data-px="1"></i><span><b>Shellby can see this chat.</b> What you ask Fig here counts as a task.</span></div>
+      <div class="p-body chat-body">
+        <div class="thread">
+          <div class="fig"><i class="crab" data-kind="fiddler" data-px="1"></i><div>
+            <p>Morning. 23 new since yesterday. 4 need a reply from you, 6 are invoices I've passed to Cole, the rest are filed.</p>
+          </div></div>
+          <div class="me">Which four?</div>
+          <div class="mail">
+            <div><span><b>Brightline Co.</b> asking when invoice #1042 is coming</span><em>9:02</em></div>
+            <div><span><b>Harbor Dental</b> wants Thursday's call moved to 3 pm</span><em>8:40</em></div>
+            <div><span><b>Mara at Driftwood</b> approving the homepage copy</span><em>8:15</em></div>
+            <div><span><b>Shopify</b> billing failed on the studio store</span><em>7:58</em></div>
+          </div>
+          <div class="me">Draft a reply to Brightline saying the invoice is on its way today.</div>
+          <div class="steps">
+            <div class="step"><span class="ok">&#10003;</span><span><b>Read</b> Brightline's thread and <b>Brand voice</b></span></div>
+            <div class="step"><span class="ok">&#10003;</span><span><b>Created</b> a draft in Gmail</span></div>
+          </div>
+          <div class="fig"><i class="crab" data-kind="fiddler" data-px="1"></i><div>
+            <p>Drafted, it's in your Gmail drafts as "Invoice #1042". I didn't send it. Cole is about to send the invoice itself, so this can go right after.</p>
+          </div></div>
+          <div class="noted"><i class="crab" data-px="1"></i>Shellby noted this as a task: Reply to Brightline about invoice #1042</div>
+        </div>
+      </div>
+      <div class="composer">
+        <div class="status">Fig is ready</div>
+        <div class="input"><span class="clip"></span><span class="text">Ask Fig...</span><span class="send"></span></div>
+        <div class="hint"><span>Fig can read Gmail and the knowledge base. Sending anything asks you first.</span></div>
+      </div>
+      <nav class="p-dock"><span>Shellby</span><span class="on">Chat</span><span>Office</span><span>Automate</span><span>History</span><span>Notes</span></nav>
+    </div>
+  </section>
+
+</main>
+<script src="kit/crab.js"></script>
+</body>
+</html>

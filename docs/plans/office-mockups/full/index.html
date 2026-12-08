@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Office mockups, full screen</title>
+<link rel="stylesheet" href="../../../../src/renderer/shared/tokens.css">
+<link rel="stylesheet" href="../../../../src/renderer/shared/fonts.css">
+<link rel="stylesheet" href="../kit/kit.css">
+<style>
+  body { min-height: 100vh; display: grid; place-items: center; padding: 48px; font-size: var(--fs-16); }
+  .wrap { width: min(1400px, 100%); }
+  h1 { font: 600 56px/1.05 var(--font-pixel); margin: 0 0 16px; }
+  .lede { max-width: 70ch; color: var(--sand-dim); margin: 0 0 8px; }
+  .lede a { color: var(--glass); }
+  .keys { color: var(--sand-faint); margin: 0 0 40px; }
+  kbd { font: 12px var(--font-mono); background: var(--reef-2); border: 1px solid var(--line); border-radius: 4px; padding: 1px 6px; color: var(--sand); }
+  .team { display: flex; gap: 14px; align-items: flex-end; margin: 0 0 36px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(400px, 1fr)); gap: 16px; }
+  .grid a {
+    display: grid; grid-template-columns: auto 1fr; gap: 6px 20px; align-items: center;
+    padding: 24px 26px; border-radius: var(--r-lg);
+    background: var(--reef); border: 1px solid var(--line);
+    color: var(--sand); text-decoration: none;
+  }
+  .grid a:hover { border-color: var(--glass); background: var(--reef-2); }
+  .grid a:focus-visible { outline: 2px solid var(--glass); outline-offset: 3px; }
+  .grid a i.crab { grid-row: span 2; }
+  .grid a strong { font-size: var(--fs-20); }
+  .grid a span { color: var(--sand-dim); }
+  .grid a.big { grid-column: span 2; }
+  @media (max-width: 900px) { .grid a.big { grid-column: auto; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="team" aria-hidden="true">
+    <i class="crab" data-kind="classic" data-px="9" data-busy></i>
+    <i class="crab" data-kind="porcelain" data-px="5"></i>
+    <i class="crab" data-kind="fiddler" data-px="5"></i>
+    <i class="crab" data-kind="coconut" data-px="5"></i>
+    <i class="crab" data-kind="slate" data-px="5"></i>
+    <i class="crab" data-kind="spider" data-px="5"></i>
+    <i class="crab" data-kind="rose" data-px="5" data-flip></i>
+  </div>
+  <h1>The Office, full screen</h1>
+  <p class="lede">Every screen as it would look with Shellby filling a 4K monitor. Each variant takes the whole window: page through them and note the letter you like for each screen. The <a href="../index.html">panel-size versions</a> and <a href="../../office.md">the plan</a> are next door.</p>
+  <p class="keys"><kbd>←</kbd> <kbd>→</kbd> move between variants, a letter key jumps to one, <kbd>N</kbd> hides the notes, <kbd>F</kbd> or <kbd>F11</kbd> goes full screen.</p>
+  <nav class="grid" aria-label="Screens">
+    <a class="big" href="office.html"><i class="crab" data-kind="classic" data-px="5"></i><strong>The Office</strong><span>The team at a glance. Business-first installs open here.</span></a>
+    <a href="shellby-chat.html"><i class="crab" data-kind="classic" data-px="4"></i><strong>Talking to Shellby</strong><span>Delegation in the chat, with everyone's state in view.</span></a>
+    <a href="inbox.html"><i class="crab" data-kind="coconut" data-px="4"></i><strong>Inbox</strong><span>Everything that needs you, from every employee.</span></a>
+    <a href="employee.html"><i class="crab" data-kind="coconut" data-px="4"></i><strong>An employee's page</strong><span>Role, tools, memory, schedules and budget.</span></a>
+    <a href="hire.html"><i class="crab" data-kind="porcelain" data-px="4"></i><strong>Hiring</strong><span>Describe a job, pick a template, or say yes to Shellby's idea.</span></a>
+    <a href="knowledge.html"><i class="crab" data-kind="porcelain" data-px="4"></i><strong>Knowledge base</strong><span>What the company knows, shared by every employee.</span></a>
+    <a href="schedules.html"><i class="crab" data-kind="fiddler" data-px="4"></i><strong>The team's week</strong><span>Every scheduled run in one place.</span></a>
+    <a href="devices.html"><i class="crab" data-kind="rose" data-px="4"></i><strong>Devices and team</strong><span>Where employees run, and sharing them.</span></a>
+    <a href="desktop.html"><i class="crab" data-kind="spider" data-px="4"></i><strong>On the desktop</strong><span>The crabs at work beside Shellby, on a whole 4K desktop.</span></a>
+    <a href="desktop-reef.html"><i class="crab" data-kind="spider" data-px="4"></i><strong>The reef strip, round two</strong><span>Five cleaner takes on desktop B: easier to read, nothing clipped or under the taskbar.</span></a>
+    <a href="first-run.html"><i class="crab" data-kind="slate" data-px="4"></i><strong>Business-first welcome</strong><span>First run for someone who doesn't write code.</span></a>
+  </nav>
+</div>
+<script src="../kit/crab.js"></script>
+</body>
+</html>
