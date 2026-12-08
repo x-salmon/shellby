@@ -33,7 +33,8 @@ docs/packs/
 *.rvf.lock
 
 # local agent tooling (not part of Shellby)
-.claude/
+.claude/*
+!.claude/skills/
 .claude-flow/
 
 # The Mac dictation helper, built by packaging/mac/build-ear.sh
