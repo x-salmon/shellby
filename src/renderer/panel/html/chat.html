@@ -1,8 +1,8 @@
   <!-- ====================== CHAT ====================== -->
   <main class="view view-chat" id="chatView">
     <div class="feeds" id="feeds" data-panes="1"></div>
-    <!-- The File manager (trail.js keeps it): two tabs on its header line, All files (Ctrl+Shift+F, files-dock.js) and the Trail (Ctrl+Shift+E), where
-         Claude has been in your files with him on it -->
+    <!-- The drawer beside the chat (trail.js keeps it): three tabs on its header line, All files (Ctrl+Shift+F, files-dock.js), the Trail
+         (Ctrl+Shift+E), where Claude has been in your files with him on it, and the Plan (Ctrl+Shift+L, plan-dock.js) -->
     <aside class="trail" id="trail" aria-labelledby="trailTitle" data-tab="files" hidden>
       <div class="trail-grip" id="trailGrip" role="separator" aria-orientation="vertical" aria-label="File manager width" tabindex="0" title="Drag to resize · double-click for the usual width"></div>
       <header class="trail-head">
@@ -10,6 +10,7 @@
         <div class="drawer-tabs" role="tablist" aria-label="File manager">
           <button type="button" role="tab" id="drawerTabFiles" data-tab="files" aria-controls="filesDock" aria-selected="true" title="The whole project, lit up as Claude works (Ctrl+Shift+F)">All files</button>
           <button type="button" role="tab" id="drawerTabTrail" data-tab="trail" aria-controls="trailPanel" aria-selected="false" tabindex="-1" title="Where Claude has been in your files (Ctrl+Shift+E)">Trail</button>
+          <button type="button" role="tab" id="drawerTabPlan" data-tab="plan" aria-controls="planDock" aria-selected="false" tabindex="-1" title="What Claude is doing, step by step, and your say in it (Ctrl+Shift+L)">Plan</button>
         </div>
         <div class="trail-scope" role="group" aria-label="Show">
           <button type="button" data-scope="turn" aria-pressed="false" title="Only the files the last message's turn touched">This turn</button>
@@ -37,6 +38,7 @@
         </footer>
       </div>
       <div class="files-dock" id="filesDock" role="tabpanel" aria-labelledby="drawerTabFiles" hidden></div>
+      <div class="plan-dock" id="planDock" role="tabpanel" aria-labelledby="drawerTabPlan" hidden></div>
     </aside>
     <div class="findbar" id="findBar" role="search" hidden>
       <input id="findInput" class="field" type="text" placeholder="Find in conversation" aria-label="Find in this conversation" spellcheck="false">

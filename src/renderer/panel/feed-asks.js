@@ -110,11 +110,13 @@
         card.answers = answers;
         const ok = await api.answerPermission(tabId, item.requestId, 'allow', undefined, answers);
         if (!ok) SB.toast('That question already expired.');
+        else SB.planAnswered?.(tab, item.requestId, answers); // kept for the Plan beside the chat (plan-dock.js)
       };
       const skip = async () => {
         card.answers = null;
         const ok = await api.answerPermission(tabId, item.requestId, 'deny', "The user skipped the question. Continue with your best judgement, or ask in plain text if you're stuck.");
         if (!ok) SB.toast('That question already expired.');
+        else SB.planAnswered?.(tab, item.requestId, null);
       };
 
       let key = 0;
@@ -329,7 +331,12 @@
 
     /** @this {AskCards & FeedTab} */
     cancelOpenAsks() {
-      for (const [requestId, card] of this.asks) if (!card.classList.contains('decided')) this.markDecision({ requestId, decision: 'cancelled' });
+      for (const [requestId, card] of this.asks) {
+        if (card.classList.contains('decided')) continue;
+        const item = { kind: 'decision', requestId, decision: 'cancelled' };
+        this.markDecision(item);
+        SB.planTake?.(this, item, true, false); // nor does the Plan beside the chat still wait on it (plan-dock.js)
+      }
     }
 
     /** @this {AskCards & FeedTab} */

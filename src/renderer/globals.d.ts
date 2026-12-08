@@ -52,6 +52,7 @@ interface Window {
   ShellbyOutlookFormat: any;
   ShellbyPanes: any;
   ShellbyPixelGrid: any;
+  ShellbyPlanDock: any;
   ShellbyProjectsLogic: any;
   ShellbyQueueTurns: any;
   ShellbyRemoteLogic: any;
@@ -432,6 +433,14 @@ interface ShellbyPanelExtras {
   // pcs-talk.js
   hubApi: any;
   pcsTalk: any;
+  // plan-dock.js
+  planAnswered: any;
+  planFollow: any;
+  planForget: any;
+  planReset: any;
+  planSteer: any;
+  planTake: any;
+  planTold: any;
   // pr-badge.js
   prBadge: any;
   // problems-view.js

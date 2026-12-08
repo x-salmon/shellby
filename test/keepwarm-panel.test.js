@@ -40,9 +40,9 @@ test('a queued message going out by itself says so, so Keep warm stays on', () =
   has(drain, 'const merged = !!tab.merged;', 'the drain knows what was typed just now');
   has(drain, 'sendNow(tab, turn.text, turn.attachments, { ...(turn.selected ? { selected: turn.selected } : {}), fromQueue: !merged })', 'the drain marks what it sends, beside the file picked in All files');
   has(queue, 'const sendNow = (tab, text, attachments, opts) => SB.sendNow(tab, text, attachments, opts);', 'and the queue passes the mark on');
-  has(src('tab-send.js'), 'async function sendNow(tab, text, attachments, opts) {\n    const r = await api.sendTask(tab.id, text, attachments, opts);', 'sendNow hands it to main');
+  has(src('tab-send.js'), 'const r = await api.sendTask(tab.id, text, attachments, steer ? { ...opts, planNote: steer.text } : opts);', 'sendNow hands it to main (with the Plan\'s note beside it when there is one)');
   const preload = fs.readFileSync(path.join(__dirname, '..', 'src', 'preload', 'preload.js'), 'utf8');
-  has(preload, "sendTask: (tabId, text, attachments, opts) => ipcRenderer.invoke('task:send', { tabId, text, attachments, selected: opts?.selected, fromQueue: opts?.fromQueue === true, model: opts?.model, modelBy: opts?.modelBy, modelCls: opts?.modelCls }),", 'the preload carries it');
+  has(preload, "sendTask: (tabId, text, attachments, opts) => ipcRenderer.invoke('task:send', { tabId, text, attachments, selected: opts?.selected, fromQueue: opts?.fromQueue === true, model: opts?.model, modelBy: opts?.modelBy, modelCls: opts?.modelCls, planNote: opts?.planNote }),", 'the preload carries it');
   has(fs.readFileSync(path.join(__dirname, '..', 'src', 'main', 'ipc', 'tabs.js'), 'utf8'), 'if (fromQueue !== true) d.keepWarm?.userSent();', 'and task:send heeds it');
 });
 

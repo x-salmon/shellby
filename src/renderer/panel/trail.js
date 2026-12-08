@@ -34,7 +34,7 @@
   const LANDED_MS = 2400;   // how long a step the trail sent you to stays lit
   const OPEN_KEY = 'shellby.trail.open';
   const SCOPE_KEY = 'shellby.trail.scope';
-  const TAB_KEY = 'shellby.drawer.tab';  // the File manager's tab: 'trail' or 'files'
+  const TAB_KEY = 'shellby.drawer.tab';  // the drawer's tab: 'trail', 'files' or 'plan'
   const WIDTH_KEY = 'shellby.trail.width';
   const TRAIL_W = 272;      // its width until you drag it (trail.css --trail-w)
   const MIN_W = 220;        // narrower and the names no longer fit beside their marks
@@ -67,7 +67,8 @@
   let landedEl = null;      // the feed's step lit by the replay
   const closed = new Map(); // tab id -> folder keys closed
   const tests = new Map();  // tab id -> { sig, map } (ipc trail:tests)
-  let shows = SB.pref(TAB_KEY) !== 'trail' ? 'files' : 'trail'; // the tab up when the drawer is open: All files unless the Trail was left up
+  // The tab up when the drawer is open: the one left up (the Trail or the Plan), else All files.
+  let shows = ['trail', 'plan'].includes(SB.pref(TAB_KEY)) ? SB.pref(TAB_KEY) : 'files';
   const tabs = new Map(); // the drawer's other tabs: name -> { show({ focus }), hide() } (files-dock.js)
   const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 

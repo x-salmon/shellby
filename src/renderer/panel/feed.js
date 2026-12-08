@@ -259,9 +259,9 @@
       this.noteTurn?.(item); // what the turn was, in case Claude didn't answer it (feed-local.js)
       // Claude's to-do list moves with its tool calls, replayed or live (native-strip.js draws it;
       // an unfocused pane shows its own over its stand-in, tab-panes.js).
-      if ((item.kind === 'tool' || item.kind === 'tool_result') && T.apply(this.todos, item)) {
-        if (this.isActive || !replay) SB.renderTodos?.(this);
-      }
+      const todosChanged = (item.kind === 'tool' || item.kind === 'tool_result') && T.apply(this.todos, item);
+      if (todosChanged && (this.isActive || !replay)) SB.renderTodos?.(this);
+      SB.planTake?.(this, item, replay, todosChanged); // the Plan beside the chat (plan-dock.js), from the list as it stands now
       // The reply as it was being written gives way to whatever comes next on
       // the main thread: the finished words themselves, usually. Those keep the
       // Wrap, Show all and scroll their code blocks had while being written.
@@ -402,6 +402,7 @@
         // conversation reopened later shows only what came after it.
         case 'cleared':
           this.wipe();
+          if (!replay) SB.planForget?.(this); // Claude starts over, so it hears your say in the Plan again (plan-dock.js)
           SB.renderTodos?.(this); // in whichever pane shows it (native-strip.js)
           // falls through
         case 'moved': case 'wt-in': case 'wt-out': case 'phone': case 'home': case 'home-wait': case 'pushed': case 'compacted': case 'fresh': case 'rewound': case 'hook-failed': case 'paused': {
@@ -482,6 +483,7 @@
       this.todos = T.create();
       this.trail = null; // taken in again from what's replayed next (rewind), or starts over (/clear)
       SB.trailReset?.(this);
+      SB.planReset?.(this); // and the Plan, from what's replayed next (plan-dock.js)
       this.trimmed = 0;
       this.trimmedNotice = null;
       this.shellPending = null;
@@ -494,6 +496,7 @@
     /** @this {Tab & FeedMixins} */
     reset(items) {
       this.wipe();
+      SB.planForget?.(this); // the message that told Claude may be gone with the rest
       for (const item of items) this.render(item, { replay: true });
       SB.renderTodos?.(this);
       this.scrollToEnd();

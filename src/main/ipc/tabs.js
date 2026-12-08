@@ -25,6 +25,10 @@ const MAX_STEERS = 20;
 const MAX_STEER_FILES = 20;
 // What Claude is told when you say no: a reason, or your notes on its plan.
 const MAX_DENY_MESSAGE = 4000;
+// What the Plan beside the chat tells Claude with a message, at most (your skips, pins, steps and notes).
+const MAX_PLAN_NOTE = 12_000;
+// Controls, zero-width, bidi and tag characters; a newline stays (viewer-read.js PICK_UNSAFE, less \n).
+const PLAN_UNSEEN = /[\0-\x09\x0b-\x1f\x7f-\x9f\p{Cf}\p{Zl}\p{Zp}]/gu;
 // The most a message from the box may run to before it's cut (d.PANEL_MAX_TEXT is 50,000).
 const MAX_SENT_TEXT = 200_000;
 // A turn's changes as the feed names them (copy-service.js changeRef checks them against history).
@@ -188,7 +192,7 @@ function registerTabsIpc(ipcMain, d) {
   // fromQueue: the panel's queue sending what you left behind a turn, by itself.
   // model: this one turn on a cheaper model, as you picked on the card (model-pick.js) or as
   // "always" for its kind of message (modelBy 'always', modelCls); never any other way.
-  ipcMain.handle('task:send', async (_e, { tabId, text, attachments, selected, fromQueue, model, modelBy, modelCls } = {}) => {
+  ipcMain.handle('task:send', async (_e, { tabId, text, attachments, selected, fromQueue, model, modelBy, modelCls, planNote } = {}) => {
     text = String(text || '').trim().slice(0, d.PANEL_MAX_TEXT);
     const turnModel = typeof model === 'string' && model && isModel(model) ? model : null;
     const by = modelBy === 'always' ? 'always' : 'you';
@@ -208,11 +212,15 @@ function registerTabsIpc(ipcMain, d) {
     // the conversation's folder (viewer.js selectedNote). A folder on another computer has none here,
     // and a /command goes as typed.
     const cwd = d.manager.tabs.get(tabId)?.session?.cwd;
-    const note = d.isStr(selected) && d.isStr(cwd) && !text.startsWith('/') && !d.remoteService?.placeOf(cwd) ? await selectedNote(cwd, selected) : null;
+    const picked = d.isStr(selected) && d.isStr(cwd) && !text.startsWith('/') && !d.remoteService?.placeOf(cwd) ? await selectedNote(cwd, selected) : null;
+    // What you changed in the Plan beside the chat (plan-dock.js) goes after it, the same way.
+    // Nothing in it Claude reads that you can't see (the renderer strips these too: shared/plan-dock.js).
+    const plan = d.isStr(planNote) ? planNote.replace(PLAN_UNSEEN, '').trim() || null : null;
+    const note = [picked, plan].filter(Boolean).join('\n\n') || null;
     const r = d.sendToTab(tabId, text, files, { note, model: turnModel, modelBy: by, modelCls: cls });
     if (r.ok) d.firstRunStep?.('message'); // First steps (first-run.js)
     return r.ok ? { ok: true, tabId: r.tabId, turnId: r.turnId } : r;
-  }, [obj({ tabId: opt(ID), text: opt(text(MAX_SENT_TEXT)), attachments: opt(list(PATH, 100)), selected: opt(PATH), fromQueue: opt(bool), model: opt(text(100)), modelBy: opt(text(20)), modelCls: opt(text(40)) })]);
+  }, [obj({ tabId: opt(ID), text: opt(text(MAX_SENT_TEXT)), attachments: opt(list(PATH, 100)), selected: opt(PATH), fromQueue: opt(bool), model: opt(text(100)), modelBy: opt(text(20)), modelCls: opt(text(40)), planNote: opt(text(MAX_PLAN_NOTE)) })]);
   // A cheaper model for a small message, asked before it goes (model-pick.js): whether to ask, what the
   // message usually takes on the tab's model and on Haiku, and the card's words. files: how many are attached.
   ipcMain.handle('tab:model-suggest', (_e, { tabId, text: typed, files, ultracode }) => d.usagePlan.suggestModel(tabId, typed, { files: Number.isInteger(files) ? files : 0, ultracode: ultracode === true }),
