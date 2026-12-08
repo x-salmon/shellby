@@ -100,13 +100,15 @@
       renderSettings();
       if (r.cancelled) return;
       if (!r.ok) return SB.toast(r.error || "Couldn't sign out.", { ms: 6000 });
-      SB.toast(thenSignIn ? 'Signed out. Sign in with the other account in the window that opened.' : 'Signed out of Claude Code.', { ms: thenSignIn ? 6000 : 3000 });
+      if (thenSignIn) SB.signInStarted(r.loginUrl);
+      else SB.toast('Signed out of Claude Code.', { ms: 3000 });
     } finally { accountBusy(false); }
   }
   $('claudeSignOut').addEventListener('click', () => claudeSignOut(false));
   $('claudeSwitch').addEventListener('click', () => claudeSignOut(true));
   $('claudeSignIn').addEventListener('click', async () => {
-    if (await api.claudeLogin()) SB.toast('Finish signing in in the window that opened. Shellby notices when you’re done.', { ms: 6000 });
+    const r = await api.claudeLogin();
+    if (r) SB.signInStarted(r.url);
     else SB.toast('Claude Code not found.');
   });
   $('claudeUpdateMode').addEventListener('change', async e => {

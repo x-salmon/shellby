@@ -215,7 +215,7 @@
   // is the conversation it happened in (or null, from a toast).
   SB.troubleAction = async (id, tab = SB.activeTab()) => {
     const ask = tab?.lastAsk || '';
-    const signIn = async () => { if (await api.claudeLogin()) SB.toast('Finish signing in in the window that opened. Shellby notices when you’re done.', { ms: 6000 }); };
+    const signIn = async () => { const r = await api.claudeLogin(); if (r) SB.signInStarted(r.url); };
     const retry = () => {
       if (!tab || !ask) return SB.toast('Type your message again: there was nothing to resend.');
       SB.activate(tab.id);

@@ -275,4 +275,20 @@
       fail: (text, opts = {}) => finish(text, opts, 'failed'),
     };
   };
+
+  // After `claude auth login` starts (main/ipc/panel.js startClaudeLogin). The
+  // CLI's own browser launch can fail without a word, so the sign-in link it
+  // printed is on a button too, and copied, for a PC where no browser opens.
+  /** @param {string | null | undefined} url */
+  SB.signInStarted = url => {
+    if (!url) return SB.toast('Finish signing in in your browser. Shellby notices when you’re done.', { ms: 6000 });
+    SB.toast('Finish signing in in your browser. No browser window? Open the page here.', {
+      ms: 30000, action: 'Open sign-in page',
+      onAction: () => {
+        SB.api.openExternal(url);
+        SB.api.copyText(url);
+        SB.toast('Opened it, and copied the link in case nothing shows: paste it into your browser.', { ms: 10000 });
+      },
+    });
+  };
 })();

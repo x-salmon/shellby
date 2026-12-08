@@ -266,25 +266,47 @@ function registerPanelIpc(ipcMain, d) {
     if (child.pid && child.exitCode === null) killTree(child.pid);
   }
   app.on('will-quit', endClaudeLogin);
+  // The CLI opens the browser with `rundll32 url,OpenURL` and says nothing if
+  // that fails (a PC with no default browser set, or a broken association),
+  // so the sign-in "window that opened" never did. It also prints the link:
+  // read it from stdout and hand it to the panel, which offers to open it.
+  const LOGIN_URL_WAIT_MS = 8000;
+  const LOGIN_URL_RE = /https:\/\/\S+\/oauth\/authorize\S*/;
   function startClaudeLogin() {
     const exe = d.claudeExe();
-    if (!exe) return false;
+    if (!exe) return Promise.resolve(false);
     endClaudeLogin(); // pressed again: this one replaces the last
+    let child;
     try {
-      const child = require('child_process').spawn(exe, ['auth', 'login'], { detached: true, stdio: 'ignore', windowsHide: false });
-      const mine = { child, job: child.pid ? processJob.adopt(child.pid) : null, timer: setTimeout(() => endClaudeLogin(), LOGIN_GIVE_UP_MS) };
-      login = mine;
-      child.on('error', err => d.log.warn('claude auth login failed to start', err.message));
-      child.on('exit', () => {
-        if (login === mine) { clearTimeout(mine.timer); processJob.sweep(mine.job); login = null; }
-        recheckClaude().catch(() => { /* the next check will tell */ });
-      });
-      child.unref();
-      return true;
+      child = require('child_process').spawn(exe, ['auth', 'login'], { detached: true, stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true });
     } catch (err) {
       d.log.warn('claude auth login failed to start', err.message);
-      return false;
+      return Promise.resolve(false);
     }
+    const mine = { child, job: child.pid ? processJob.adopt(child.pid) : null, timer: setTimeout(() => endClaudeLogin(), LOGIN_GIVE_UP_MS) };
+    login = mine;
+    child.on('exit', () => {
+      if (login === mine) { clearTimeout(mine.timer); processJob.sweep(mine.job); login = null; }
+      recheckClaude().catch(() => { /* the next check will tell */ });
+    });
+    child.unref();
+    return new Promise(resolve => {
+      let seen = '';
+      const finish = url => { clearTimeout(wait); child.stdout?.removeListener('data', onData); resolve({ ok: true, url }); };
+      const wait = setTimeout(() => {
+        d.log.warn('claude auth login printed no sign-in link', seen.slice(0, 300));
+        finish(null);
+      }, LOGIN_URL_WAIT_MS);
+      const onData = chunk => {
+        seen = (seen + chunk).slice(-4000);
+        const m = seen.match(LOGIN_URL_RE);
+        if (m) finish(m[0]);
+      };
+      // Keep draining after the link: a full pipe would stall the CLI.
+      child.stdout?.on('data', onData).resume();
+      child.on('error', err => { d.log.warn('claude auth login failed to start', err.message); clearTimeout(wait); resolve(false); });
+      child.on('exit', () => finish(null));
+    });
   }
   // "Find it myself…": for installs in places the search can't guess — a
   // portable copy, another drive, a company image. The file is run once to prove
@@ -393,8 +415,8 @@ function registerPanelIpc(ipcMain, d) {
     d.log.info('signed out of Claude Code', thenSignIn ? '(switching account)' : '');
     restartForSignIn('signed out');
     account = null; // whoever signs in next, even the same account, is a new sign-in to them
-    if (thenSignIn) startClaudeLogin();
-    return { ok: true, status: d.claudeStatus };
+    const signIn = thenSignIn ? await startClaudeLogin() : null;
+    return { ok: true, status: d.claudeStatus, loginUrl: signIn?.url || null };
   }, [opt(obj())]);
 
   // ---- updates
