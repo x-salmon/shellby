@@ -4,6 +4,7 @@
 //   a letter key                 jump to that variant
 //   N                            hide or show the note in the corner
 //   F                            browser full screen (F11 works too)
+/* global document, location, history, matchMedia, IntersectionObserver, addEventListener */
 (function () {
   'use strict';
   const screens = [...document.querySelectorAll('.screen')];

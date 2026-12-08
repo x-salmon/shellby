@@ -601,6 +601,7 @@ interface ShellbyPanelExtras {
   queueItem: any;
   removeQueued: any;
   renderQueue: any;
+  rushQueued: any;
   syncSteers: any;
   // tab-send.js
   addAttachments: any;

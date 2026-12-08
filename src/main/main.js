@@ -580,8 +580,9 @@ app.whenReady().then(() => {
   // than it closed on drops the meter's reading from the old one. Fake-CLI and
   // screenshot runs get the faked status there. The panel's bootstrap waits on
   // this same check (ipc/panel.js bootStatus) rather than running its own.
-  shared.statusAtBoot = shared.recheckClaude();
-  shared.statusAtBoot
+  const statusAtBoot = shared.recheckClaude();
+  shared.statusAtBoot = statusAtBoot;
+  statusAtBoot
     .then(() => { noteClaudeVersion(); refreshModels(); })
     .catch(err => log.warn('Claude CLI status check failed at boot', err?.message || String(err)))
     .finally(startScheduler);

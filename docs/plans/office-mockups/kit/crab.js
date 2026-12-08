@@ -5,6 +5,7 @@
 //   data-flip: present to face left
 //   data-busy: present to bob gently (respects reduced motion)
 // Or from JS: crabSvg({ kind, px, flip }) -> svg string.
+/* global document, window */
 (function () {
   const MAP = [
     '....SSSS.......kw.kw.',
