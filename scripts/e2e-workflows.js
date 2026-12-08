@@ -195,7 +195,9 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
       name: 'Until green', cwd: work,
       steps: [{
         id: 'fixing', type: 'until', tries: 3,
-        command: 'if (Test-Path gate.txt) { Write-Output "all green"; exit 0 } else { Set-Content gate.txt x; Write-Output "FAIL gate.test.js: gate.txt is missing"; exit 1 }',
+        command: process.platform === 'win32'
+          ? 'if (Test-Path gate.txt) { Write-Output "all green"; exit 0 } else { Set-Content gate.txt x; Write-Output "FAIL gate.test.js: gate.txt is missing"; exit 1 }'
+          : 'if [ -f gate.txt ]; then echo "all green"; exit 0; else echo x > gate.txt; echo "FAIL gate.test.js: gate.txt is missing"; exit 1; fi',
         steps: [{ id: 'work', type: 'claude', mode: 'acceptEdits', prompt: 'Make the gate test pass.' }],
       }],
     };
