@@ -142,7 +142,9 @@ class Updates extends EventEmitter {
     });
     u.on('update-not-available', info => {
       this.#recovered();
-      if (this.state === 'ready') return void this.#set('ready', { error: null });
+      // With one downloaded, a newer release still rolling out is named too,
+      // measured against the download, so Check again can offer it early.
+      if (this.state === 'ready') return void this.#set('ready', { error: null, staged: stagedOf(info, this.offered || this.version, this.now()) });
       this.#set('current', { offered: null, percent: 0, checkedAt: Date.now(), staged: stagedOf(info, this.version, this.now()) });
     });
     u.on('download-progress', p => {
@@ -150,7 +152,7 @@ class Updates extends EventEmitter {
       this.#set('downloading', { percent: clampPercent(p && p.percent) });
     });
     u.on('update-downloaded', info => {
-      this.#set('ready', { offered: versionOf(info) || this.offered, percent: 100, checkedAt: Date.now() });
+      this.#set('ready', { offered: versionOf(info) || this.offered, percent: 100, checkedAt: Date.now(), staged: null });
       // A restart-less day means every later check finds the same file again.
       if (this.announced !== this.offered) {
         this.announced = this.offered;

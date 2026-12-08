@@ -76,12 +76,19 @@
     ? `You're on v${current}. v${staged.version} is on hold while a problem with it is looked at.`
     : `You have v${current}. v${staged.version} is out to ${staged.percent}% of PCs so far, and this one's turn comes within a day.`);
   const canGetEarly = u => u.state === 'current' && !!u.staged && u.staged.percent > 0;
+  // One is downloaded and a newer one is rolling out: Check again offers that one.
+  const canGetEarlyWhileReady = u => u.state === 'ready' && !!u.staged && u.staged.percent > 0;
+  const stagedAfterReady = staged => (staged.percent === 0
+    ? ` v${staged.version} is on hold while a problem with it is looked at.`
+    : ` v${staged.version} is out to ${staged.percent}% of PCs so far.`);
 
   // Shellby's own update, by the updater's state.
   const UPDATE_STATUS = {
     checking: () => 'Looking for a new version…',
     downloading: u => `Downloading ${u.version ? `v${u.version}` : 'the update'}…`,
-    ready: u => (u.rechecking ? `Version ${u.version} is ready. Looking for anything newer…` : `Version ${u.version} is downloaded and ready.`),
+    ready: u => (u.rechecking ? `Version ${u.version} is ready. Looking for anything newer…`
+      : u.staged ? `Version ${u.version} is ready.${stagedAfterReady(u.staged)}`
+        : `Version ${u.version} is downloaded and ready.`),
     current: (u, relTime) => (u.staged ? stagedStatus(u)
       : `You're on the latest version${u.checkedAt ? `, checked ${relTime(u.checkedAt)}` : ''}.`),
     error: u => `${u.error || "Couldn't check for updates."}${retryNote(u.retryAt)}`,
@@ -92,6 +99,7 @@
   const UPDATE_BUTTON = { checking: () => 'Checking…', downloading: u => `${u.percent}%`, ready: () => 'Restart and update' };
   const updateStatus = (u, relTime) => (UPDATE_STATUS[u.state] || UPDATE_STATUS.idle)(u, relTime);
   const updateButton = u => (canGetEarly(u) ? 'Get it now' : (UPDATE_BUTTON[u.state] || (() => 'Check for updates'))(u));
+  const recheckButton = u => (u.rechecking ? 'Checking…' : canGetEarlyWhileReady(u) ? `Get v${u.staged.version} now` : 'Check again');
 
   // ------------------------------------------------------------ connections
 
@@ -241,7 +249,7 @@
   }
 
   const api = {
-    accelerator, BILLING_GUARD, billingState, planLabel, claudeUpdateTitle, claudeUpdateNote, updateStatus, updateButton, canGetEarly,
+    accelerator, BILLING_GUARD, billingState, planLabel, claudeUpdateTitle, claudeUpdateNote, updateStatus, updateButton, canGetEarly, recheckButton, canGetEarlyWhileReady,
     sessionState, externalStatus, cliStatus, obsStatus, deckStatus, rgbStatus, discordStatus, nowPlayingStatus, typingStatus, minutesAgo, weatherStatus,
     phoneStatus, pocketSteps, pocketStatus, pocketCodeHint,
   };

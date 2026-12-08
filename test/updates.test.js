@@ -191,6 +191,34 @@ test('a release that lands after one is ready replaces it without a restart', as
   assert.equal(trayLabel(u.view()), 'Update to 0.20.0 and restart');
 });
 
+test('checking again while one is ready names a newer release still rolling out, not "still the newest"', async () => {
+  const { u, updater } = make();
+  u.start();
+  updater.emit('update-downloaded', { version: '0.19.0' });
+  await u.check();
+  updater.emit('update-not-available', { version: '0.20.0', stagingPercentage: 10 });
+  assert.deepEqual([u.view().state, u.view().version], ['ready', '0.19.0'], 'the downloaded one stays installable');
+  assert.deepEqual(u.view().staged, { version: '0.20.0', percent: 10 });
+  // The one already downloaded, rolling out still, is nothing newer.
+  updater.emit('update-not-available', { version: '0.19.0', stagingPercentage: 10 });
+  assert.equal(u.view().staged, null);
+});
+
+test('getting a staged release early while one is ready downloads the newer one', async () => {
+  const { u, updater } = make();
+  u.start();
+  updater.emit('update-downloaded', { version: '0.19.0' });
+  updater.emit('update-not-available', { version: '0.20.0', stagingPercentage: 10 });
+  const before = updater.checks;
+  assert.equal(await u.getEarly(), true);
+  assert.equal(updater.checks, before + 1);
+  assert.equal(await updater.isUserWithinRollout({ version: '0.20.0', stagingPercentage: 10 }), true);
+  updater.emit('update-available', { version: '0.20.0' });
+  assert.deepEqual([u.view().state, u.view().version, u.view().staged], ['downloading', '0.20.0', null]);
+  updater.emit('update-downloaded', { version: '0.20.0' });
+  assert.deepEqual([u.view().state, u.view().version, u.view().staged], ['ready', '0.20.0', null]);
+});
+
 test('a failed or empty re-check keeps the downloaded update installable', async () => {
   const { u, updater } = make();
   u.start();

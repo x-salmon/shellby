@@ -77,6 +77,22 @@ test('updateStatus and updateButton follow the updater, with idle for anything u
   assert.equal(T.updateButton({ state: 'idle' }), 'Check for updates');
 });
 
+test('with one downloaded, a newer release still rolling out is named and can be got now', () => {
+  const ready = { state: 'ready', version: '0.96.0', current: '0.95.6' };
+  const staged = { ...ready, staged: { version: '0.97.0', percent: 10 } };
+  const halted = { ...ready, staged: { version: '0.97.0', percent: 0 } };
+  assert.equal(T.updateStatus(staged, relTime), 'Version 0.96.0 is ready. v0.97.0 is out to 10% of PCs so far.');
+  assert.equal(T.updateStatus(halted, relTime), 'Version 0.96.0 is ready. v0.97.0 is on hold while a problem with it is looked at.');
+  assert.equal(T.updateButton(staged), 'Restart and update', 'installing what is downloaded stays one press away');
+  assert.equal(T.recheckButton(staged), 'Get v0.97.0 now');
+  assert.equal(T.recheckButton(halted), 'Check again');
+  assert.equal(T.recheckButton(ready), 'Check again');
+  assert.equal(T.recheckButton({ ...staged, rechecking: true }), 'Checking…');
+  assert.equal(T.canGetEarlyWhileReady(staged), true);
+  assert.equal(T.canGetEarlyWhileReady(halted), false);
+  assert.equal(T.canGetEarlyWhileReady(ready), false);
+});
+
 test('sessionState names what an outside session is doing, and its tool while working', () => {
   assert.equal(T.sessionState({ state: 'working', tool: 'Bash' }), 'working · Bash');
   assert.equal(T.sessionState({ state: 'working' }), 'working');

@@ -198,7 +198,7 @@
     const recheck = $('updateRecheckBtn');
     recheck.hidden = !ready;
     recheck.disabled = !!u.rechecking;
-    recheck.textContent = u.rechecking ? 'Checking…' : 'Check again';
+    recheck.textContent = T.recheckButton(u);
     $('updateBar').hidden = u.state !== 'downloading';
     $('updateBar').firstElementChild.style.width = `${u.percent}%`;
   }
@@ -219,11 +219,14 @@
 
   $('updateRecheckBtn').addEventListener('click', async () => {
     const before = state.updates || {};
+    // A newer release rolling out beside the downloaded one: this press gets it.
+    const early = T.canGetEarlyWhileReady(before);
     state.updates = { ...before, rechecking: true, error: null };
     renderUpdates();
-    const after = await api.checkUpdates();
+    const after = await (early ? api.getUpdateEarly() : api.checkUpdates());
     if (after.state !== 'ready') return; // a newer one is downloading: the row shows it
     if (after.error) SB.toast(`Couldn't check for updates: ${after.error}`, { ms: 5000 });
+    else if (T.canGetEarlyWhileReady(after)) SB.toast(`v${after.staged.version} is rolling out. Press Get v${after.staged.version} now to skip the wait.`, { ms: 5000 });
     else if (after.version === before.version) SB.toast(`v${after.version} is still the newest.`);
   });
 
