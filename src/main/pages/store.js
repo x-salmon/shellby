@@ -108,6 +108,9 @@ function stateOf(raw) {
     // A page from before it could sync counts as changed when its version was made.
     sync: syncOf(s.sync, versions.find(v => v.n === version)?.at || num(s.createdAt)),
     arrived: arrivedOf(s.arrived),
+    // Shipped with Shellby (builtin.js): its own dock screen, not on the shelf, and
+    // `builtin` is the bundled files' hash, so a new Shellby brings its new version.
+    builtin: typeof s.builtin === 'string' ? s.builtin.slice(0, 64) : null,
   };
 }
 
@@ -201,7 +204,9 @@ function createStore(root, { now = Date.now } = {}) {
   function create(man, fileMap, o = {}) {
     if (o.draft && draftIds().length >= LIMITS.DRAFTS) return no(`There are already ${LIMITS.DRAFTS} drafts. Save or delete one first.`);
     if (!o.draft && ids().length >= LIMITS.PAGES) return no(`There are already ${LIMITS.PAGES} pages, the most Shellby keeps.`);
-    const id = o.draft ? `draft-${crypto.randomBytes(6).toString('hex').slice(0, 8)}` : freshId(man.name);
+    // o.id: a page Shellby ships (builtin.js) keeps the id the dock opens it by.
+    if (o.id !== undefined && (o.draft || !format.isId(o.id) || known(o.id))) return no('That id is taken or not an id.');
+    const id = o.draft ? `draft-${crypto.randomBytes(6).toString('hex').slice(0, 8)}` : o.id || freshId(man.name);
     fs.mkdirSync(dirOf(id), { recursive: true });
     const at = now();
     writeVersion(id, 1, { ...man, id: o.draft ? null : id }, fileMap);
@@ -465,6 +470,19 @@ function createStore(root, { now = Date.now } = {}) {
     const s = state(id);
     if (s.version !== shown) return no('The page changed while you were looking. Have another look at what it asks for.');
     saveState(id, { ...s, agreed: man.access, enabled: true, wants: null });
+    return ok();
+  }
+
+  /**
+   * A page Shellby ships (builtin.js): on, its access agreed by shipping it, and
+   * kept on this PC (each PC gets it from its own Shellby). hash names the
+   * bundled files it now runs.
+   */
+  function markBuiltin(id, hash) {
+    const man = manifest(id);
+    if (!man) return no('No such page.');
+    const s = state(id);
+    saveState(id, { ...s, builtin: String(hash), agreed: man.access, enabled: true, wants: null, sync: { ...s.sync, where: 'here', data: 'here' } });
     return ok();
   }
 
@@ -753,7 +771,7 @@ function createStore(root, { now = Date.now } = {}) {
       enabled: s.enabled, pinned: s.pinned, notifyOn: s.notifyOn, wants: s.wants, from: s.from,
       version: s.version, updatedAt: s.updatedAt, createdAt: s.createdAt, openedAt: s.openedAt, lastChange: s.lastChange,
       needsOk: !format.isDraftId(id) && s.enabled && format.accessGrowth(s.agreed, man.access).length > 0,
-      broken: s.broken,
+      broken: s.broken, builtin: !!s.builtin,
       sync: { where: s.sync.where, data: s.sync.data, pending: s.sync.pending, lost: s.sync.lost, from: s.sync.from },
       arrived: s.arrived,
     };
@@ -790,7 +808,7 @@ function createStore(root, { now = Date.now } = {}) {
 
   return {
     root, ids, draftIds, known, state, manifest, files, readFile, create, update, revert, undo, undoable, saveDraft, remove, trash,
-    setMeta, setAgents, agree, addHost, access, pendingAccess, read, write, activity, list, summary, markBroken, draftsOf, writeThumb, thumb,
+    setMeta, setAgents, agree, markBuiltin, addHost, access, pendingAccess, read, write, activity, list, summary, markBroken, draftsOf, writeThumb, thumb,
     // Between PCs (sync/pages.js, wiring/pages.js)
     arrive, arriveData, turnOn, decline, setWhere, markShared, touchOpened, syncState, pendingThumb: readPendingThumb,
   };

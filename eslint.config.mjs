@@ -84,6 +84,13 @@ export default [
     rules: RULES,
   },
   {
+    // A page Shellby ships (pages/builtin.js): it runs in a page's sandboxed frame, with
+    // the browser's globals and the page API (shellby), not Node's.
+    files: ['src/main/pages/builtin/**/*.js'],
+    languageOptions: { ecmaVersion: 2024, sourceType: 'script', globals: { ...BROWSER_GLOBALS, window: 'readonly', requestAnimationFrame: 'readonly', Option: 'readonly', SubmitEvent: 'readonly', HTMLFormElement: 'readonly', HTMLInputElement: 'readonly', shellby: 'readonly' } },
+    rules: RULES,
+  },
+  {
     // The phone app (pocket/) runs in a phone's browser, not Electron: it keeps
     // its token in its own storage, follows the hash for its screens and asks
     // for notifications. Its service worker has a worker's globals instead.

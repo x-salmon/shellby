@@ -1,0 +1,16 @@
+{
+  "format": 1,
+  "id": "sprint",
+  "name": "Sprint",
+  "description": "Your sprints, roadmap, epics, backlog and status reports for your manager, planned with Claude.",
+  "icon": "",
+  "phone": false,
+  "project": null,
+  "access": {
+    "read": [],
+    "ask": true,
+    "notify": true,
+    "web": []
+  },
+  "agents": "any"
+}

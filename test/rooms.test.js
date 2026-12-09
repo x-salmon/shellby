@@ -43,7 +43,7 @@ test('finished tasks open rooms in order and report each one once', () => {
     s = r.state;
     opened.push(r.opened.map(x => x.id));
   }
-  assert.deepEqual(opened, [['history', 'time', 'projects', 'notes'], ['finds', 'stickers'], ['health', 'toolbox', 'crew', 'reef'], ['bugdex', 'mastery'], ['workflows', 'pages', 'us'], ['tank'], []]);
+  assert.deepEqual(opened, [['history', 'time', 'projects', 'sprint', 'notes'], ['finds', 'stickers'], ['health', 'toolbox', 'crew', 'reef'], ['bugdex', 'mastery'], ['workflows', 'pages', 'us'], ['tank'], []]);
   assert.equal(rooms.roomsView(s).all, true);
 });
 
@@ -91,8 +91,8 @@ test('rooms open in the order they are listed, so "next" is always the soonest',
   assert.deepEqual(tasks, [...tasks].sort((a, b) => a - b));
 });
 
-test('whoever already had History has Time, now that it has its own door', () => {
-  assert.deepEqual(rooms.normalizeRooms({ tasks: 1, open: ['history'], core: true }).open, ['history', 'time']);
+test('whoever already had History has Time and Sprint, each with its own door', () => {
+  assert.deepEqual(rooms.normalizeRooms({ tasks: 1, open: ['history'], core: true }).open, ['history', 'time', 'sprint']);
   assert.deepEqual(rooms.normalizeRooms({ tasks: 0, open: ['toolbox'], core: true }).open, ['toolbox']);
 });
 
@@ -110,7 +110,7 @@ test('someone new opens only the working rooms however many tasks go by, until t
   const s = after(10, newcomer());
   const open = rooms.openRooms(s);
   assert.ok(GAME.every(id => !open.includes(id)), `no game room yet (${open})`);
-  assert.deepEqual(open, ['trophies', 'history', 'time', 'projects', 'notes', 'health', 'toolbox', 'workflows', 'pages']);
+  assert.deepEqual(open, ['trophies', 'history', 'time', 'projects', 'sprint', 'notes', 'health', 'toolbox', 'workflows', 'pages']);
   assert.deepEqual(rooms.roomsView(s).next, { id: 'finds', name: 'Finds', core: true, in: 'wardrobe' }, 'next says the game waits on the core loop');
 });
 
@@ -118,7 +118,7 @@ test('the core loop opens every game room tasks have already earned, once, each 
   const s = after(4, newcomer());
   const r = rooms.reachCore(s);
   assert.deepEqual(r.opened.map(x => x.id), ['finds', 'stickers', 'crew', 'reef', 'bugdex', 'mastery']);
-  assert.deepEqual(rooms.roomsView(r.state).fresh, ['history', 'time', 'projects', 'notes', 'health', 'toolbox', 'finds', 'stickers', 'crew', 'reef', 'bugdex', 'mastery']);
+  assert.deepEqual(rooms.roomsView(r.state).fresh, ['history', 'time', 'projects', 'sprint', 'notes', 'health', 'toolbox', 'finds', 'stickers', 'crew', 'reef', 'bugdex', 'mastery']);
   assert.deepEqual(rooms.reachCore(r.state).opened, [], 'reached is reached: not announced twice');
   assert.equal(rooms.reachCore(r.state).state.core, true);
 });
@@ -136,9 +136,9 @@ test('a game room opened by hand (Ctrl+K) stays open before the core loop', () =
 
 test('a visit takes a room off the new list, and only that room', () => {
   const s = after(1, newcomer());
-  assert.deepEqual(rooms.roomsView(s).fresh, ['history', 'time', 'projects', 'notes']);
+  assert.deepEqual(rooms.roomsView(s).fresh, ['history', 'time', 'projects', 'sprint', 'notes']);
   const seen = rooms.seeRoom(s, 'history');
-  assert.deepEqual(rooms.roomsView(seen).fresh, ['time', 'projects', 'notes']);
+  assert.deepEqual(rooms.roomsView(seen).fresh, ['time', 'projects', 'sprint', 'notes']);
   assert.deepEqual(rooms.seeRoom(seen, 'history'), seen, 'seeing it again changes nothing');
 });
 

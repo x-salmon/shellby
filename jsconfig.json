@@ -25,6 +25,7 @@
     "node_modules/electron/electron.d.ts"
   ],
   "exclude": [
+    "src/main/pages/builtin/**",
     "src/main/branching.js",
     "src/main/capture-demo.js",
     "src/main/dictation.js",

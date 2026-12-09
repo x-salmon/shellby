@@ -125,4 +125,4 @@ async function recheck(root, name, run) {
   return w ? { ok: true, ...w, checkedOut: b.checkedOut, at: b.at, sha: b.sha } : { ok: false };
 }
 
-module.exports = { read, recheck, parseRefs, stale, weigh, REF, STALE_DAYS };
+module.exports = { read, recheck, parseRefs, stale, weigh, landingOf, REF, STALE_DAYS };

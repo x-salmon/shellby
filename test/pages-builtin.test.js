@@ -1,0 +1,73 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { createStore } = require('../src/main/pages/store');
+const { ensureBuiltins, bundled, BUILTINS } = require('../src/main/pages/builtin');
+
+const tmp = () => fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'shellby-builtin-')));
+
+/** A bundled folder of our own, so a test can change its files. */
+function fakeBundle(text = 'one') {
+  const dir = tmp();
+  fs.mkdirSync(path.join(dir, 'sprint'));
+  fs.writeFileSync(path.join(dir, 'sprint', 'page.json'), JSON.stringify({ format: 1, id: 'sprint', name: 'Sprint', description: '', icon: '', access: { read: [], ask: true, notify: true, web: [] }, agents: 'any' }));
+  fs.writeFileSync(path.join(dir, 'sprint', 'index.html'), `<p>${text}</p>`);
+  return dir;
+}
+
+test('every built-in Shellby ships has readable files and a manifest', () => {
+  for (const id of BUILTINS) {
+    const b = bundled(id);
+    assert.ok(b, `${id} is bundled`);
+    assert.ok(b.files['index.html'], `${id} has an index.html`);
+    assert.equal(b.manifest.name, 'Sprint');
+  }
+});
+
+test('the built-in page is made once, on and agreed, kept on this PC and off the shelf flag', t => {
+  const root = tmp();
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const store = createStore(root);
+  assert.deepEqual(ensureBuiltins(store), { sprint: 'made' });
+  assert.deepEqual(ensureBuiltins(store), { sprint: 'same' });
+  const p = store.summary('sprint');
+  assert.equal(p.builtin, true);
+  assert.equal(p.enabled, true);
+  assert.equal(p.needsOk, false);
+  assert.deepEqual(store.access('sprint'), { read: [], ask: true, notify: true, web: [] });
+  assert.equal(store.state('sprint').sync.where, 'here');
+});
+
+test('a new Shellby with different files makes a new version and keeps the data', t => {
+  const root = tmp();
+  const dir = fakeBundle('one');
+  t.after(() => { fs.rmSync(root, { recursive: true, force: true }); fs.rmSync(dir, { recursive: true, force: true }); });
+  const store = createStore(root);
+  assert.deepEqual(ensureBuiltins(store, { dir }), { sprint: 'made' });
+  assert.equal(store.write('sprint', { set: { items: [1, 2] } }, { kind: 'you' }).ok, true);
+  fs.writeFileSync(path.join(dir, 'sprint', 'index.html'), '<p>two</p>');
+  assert.deepEqual(ensureBuiltins(store, { dir }), { sprint: 'updated' });
+  assert.equal(store.state('sprint').version, 2);
+  assert.match(store.readFile('sprint', 'index.html')?.toString() || '', /two/);
+  assert.deepEqual(store.read('sprint').values.items, [1, 2]);
+});
+
+test('missing bundled files are reported, not thrown', t => {
+  const root = tmp();
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const out = ensureBuiltins(createStore(root), { dir: path.join(root, 'nowhere') });
+  assert.equal(out.sprint, 'The bundled files are missing.');
+});
+
+test('a page can be made with a chosen id only when that id is free', t => {
+  const root = tmp();
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const store = createStore(root);
+  const b = bundled('sprint');
+  assert.equal(store.create(b.manifest, b.files, { id: 'sprint' }).ok, true);
+  assert.equal(store.create(b.manifest, b.files, { id: 'sprint' }).ok, false);
+  assert.equal(store.create(b.manifest, b.files, { id: 'draft-x' }).ok, false);
+});

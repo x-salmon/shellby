@@ -223,3 +223,9 @@ body[data-view="pages"] .view-pages { display: flex; flex-direction: column; ove
 @media (prefers-reduced-motion: reduce) {
   .pg-arrived, .pg-arrived .pg-live { animation: none; }
 }
+
+/* ---------------------------------------------------------------- Sprint (sprint.js): the built-in page full size */
+body[data-view="sprint"] .view-sprint { display: flex; flex-direction: column; overflow: hidden; animation: fadein .18s var(--ease-out); }
+.sprint-host { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.sprint-host[hidden] { display: none; }
+.view-sprint > .pg-off { padding: 14px 16px; }
