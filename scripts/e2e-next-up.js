@@ -106,8 +106,11 @@ async function cdp(url) {
     await ev(`${rowOf('Fix the flicker on the second monitor')}.querySelector('.pj-h-acts .btn').click()`);
     check(await until(`SB.state.view === 'chat' && SB.state.tabs.size > ${tabsBefore}`, 30000), 'Do this opens a conversation');
     const tabId = await ev('SB.state.activeTab');
-    const box = await until("document.getElementById('input').value", 10000);
-    check(/a task from my list: "Fix the flicker on the second monitor"/.test(box || '') && /Only on the second monitor/.test(box || ''), 'with the task and its notes waiting in the box');
+    // The whole prompt, not just a start of one: the box can fill in more than one step.
+    const full = "(v => /a task from my list: \"Fix the flicker on the second monitor\"/.test(v) && /Only on the second monitor/.test(v))(document.getElementById('input').value)";
+    const filled = await until(full, 15000);
+    const box = await ev("JSON.stringify({ box: document.getElementById('input').value.slice(0, 200), active: SB.state.activeTab === " + "SB.activeTab()?.id, tab: SB.state.activeTab })");
+    check(!!filled, `with the task and its notes waiting in the box (${filled ? 'ok' : box})`);
     check(await ev("!SB.activeTab().el.querySelector('.msg.user')"), 'and nothing sent');
     const copies = () => git('worktree', 'list', '--porcelain').split('\n').filter(l => l.startsWith('worktree ')).length;
     check(copies() === 2, 'in a copy of its own');
