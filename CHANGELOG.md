@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.106.0: Your whole day, on every computer
+
+### New
+- **Time counts your work on other computers.** Conversations in a folder you added under Settings > Computers are timed like the ones on this PC, under a project named for the folder and the computer ("app (vps)"). The day's write-up includes them, and their commits are read over ssh.
+- Notes have folders: tabs across the top of each list, like a notebook's sections. Press + to make one; a note you add goes in the folder on show, and its menu moves it to another.
+- Tag a note Important, Question, Remember or Follow up from its menu, then show just those with the chips over the list.
+- Find looks in every list at once with All lists ticked, and matches each word anywhere in a note: its text, sections, folder and tags. Pick a result to open it where it lives.
+- **Sprint**, a new screen on the bar: your sprints on a timeline, a board you can drag cards across, a backlog with quick-add shorthand (`Write runbook #ops !p1 2d ^epic >fri`), epics with projected finish dates, and insights (burndown, velocity, a forecast, how often dates slip). It writes weekly status, sprint review, standup and epic updates to copy for your manager, runs a retro when you close a sprint, and exports to CSV or JSON.
+- **Claude builds your sprint.** The first time, press Let Claude build my sprint: Claude reads your projects' branches, commits, PRs, issues and TODOs and lays out epics, this sprint and the next, and a backlog with estimates and "done when" checks.
+- **It keeps itself up to date.** Items linked to a branch move by themselves: commits make them In progress, a pull request In review, a merge Done, and Claude's to-do list on that branch sets the progress. Branches you're working on that aren't in the plan show up to add in one click. This uses git, not your Claude usage, and never undoes a status you set by hand.
+- **Morning update**, if you want it: a weekday routine where Claude updates progress, flags slips and blockers, and drafts your standup, ready in Reports when you sit down.
+- The work item editor is easier to use: one-click status, priority and owner, quick due dates, a real "done when" checklist that fills the progress bar, and the rarely used fields folded away.
+- Sprint knows your week: which days you work, holidays, estimates in days, hours or points, and reviews you owe counted against your capacity. Pull requests waiting on your review and GitHub issues assigned to you show up beside the plan, and an item whose CI is failing gets a flag.
+- Honest reports: closing a sprint compares what you promised with what you delivered, counts the work that came up mid-sprint (press U to log it), and Insights shows how your estimates hold up and corrects the forecast to match.
+- Experiments and evals are their own kind of work: a hypothesis, a result and a keep or drop decision, plus a metric whose history draws a trend in the reports.
+- Every change Shellby makes by itself can be undone from Activity, and you can turn tracking off for a single item or a whole repo. Settings has tabs for you and your team, time, automation, reports and data, and a CSV export Jira can import.
+
+### Fixed
+- **Time's button on the bar lights up when you're on Time.** It lit History instead.
+- Try again's countdown after a blocked step waits while you're typing or have files attached, and when it does send, it no longer empties your message box or takes your attachments with it.
+
+### Changed
+- **"Write up the day" lists everything you did.** Each project's timesheet line is now a bullet for every feature, fix and release that day, not a sentence or two. The write-up also reads what your commit messages say past their first line, and more of what you asked Claude. The line's box grows to fit, and you can edit it as a list. Toggl and Clockify get it on one line.
+
 ## 0.105.0: The Plan beside the chat
 
 ### New
