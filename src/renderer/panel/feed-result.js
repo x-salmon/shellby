@@ -89,7 +89,10 @@
         const step = now - last; last = now;
         if (!strip.isConnected) return clearInterval(timer);
         if (tab.busy) return stop();
-        const held = document.hidden || !tab.isActive || strip.matches(':hover, :focus-within');
+        // You typing (or with files waiting) holds it too: it isn't yours to send over.
+        const box = /** @type {HTMLTextAreaElement | null} */ (document.getElementById('input'));
+        const composing = !!box?.value.trim() || tab.attachments.length > 0 || document.activeElement === box;
+        const held = composing || document.hidden || !tab.isActive || strip.matches(':hover, :focus-within');
         strip.classList.toggle('held', held);
         if (held) return;
         left -= step;

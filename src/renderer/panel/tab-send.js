@@ -155,8 +155,9 @@
     text = (text ?? input.value).trim();
     // Enter on an empty box while a message waits for company: it goes now.
     if (!text && !tab.attachments.length) { if (typed && SB.isMerging?.(tab)) { SB.flushMerge(tab); return true; } return false; }
-    const attachments = [...tab.attachments];
+    const attachments = typed ? [...tab.attachments] : []; // Shellby's own words leave your box and its files alone
     const picked = typed ? SB.treePickOpts?.(tab) : undefined; // as it was when you pressed Enter
+    const clearIfTyped = () => { if (typed) clearComposer(tab); };
     // Typed as a /command: a turn of its own, whatever words it becomes below (queue-turns.js).
     const solo = /^[/!]/.test(text);
     /** @type {string | null} */
@@ -165,7 +166,7 @@
     const rewritten = SB.rewriteBuiltin?.(text);
     if (rewritten) text = rewritten;
     // /export, /rewind, ! commands and friends happen here, not in Claude (composer.js).
-    else if (SB.runLocal?.(text, tab, attachments)) { clearComposer(tab); return true; }
+    else if (SB.runLocal?.(text, tab, attachments)) { clearIfTyped(); return true; }
     // /review and the rest of your snippets: Claude gets the prompt they stand for,
     // filled in before it can be queued, so editing the snippet can't change it later.
     if (SB.isSnippetCall?.(text)) {
@@ -210,7 +211,7 @@
       let held;
       try { held = await SB.holdIfBig?.(tab, text, attachments); } finally { tab.holdChecking = false; }
       if (held) {
-        clearComposer(tab);
+        clearIfTyped();
         if (snippet) api.snippetUsed(snippet);
         return true;
       }
@@ -218,7 +219,7 @@
     const item = queueItem(text, attachments, picked?.selected, { solo });
     if (tab.busy || tab.draining) {
       tab.queue.push(item);
-      clearComposer(tab);
+      clearIfTyped();
       syncBusyUi();
       if (snippet) api.snippetUsed(snippet);
       return true;
@@ -230,7 +231,7 @@
     const waiting = SB.isMerging?.(tab);
     if (typed && (Q.canMerge(item, { on: state.settings.mergeSends !== false, paused: !!tab.queuePaused }) || waiting)) {
       tab.queue.push(item);
-      clearComposer(tab);
+      clearIfTyped();
       SB.setView('chat');
       tab.merged = true;
       if (now || Q.solo(item)) SB.flushMerge(tab); else SB.armMerge(tab);
@@ -244,7 +245,7 @@
     let ok;
     try { ok = await sendNow(tab, text, attachments, picked); } finally { tab.sending = false; }
     if (!ok) return false;
-    clearComposer(tab);
+    clearIfTyped();
     SB.setView('chat');
     if (snippet) api.snippetUsed(snippet);
     return true;
