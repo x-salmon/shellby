@@ -475,7 +475,7 @@ class TimeTracker {
         const base = `g:${c.at}`;
         const n = (seen.get(base) || 0) + 1;
         seen.set(base, n);
-        return { id: n > 1 ? `${base}-${n}` : base, at: c.at, subject: c.subject };
+        return { id: n > 1 ? `${base}-${n}` : base, at: c.at, subject: c.subject, ...(c.body ? { body: c.body } : {}) };
       });
       const draft = Object.prototype.hasOwnProperty.call(drafts, p.key) ? drafts[p.key] : null;
       return {

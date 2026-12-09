@@ -17,7 +17,7 @@
   border: 1.5px dashed color-mix(in srgb, var(--amber) 55%, transparent);
   background: color-mix(in srgb, var(--amber) 5%, var(--ink));
 }
-.tm-draft-text { margin: 0 0 8px; font-size: var(--fs-13); line-height: 1.5; color: var(--sand); }
+.tm-draft-text { white-space: pre-line; margin: 0 0 8px; font-size: var(--fs-13); line-height: 1.5; color: var(--sand); }
 .tm-draft-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .tm-draft-by { margin-right: auto; font-size: var(--fs-11-5); color: var(--amber); }
 

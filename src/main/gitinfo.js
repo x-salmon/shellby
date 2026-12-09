@@ -90,27 +90,33 @@ async function stickerFile(root) {
 // "2026-09-29 04:00:00 +0000": a date every git parses the same way.
 const gitDate = ms => new Date(ms).toISOString().replace('T', ' ').replace(/\.\d+Z$/, ' +0000');
 const COMMITS_MAX = 1000;
+const BODY_MAX = 600; // the start of a commit's body: what a day's write-up reads past the subject
+const US = String.fromCharCode(0x1f);
+const RS = String.fromCharCode(0x1e);
+// Anyone who can push writes these: no control, bidi or zero-width characters, on one line.
+const cleanLine = (s, max) => String(s || '').replace(/[\u0000-\u001f\u007f-\u009f​-‏‪-‮⁦-⁩]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
+// Co-Authored-By:, Signed-off-by: and the like say nothing about the work.
+const withoutTrailers = body => String(body || '').split('\n').filter(l => !/^[A-Za-z-]+-by:\s/i.test(l.trim())).join('\n');
 
 /**
  * Your commits on any local branch between two times (ms), oldest first:
- * [{ at, subject }]. "Yours" is the repo's user.email when there is one. For
+ * [{ at, subject, body? }] (body: the message past its subject, on one line). "Yours" is the repo's user.email when there is one. For
  * the time tracker's invoice lines and estimates (timetrack/index.js).
  */
 async function commitsBetween(root, from, to) {
   if (!okDir(root) || !Number.isFinite(from) || !Number.isFinite(to)) return [];
   const [email, out] = await Promise.all([
     git(['-C', root, 'config', '--get', 'user.email']),
-    git(['-C', root, 'log', '--branches', '--no-merges', `-n${COMMITS_MAX}`, `--since=${gitDate(from)}`, `--until=${gitDate(to)}`, '--format=%ct%x09%ae%x09%s'], 8000, 1024 * 1024),
+    // Fields end in a unit separator, commits in a record separator: a body has newlines of its own.
+    git(['-C', root, 'log', '--branches', '--no-merges', `-n${COMMITS_MAX}`, `--since=${gitDate(from)}`, `--until=${gitDate(to)}`, '--format=%ct%x1f%ae%x1f%s%x1f%b%x1e'], 8000, 4 * 1024 * 1024),
   ]);
   if (!out) return [];
   const me = (email || '').toLowerCase();
-  return out.split('\n').map(line => {
-    const [ct, author, ...rest] = line.split('\t');
-    // Anyone who can push writes these: no control, bidi or zero-width characters.
-    const subject = rest.join('\t').replace(/[\u0000-\u001f\u007f-\u009f​-‏‪-‮⁦-⁩]+/g, ' ').trim().slice(0, 200);
-    return { at: Number(ct) * 1000, author: (author || '').toLowerCase(), subject };
+  return out.split(RS).map(rec => {
+    const [ct, author, subject, body] = rec.trim().split(US);
+    return { at: Number(ct) * 1000, author: (author || '').toLowerCase(), subject: cleanLine(subject, 200), body: cleanLine(withoutTrailers(body), BODY_MAX) };
   }).filter(c => Number.isFinite(c.at) && c.at >= from && c.at < to && (!me || c.author === me))
-    .map(({ at, subject }) => ({ at, subject })).sort((a, b) => a.at - b.at);
+    .map(({ at, subject, body }) => (body ? { at, subject, body } : { at, subject })).sort((a, b) => a.at - b.at);
 }
 
 /** The git reflogs that change when HEAD moves anywhere in the repo (commit, checkout, pull), worktrees included. */

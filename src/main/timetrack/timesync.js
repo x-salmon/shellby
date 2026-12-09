@@ -202,6 +202,8 @@ function linkFor(state, key, p, options) {
  * to end from 9:00. summary: timetrack.summarize for just that day.
  * -> { entries: [{ key, name, day, target, start, seconds, description, billable }], unmatched: [name] }
  */
+const oneLine = text => String(text || '').split(/\n+/).map(l => l.replace(/^- /, '').trim()).filter(Boolean).join('; ');
+
 function planDay(summary, day, state, options) {
   const entries = [];
   const unmatched = [];
@@ -212,7 +214,8 @@ function planDay(summary, day, state, options) {
     if (!row?.billed) continue;
     const link = linkFor(state, p.key, p, options);
     if (!link) { unmatched.push(p.name); continue; }
-    const description = (tt.lineText(row) || `Work on ${p.name}`).slice(0, DESCRIPTION_MAX);
+    // A bullet list becomes one line: the services show a description as one.
+    const description = (oneLine(tt.lineText(row)) || `Work on ${p.name}`).slice(0, DESCRIPTION_MAX);
     entries.push({ key: p.key, name: p.name, day, target: link.id, start: at, seconds: row.billed, description, billable: !!p.billable });
     at += row.billed * 1000;
   }

@@ -75,7 +75,9 @@ function sharedNames(keys) {
  */
 function joinNote(mine, theirs) {
   if (!mine) return theirs;
-  return [...new Set([...mine.split(NOTE_JOIN), ...theirs.split(NOTE_JOIN)])].join(NOTE_JOIN);
+  // A bullet list (a line each) joins line by line; an older one-line note by its parts.
+  const by = mine.includes('\n') || theirs.includes('\n') ? '\n' : NOTE_JOIN;
+  return [...new Set([...mine.split(by), ...theirs.split(by)])].join(by);
 }
 
 // A folder from the gist is only ever a drive's (C:\...) or a POSIX one: never a

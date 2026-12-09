@@ -13,7 +13,8 @@ const MAX_PROJECTS = 200;
 const MAX_A_DAY = 40;           // projects with time on any one day
 const MAX_CREDIT_S = 60;        // one tick never credits more (a sleep or a stall isn't work)
 const MAX_DAY_S = 24 * 60 * 60;
-const NOTE_MAX = 200;
+const NOTE_MAX = 2000;          // a day's line: room for one bullet per thing done
+const ITEM_MAX = 300;           // one bullet of a draft
 const RATE_MAX = 100000;
 // Written-up days (daywrite.js) and when in the day the time fell: a couple of
 // months of each, enough to look back over and to write up a day you missed.
@@ -21,7 +22,8 @@ const RECENT_DAYS = 62;
 const SLOT_MIN = 15;                       // a day in quarter hours...
 const SLOTS = (24 * 60) / SLOT_MIN;        // ...96 of them, one bit each
 const SLOT_HEX = SLOTS / 4;                // kept as 24 hex digits
-const MAX_SENTENCES = 4;
+const MAX_SENTENCES = 30;                  // a draft's bullets
+const BODY_MAX = 600;                      // a commit body kept for the write-up (gitinfo.js BODY_MAX)
 const MAX_SOURCES = 12;                    // what one sentence says it came from
 const SOURCE_ID_MAX = 80;
 
@@ -71,6 +73,9 @@ const addDays = (t, n) => { const d = new Date(t); return new Date(d.getFullYear
 // the invisible bidi and zero-width ones (so a commit message reads the same on
 // an invoice as it does in git) all become a space.
 const UNSAFE_CHARS = /[\u0000-\u001f\u007f-\u009f​-‏‪-‮⁦-⁩]+/g;
+// A note keeps its line breaks (a bullet a line), and nothing else that isn't plain text.
+const clipNote = (s, n) => (typeof s === 'string' ? s.split(/\r?\n/).map(l => l.replace(UNSAFE_CHARS, ' ').trim()).filter(Boolean).join('\n').slice(0, n).trim() : '');
+const BULLET = '- ';
 const clip = (s, n) => (typeof s === 'string' ? s.replace(UNSAFE_CHARS, ' ').trim().slice(0, n) : '');
 const secs = v => (Number.isFinite(v) ? Math.round(v) : 0);
 // A project's key is its folder: an absolute path, never "constructor" or the like.
@@ -117,8 +122,8 @@ function cleanDraft(v) {
   const sentences = [];
   let room = NOTE_MAX;
   for (const raw of v.sentences.slice(0, MAX_SENTENCES)) {
-    const text = clip(raw?.text, NOTE_MAX);
-    const cost = text.length + (sentences.length ? 1 : 0);
+    const text = clip(raw?.text, ITEM_MAX).replace(/^[-•*]\s+/, '');
+    const cost = bulletCost(text, sentences.length);
     if (!text || cost > room) break;
     const src = (Array.isArray(raw.src) ? raw.src : []).filter(x => typeof x === 'string' && x && x.length <= SOURCE_ID_MAX).slice(0, MAX_SOURCES);
     sentences.push({ text, src: [...new Set(src)] });
@@ -128,8 +133,11 @@ function cleanDraft(v) {
   return { sentences, by: clip(v.by, 80), at: Number.isFinite(v.at) && v.at > 0 ? v.at : 0 };
 }
 
-/** The line a draft would put on the timesheet. */
-const draftText = d => (d?.sentences || []).map(x => x.text).join(' ');
+/** What the timesheet line a draft would make costs of NOTE_MAX for one more bullet. */
+const bulletCost = (text, before) => BULLET.length + text.length + (before ? 1 : 0);
+
+/** The line a draft would put on the timesheet: a bullet for each thing done. */
+const draftText = d => (d?.sentences || []).map(x => `${BULLET}${x.text}`).join('\n');
 
 // Only the newest RECENT_DAYS days of a map kept by day.
 const recent = days => Object.fromEntries(Object.entries(days).sort(([a], [b]) => (a < b ? -1 : 1)).slice(-RECENT_DAYS));
@@ -153,7 +161,7 @@ function normalize(raw) {
     // Seconds added (or taken off) by hand.
     manual: cleanDays(src.manual, v => { const n = secs(v); return n !== 0 ? Math.max(-MAX_DAY_S, Math.min(n, MAX_DAY_S)) : null; }),
     // What the day was for, for the invoice line.
-    notes: cleanDays(src.notes, v => clip(v, NOTE_MAX) || null),
+    notes: cleanDays(src.notes, v => clipNote(v, NOTE_MAX) || null),
     // Lines Shellby wrote that you haven't kept or changed yet. Never sent anywhere until kept.
     drafts: recent(cleanDays(src.drafts, cleanDraft)),
     // The quarter hours each project had time in, as 24 hex digits (bit i: the i-th quarter hour).
@@ -272,7 +280,7 @@ function adjust(stateIn, day, key, deltaSeconds) {
 function setNote(stateIn, day, key, text) {
   const s = normalize(stateIn);
   if (!DAY_RE.test(day) || !projectOf(s, key)) return s;
-  const n = { ...(s.notes[day] || {}), [key]: clip(text, NOTE_MAX) };
+  const n = { ...(s.notes[day] || {}), [key]: clipNote(text, NOTE_MAX) };
   if (!n[key]) delete n[key];
   return normalize({ ...s, notes: { ...s.notes, [day]: n } });
 }
@@ -460,7 +468,8 @@ function summarize(stateIn, range, { commits = {}, estimates = false, only = nul
       if (!Number.isFinite(c?.at)) continue;
       const day = dayKey(c.at);
       if (!byDay.has(day)) byDay.set(day, []);
-      byDay.get(day).push({ at: c.at, subject: clip(c.subject, 120) });
+      const body = clip(c.body, BODY_MAX);
+      byDay.get(day).push(body ? { at: c.at, subject: clip(c.subject, 120), body } : { at: c.at, subject: clip(c.subject, 120) });
     }
     const rows = [];
     for (const day of days) {
@@ -480,7 +489,7 @@ function summarize(stateIn, range, { commits = {}, estimates = false, only = nul
         // What Shellby wrote for the line: shown until you keep it (then it's the note) or write your own.
         draft: draft ? { text: draftText(draft), by: draft.by, kept: !!note && note === draftText(draft) } : null,
         billed: roundSeconds(total, s.roundMinutes, s.roundMode),
-        commits: dayCommits.slice(0, 30),
+        commits: dayCommits.slice(0, 100),
         commitCount: dayCommits.length,
       });
     }
@@ -573,7 +582,7 @@ function toText(summary, label = '') {
     if (!p.seconds) continue;
     const pay = p.billable && p.rate ? ` x ${money(p.rate, summary.currency)}/h = ${money(p.amount, summary.currency)}` : p.billable ? '' : ' (not billable)';
     lines.push(`${p.client ? `${p.client}: ` : ''}${p.name}: ${hours(p.billed).toFixed(2)} h${pay}`);
-    for (const r of p.days) if (r.total) lines.push(`  ${r.day}  ${hours(r.billed).toFixed(2)} h${lineText(r) ? `  ${lineText(r)}` : ''}${r.estimated ? '  (from commits)' : ''}`);
+    for (const r of p.days) if (r.total) lines.push(`  ${r.day}  ${hours(r.billed).toFixed(2)} h${lineText(r) ? `  ${lineText(r).split('\n').join('\n              ')}` : ''}${r.estimated ? '  (from commits)' : ''}`);
   }
   lines.push('', `Total: ${hours(summary.totals.billed).toFixed(2)} billable hours${summary.totals.amount ? `, ${money(summary.totals.amount, summary.currency)}` : ''}`);
   if (summary.roundMinutes) lines.push(`Each day rounded ${summary.roundMode === 'up' ? 'up ' : ''}to ${summary.roundMinutes} minutes.`);
@@ -582,7 +591,7 @@ function toText(summary, label = '') {
 
 module.exports = {
   DEFAULTS, IDLE_CHOICES, ROUND_CHOICES, ROUND_MODES, STICKY_MS, MAX_CREDIT_S, KEEP_DAYS,
-  NOTE_MAX, RECENT_DAYS, SLOT_MIN, SLOTS,
+  NOTE_MAX, ITEM_MAX, MAX_SENTENCES, RECENT_DAYS, SLOT_MIN, SLOTS,
   normalize, cleanProject, cleanDraft, draftText, setSettings, ensureProject, setProject, removeProject, credit, adjust, setNote, setDraft,
   slotOf, markSlot, slotList,
   projectOf, appKind, matchTitle, attribute,

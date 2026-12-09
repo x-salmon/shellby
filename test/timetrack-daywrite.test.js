@@ -71,12 +71,25 @@ test('parse maps ids back, keeps each sentence to its own project, and drops wha
   ]);
 });
 
-test('parse keeps a line within what a note can hold, dropping whole sentences rather than cutting one', () => {
+test('parse keeps a line within what a note can hold, dropping whole items rather than cutting one', () => {
   const g = dw.gather([project(SHELLBY, 'shellby', { commits: [{ id: 'g:1', at: at(9), subject: 'x' }] })]);
-  const long = 'A'.repeat(120);
-  const r = dw.parse(reply([{ project: 'p1', sentences: [{ text: `${long}.`, sources: [] }, { text: `${long} too.`, sources: [] }] }]), g);
-  assert.equal(r.lines[0].sentences.length, 1);
+  const item = n => ({ text: `${String(n).padStart(3, '0')} ${'A'.repeat(180)}.`, sources: [] });
+  const r = dw.parse(reply([{ project: 'p1', sentences: Array.from({ length: 25 }, (_, i) => item(i)) }]), g);
+  assert.ok(r.lines[0].sentences.length > 3, 'a busy day keeps many items');
+  assert.ok(r.lines[0].sentences.length < 25, 'but never more than a note holds');
   assert.ok(tt.draftText(r.lines[0]).length <= tt.NOTE_MAX);
+  assert.ok(r.lines[0].sentences.every(s => s.text.endsWith('.')), 'no item is cut short');
+});
+
+test('a draft is a bullet list, one item a line, with any bullet the model wrote taken off first', () => {
+  const g = dw.gather([project(SHELLBY, 'shellby', { commits: [{ id: 'g:1', at: at(9), subject: 'x' }] })]);
+  const r = dw.parse(reply([{ project: 'p1', sentences: [{ text: '- Added the merge queue.', sources: ['g1'] }, { text: '• Fixed the badge.', sources: [] }, { text: 'Shipped 0.103.2.', sources: [] }] }]), g);
+  assert.equal(tt.draftText(r.lines[0]), '- Added the merge queue.\n- Fixed the badge.\n- Shipped 0.103.2.');
+});
+
+test("a commit's body goes to the model beside its subject, so the write-up knows what a commit did", () => {
+  const g = dw.gather([project(SHELLBY, 'shellby', { commits: [{ id: 'g:1', at: at(9), subject: 'feat: merge queue', body: 'Branches wait their turn and rebase before merging.' }] })]);
+  assert.match(dw.input(DAY, g), /\[g1\] 09:00 feat: merge queue \(Branches wait their turn and rebase before merging\.\)/);
 });
 
 test('parse says so when the reply is broken, an error, or empty', () => {
@@ -202,9 +215,9 @@ test("a draft shows on the day's line until a note of yours says otherwise; forg
   s = tt.credit(s, SHELLBY, 60, at(9));
   s = tt.setDraft(s, DAY, SHELLBY, { sentences: [{ text: 'Added a badge.', src: [] }], by: 'Claude' });
   const row = () => tt.summarize(s, { from: DAY, to: DAY }).projects[0].days[0];
-  assert.deepEqual(row().draft, { text: 'Added a badge.', by: 'Claude', kept: false });
+  assert.deepEqual(row().draft, { text: '- Added a badge.', by: 'Claude', kept: false });
   assert.equal(tt.lineText(row()), '', "a draft never reaches a timesheet by itself");
-  s = tt.setNote(s, DAY, SHELLBY, 'Added a badge.');
+  s = tt.setNote(s, DAY, SHELLBY, '- Added a badge.');
   assert.equal(row().draft.kept, true);
   s = tt.setNote(s, DAY, SHELLBY, 'My own words');
   assert.equal(row().draft.kept, false);
@@ -264,11 +277,11 @@ test('writeDay writes only the lines without your words, keepDraft makes one the
   assert.equal(t.state.notes[DAY][BOOKING], 'Calendar sync, my words');
 
   assert.equal(t.keepDraft(DAY).kept, 1, 'keeping them all keeps the one without a note');
-  assert.equal(t.state.notes[DAY][SHELLBY], 'Added a badge to the merge queue tab.');
+  assert.equal(t.state.notes[DAY][SHELLBY], '- Added a badge to the merge queue tab.');
   assert.equal(t.keepDraft(DAY).ok, false, 'nothing left to keep');
   assert.equal(t.dropDraft(DAY, SHELLBY).ok, true);
   assert.equal(t.state.drafts[DAY], undefined);
-  assert.equal(t.state.notes[DAY][SHELLBY], 'Added a badge to the merge queue tab.', 'a kept line stays when its draft goes');
+  assert.equal(t.state.notes[DAY][SHELLBY], '- Added a badge to the merge queue tab.', 'a kept line stays when its draft goes');
 });
 
 test('keeping one draft never writes over a note of yours', () => {

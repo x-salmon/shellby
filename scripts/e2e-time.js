@@ -110,14 +110,14 @@ async function cdp(url) {
     check(await until("!!document.querySelector('#timeDay [data-focus=\"write-day\"]')"), 'a day with no words of yours offers to write it up');
     await ev("document.querySelector('#timeDay [data-focus=\"write-day\"]').click()");
     check(await until("!!document.querySelector('#timeDay .tm-line.drafted .tm-draft-text')"), 'the write-up comes back as a draft on the line');
-    check(await ev("document.querySelector('#timeDay .tm-draft-text').textContent") === 'Worked on shellby.', `the draft says what was written (${await ev("document.querySelector('#timeDay .tm-draft-text')?.textContent")})`);
+    check(await ev("document.querySelector('#timeDay .tm-draft-text').textContent") === '- Worked on shellby.', `the draft says what was written (${await ev("document.querySelector('#timeDay .tm-draft-text')?.textContent")})`);
     await send('Emulation.setDeviceMetricsOverride', { width: 2560, height: 1440, deviceScaleFactor: 1, mobile: false });
     await wait(400);
     await savePng(send, (process.argv[2] || path.join(os.tmpdir(), 'shellby-time.png')).replace(/\.png$/, '-draft-wide.png'));
     await send('Emulation.clearDeviceMetricsOverride');
     await wait(300);
     const row = await ev(`shellby.getTime({ range: 'custom', from: '${today}', to: '${today}' }).then(v => v.summary.projects[0].days[0])`);
-    check(row?.note === '' && row?.draft?.text === 'Worked on shellby.', 'a draft is not the line on the timesheet until you keep it');
+    check(row?.note === '' && row?.draft?.text === '- Worked on shellby.', 'a draft is not the line on the timesheet until you keep it');
 
     // How it was written: the day's line, the sentence, and what it came from.
     await ev("document.querySelector('#timeDay [data-focus=\"how\"]').click()");
@@ -140,7 +140,7 @@ async function cdp(url) {
 
     // Keep it: the draft becomes the line on the timesheet.
     await ev("document.querySelector('#timeDay [data-focus^=\"keep-draft:\"]').click()");
-    check(await until("document.querySelector('#timeDay .tm-note')?.value === 'Worked on shellby.'"), 'keeping the draft makes it the line');
+    check(await until("document.querySelector('#timeDay .tm-note')?.value === '- Worked on shellby.'"), 'keeping the draft makes it the line');
     check(/written by Claude, kept/.test(await ev("document.querySelector('#timeDay .tm-line-meta').textContent")), 'and says Shellby wrote it');
     check(await ev("!document.querySelector('#timeDay [data-focus=\"write-day\"]')"), 'with every line written, there is nothing left to write up');
     // Back to an empty line, so the rest of the run starts where it did.

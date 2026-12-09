@@ -100,7 +100,7 @@ button.tm-day:hover:not(:disabled) { border-color: var(--reef-3); }
 .tm-nudge .icon-btn:disabled { opacity: .3; }
 .tm-line-time { min-width: 42px; text-align: center; font: 700 var(--fs-14) var(--font-body); font-variant-numeric: tabular-nums; }
 .tm-line.est .tm-line-time { color: var(--amber); }
-.tm-note.field { width: 100%; height: 30px; margin: 8px 0 6px; font-size: var(--fs-12-5); padding: 0 8px; }
+.tm-note.field { display: block; width: 100%; min-height: 30px; height: auto; margin: 8px 0 6px; font-size: var(--fs-12-5); line-height: 1.5; padding: 5px 8px; resize: vertical; }
 .tm-note.field:not(:focus):placeholder-shown { background: transparent; border-color: var(--line-soft); }
 .tm-line-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: var(--fs-11-5); color: var(--sand-faint); }
 .tm-commits { font: 600 var(--fs-9-5)/16px var(--font-mono); padding: 0 6px; border-radius: 99px; background: var(--reef-3); color: var(--sand-dim); white-space: nowrap; cursor: default; }
