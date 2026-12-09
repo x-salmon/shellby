@@ -22,6 +22,7 @@ const ROOMS = Object.freeze([
   { id: 'history', tasks: 1, name: 'History', text: 'Every conversation you two have had, to pick back up any time.' },
   { id: 'time', tasks: 1, name: 'Time', text: 'Hours on each project, focus sessions and timesheets for invoices.' },
   { id: 'projects', tasks: 1, name: 'Projects', text: 'Every repo you work in on one page, with its dev server a click away.' },
+  { id: 'sprint', tasks: 1, name: 'Sprint', text: 'Your sprints, roadmap and backlog, with status reports for your manager, planned with Claude.' },
   { id: 'notes', tasks: 1, name: 'Notes', text: 'Ideas to plan, build or ask Claude about, for each project and in one General list.' },
   { id: 'finds', game: true, tasks: 2, in: 'wardrobe', name: 'Finds', text: 'Things he digs up on the desk while you work, to keep on a shelf.' },
   { id: 'stickers', game: true, tasks: 2, in: 'wardrobe', name: 'Stickers', text: 'A mark on his shell for every repo you ship.' },
@@ -38,7 +39,7 @@ const ROOMS = Object.freeze([
 ]);
 const IDS = new Set(ROOMS.map(r => r.id));
 // The bar's tool screens: open from the start for someone who already uses Claude Code.
-const TOOL_ROOMS = Object.freeze(['history', 'time', 'projects', 'notes', 'health', 'toolbox', 'workflows', 'pages']);
+const TOOL_ROOMS = Object.freeze(['history', 'time', 'projects', 'sprint', 'notes', 'health', 'toolbox', 'workflows', 'pages']);
 const ALL = Object.freeze({ tasks: 0, open: [], all: true, core: true, fresh: [] });
 
 const count = n => Math.max(0, Math.floor(Number(n) || 0));
@@ -58,8 +59,9 @@ function normalizeRooms(v) {
   if (!v || typeof v !== 'object') return null;
   const before = v.core === undefined;
   const open = Array.isArray(v.open) ? v.open : [];
-  // Time was a tab of History before it had its own door: whoever has History has it.
-  const timeWithHistory = open.includes('history') ? ['time'] : [];
+  // Time was a tab of History before it had its own door, and Sprint came after both:
+  // whoever has History has them.
+  const timeWithHistory = open.includes('history') ? ['time', 'sprint'] : [];
   return {
     tasks: count(v.tasks),
     open: known([...open, ...timeWithHistory, ...(before ? CARDS_SINCE_CORE : [])]),

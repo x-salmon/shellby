@@ -82,6 +82,7 @@ const { wireClashes } = require('./wiring/clashes');
 const { wireUsagePlan } = require('./wiring/usageplan');
 const { wireReadNudge } = require('./wiring/read-nudge');
 const { wireChecks } = require('./wiring/checks');
+const { wireSprint } = require('./wiring/sprint');
 const { wireLanes } = require('./wiring/lanes');
 const { wireTries } = require('./wiring/tries');
 const { wireMentionContext } = require('./wiring/mention-context');
@@ -393,6 +394,7 @@ const { createExternal, createHealth, createTimeTracker, stat } = share(wireTime
 const { createCrabApi } = share(wireCrabApi(shared));
 share(wireTaskBoard(shared)); // the task board: conversations handing each other work (taskboard/)
 share(wirePages(shared)); // pages: small apps built with Claude (pages/, wiring/pages.js)
+share(wireSprint(shared)); // the Sprint screen keeping itself up to date from your branches (wiring/sprint.js)
 share(wireChatLink(shared)); // conversations seeing each other and handing one another work (chatlink.js)
 const { channelPlace, channelSettings, confirmChannelPlace, createObs, createRemote, loadChannelSecret } = share(wireChannels(shared));
 const { createPhoneTasks } = share(wirePhoneTasks(shared));
@@ -525,6 +527,7 @@ app.whenReady().then(() => {
   createTimeTracker();
   createProjects();
   createCrabApi();
+  shared.sprint.start();
   journal.resumePending(); // notes that were still settling when Shellby last quit
   createWorkflows();
   createDepWatch();

@@ -214,6 +214,7 @@
       claude() && { icon: '⚡', title: 'Describe a workflow', sub: 'Say what should happen and Claude drafts it', keys: 'automate draft write claude flow', run: () => SB.workflows.describe() },
       claude() && { icon: '⏰', title: 'Routines', sub: 'Tasks that run on a schedule', keys: 'automate schedule recurring cron', run: go('routines') },
       claude() && { icon: '⏰', title: 'New routine', sub: 'Schedule a recurring task', keys: 'schedule add', run: () => { SB.setView('routines'); $('newRoutineBtn').click(); } },
+      claude() && { icon: '🗓', title: 'Sprint', sub: 'Sprints, roadmap, backlog and status reports', keys: 'sprint plan roadmap backlog epic timeline standup report manager', run: go('sprint') },
       claude() && { icon: '📝', title: 'Notes', sub: 'Ideas to plan, build or ask Claude about', keys: 'todo ideas list project', run: go('notes') },
       claude() && { icon: '🖥️', title: 'Your PCs', sub: 'This PC and your others: what each is doing, and starting work on them', keys: 'hub computers machines pcs laptop server fleet roster other devices', run: go('pcs') },
       claude() && { icon: '📝', title: 'New note', sub: 'Jot down something to do', keys: 'todo idea add', run: () => { SB.setView('notes'); $('noteInput').focus(); } },

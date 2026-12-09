@@ -1923,6 +1923,13 @@
       <div class="row pg-where-foot"><button type="button" class="btn" id="pgWhereDone">Done</button></div>
     </div>
   </div>
+  <!-- ====================== SPRINT (sprint.js) ====================== -->
+  <!-- Sprints, roadmap, epics, backlog and reports: a page Shellby ships
+       (src/main/pages/builtin/sprint), shown by pages-host.js like any page. -->
+  <main class="view view-sprint" id="sprintView" aria-label="Sprint">
+    <p class="pg-off muted" id="sprintOff" hidden>Sprint is a page, and pages are off: turn them on in Settings › Claude › Pages.</p>
+    <div class="sprint-host" id="sprintHost"></div>
+  </main>
 
   <!-- ====================== SETTINGS ====================== -->
   <!-- A rail of nine areas down the side (settings-rail.js), and the column
@@ -3185,6 +3192,10 @@
       <span>Projects</span>
       <i class="dot-badge" id="projectsBadge" hidden></i>
     </button>
+    <button type="button" class="dock-btn" data-view-btn="sprint">
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 3.5h5M4.5 7h6M6.5 10.5h7M2.5 13.5h11" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+      <span>Sprint</span>
+    </button>
     <button type="button" class="dock-btn" data-view-btn="notes" aria-keyshortcuts="Control+8">
       <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5h6l2.5 2.5v8.5H4zM10 2.5V5h2.5M6 8h4.5M6 10.5h3" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
       <span>Notes</span>
@@ -3538,6 +3549,7 @@
 <script src="pages-bridge.js"></script>
 <script src="pages-host.js"></script>
 <script src="pages.js"></script>
+<script src="sprint.js"></script>
 <script src="settings-account.js"></script>
 <script src="settings-local.js"></script>
 <script src="settings-local-setup.js"></script>

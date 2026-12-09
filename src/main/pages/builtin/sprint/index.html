@@ -1,0 +1,385 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="views.css">
+</head>
+<body>
+<header class="head">
+  <div class="top">
+    <div class="where">
+      <p class="team" id="pageTitle">Sprint plan</p>
+      <label class="scope-pick"><span class="sr">Sprint</span><select id="scopeSel" class="scope-sel"></select></label>
+    </div>
+    <details class="auto-pop" id="autoPop">
+      <summary id="autoSum"><i class="auto-dot"></i><span id="autoWhen"></span></summary>
+      <div class="auto-card" id="autoCard"></div>
+    </details>
+    <div class="top-actions">
+      <button type="button" id="askBtn" class="btn ghost" title="Ask Claude to plan or sync this (A)"><span class="spark" aria-hidden="true"></span>Ask Claude</button>
+      <button type="button" id="addFeature" class="btn" title="New work item (N)">+ Item</button>
+      <button type="button" id="settingsBtn" class="btn ghost icon" title="Settings, export and import" aria-label="Settings, export and import">&#8943;</button>
+    </div>
+  </div>
+  <div class="status">
+    <button type="button" id="goal" class="goal" title="Edit the sprint"></button>
+    <div id="meta" class="meta"></div>
+  </div>
+  <div id="bar" class="tide" aria-hidden="true"></div>
+  <div id="autoBar" class="auto-bar" hidden></div>
+</header>
+
+<div class="subs-row">
+  <nav class="subs" role="tablist" aria-label="Views">
+    <button type="button" role="tab" class="sub" data-tab="timeline" data-group="plan" title="1">Timeline</button>
+    <button type="button" role="tab" class="sub" data-tab="features" data-group="work" title="2">Work <span class="n" id="nFeatures"></span></button>
+    <button type="button" role="tab" class="sub" data-tab="report" data-group="reports" title="3">Reports</button>
+  </nav>
+  <div class="tools" id="tools">
+    <input type="search" id="q" placeholder="Search  /" aria-label="Search work" spellcheck="false">
+    <button type="button" class="btn ghost small" id="filterBtn" aria-expanded="false" aria-controls="filters">Filter <span class="n" id="nFilters"></span></button>
+  </div>
+  <div class="seg-ctl" id="ownerFilter" role="group" aria-label="Whose work">
+    <button type="button" data-owner="all">All</button>
+    <button type="button" data-owner="you">Me</button>
+    <button type="button" data-owner="claude">Claude</button>
+  </div>
+</div>
+
+<div class="filters" id="filters" hidden>
+  <select id="fType" aria-label="Type"></select>
+  <select id="fPrio" aria-label="Priority"></select>
+  <select id="fEpic" aria-label="Epic"></select>
+  <select id="colorBy" aria-label="Colour bars by"><option value="status">Colour by status</option><option value="epic">Colour by epic</option></select>
+  <button type="button" class="link" id="clearFilters" hidden>Clear filters</button>
+</div>
+
+<main id="view" class="body"></main>
+<p id="toast" class="toast" role="status" hidden></p>
+
+<dialog id="featureDlg" class="dlg wide-dlg item-dlg">
+  <form id="featureForm" method="dialog">
+    <header class="it-head">
+      <div class="it-top">
+        <p class="label" id="featureDlgTitle">Work item</p>
+        <span class="carried" id="carriedNote"></span>
+        <button type="button" class="it-x" data-close aria-label="Close">&#215;</button>
+      </div>
+      <input class="it-title" name="title" required maxlength="140" placeholder="What you'll ship" aria-label="Title" autocomplete="off">
+      <textarea class="it-sum" name="summary" rows="1" maxlength="400" placeholder="For your manager: what it does and why it matters" aria-label="For your manager"></textarea>
+    </header>
+
+    <div class="it-body" tabindex="-1">
+      <div class="it-row">
+        <span class="it-k">Status</span>
+        <div class="pills st-pills" role="radiogroup" aria-label="Status" id="statusPills"></div>
+      </div>
+      <div id="blockerRow" class="it-block">
+        <input name="blocker" maxlength="200" placeholder="What's blocking it? Waiting on&#8230;" aria-label="What's blocking it">
+        <label class="inline"><input type="checkbox" name="needsHelp"> Ask my manager for help</label>
+      </div>
+      <div class="it-row">
+        <span class="it-k">Priority</span>
+        <div class="pills pr-pills" role="radiogroup" aria-label="Priority" id="priorityPills"></div>
+        <span class="it-k it-k2">Who</span>
+        <div class="pills" role="radiogroup" aria-label="Who">
+          <label class="seg"><input type="radio" name="owner" value="you"><span>Me</span></label>
+          <label class="seg claude"><input type="radio" name="owner" value="claude"><span>Claude</span></label>
+        </div>
+      </div>
+      <div class="it-props">
+        <label class="f">Type <select name="type"></select></label>
+        <label class="f">Sprint <select name="sprint"></select></label>
+        <label class="f">Epic <select name="epic"></select></label>
+      </div>
+
+      <section class="it-card">
+        <div class="it-card-h"><p class="label">When</p><span class="it-span" id="spanNote"></span></div>
+        <div class="it-dates">
+          <label class="f">Start <input type="date" name="start"></label>
+          <span class="it-arrow" aria-hidden="true">&#8594;</span>
+          <label class="f">Due <input type="date" name="end"></label>
+        </div>
+        <div class="chips" id="dateChips" aria-label="Quick due dates"></div>
+        <div class="it-dates2">
+          <label class="f">Estimate <span class="est"><input type="number" name="estimate" min="0" max="60" step="0.5" placeholder="auto"><span class="muted" id="estUnit">days of work</span></span></label>
+          <div class="f">Confidence <div class="pills cf-pills" role="radiogroup" aria-label="Confidence in the date" id="confPills"></div></div>
+        </div>
+        <p class="base-note" id="baseNote"></p>
+        <label class="f" id="slipRow">Why it moved <input name="slipReason" maxlength="200" placeholder="Shows in your status report"></label>
+      </section>
+
+      <section class="it-card">
+        <div class="it-card-h"><p class="label">Done when</p><span class="it-span" id="critNote"></span></div>
+        <ul class="checks" id="critList"></ul>
+        <input class="check-add" id="critAdd" maxlength="200" placeholder="+ Add a check, then Enter" aria-label="Add a check">
+        <div class="it-prog">
+          <input type="range" name="progress" min="0" max="100" step="5" aria-label="Progress">
+          <output id="progressOut">0%</output>
+        </div>
+      </section>
+
+      <section class="it-card" id="expBox">
+        <div class="it-card-h"><p class="label">Experiment</p><span class="it-span">Killing one counts as done: you learned something</span></div>
+        <label class="f">Hypothesis <textarea name="hypothesis" rows="2" maxlength="400" placeholder="If we rerank the top 50 with a cross-encoder, recall@10 goes up 5 points"></textarea></label>
+        <label class="f">What happened <textarea name="result" rows="2" maxlength="600" placeholder="Fill in when it's done"></textarea></label>
+        <div class="f">Decision <div class="pills" role="radiogroup" aria-label="Decision" id="decisionPills"></div></div>
+      </section>
+
+      <section class="it-card">
+        <div class="it-card-h"><p class="label">Starts after</p></div>
+        <div class="chips dep-chips" id="depsBox"></div>
+        <select id="depAdd" aria-label="Add something this waits on"></select>
+      </section>
+
+      <details class="it-more" id="moreBox">
+        <summary>More details <span class="muted" id="moreNote"></span></summary>
+        <div class="it-more-b">
+          <div class="grid3">
+            <label class="f">Branch <input name="branch" maxlength="120" placeholder="feat/&#8230;" spellcheck="false"></label>
+            <label class="f">PR <input name="pr" maxlength="200" placeholder="#482 or URL" spellcheck="false"></label>
+            <label class="f">Ticket <input name="ticket" maxlength="120" placeholder="ENG-1234" spellcheck="false"></label>
+          </div>
+          <div class="grid2">
+            <label class="f">Metric target <input name="metric" maxlength="120" placeholder="recall@10 &#8805; 0.85, p95 &lt; 400ms"></label>
+            <label class="f">Where it is now <input name="metricNow" maxlength="60" placeholder="0.81"></label>
+          </div>
+          <div class="f">Metric history
+            <ul class="evals" id="evalList"></ul>
+            <div class="eval-add"><input id="evalValue" maxlength="40" placeholder="0.83" aria-label="New result"><input id="evalNote" maxlength="120" placeholder="What changed (optional)" aria-label="Note"><button type="button" class="btn ghost small" id="evalAdd">Log result</button></div>
+          </div>
+          <div class="grid3">
+            <label class="f">Model <input name="model" maxlength="80" placeholder="claude-sonnet-5-5" spellcheck="false"></label>
+            <label class="f">Cost per 1k requests <input name="cost" maxlength="40" placeholder="$1.20"></label>
+            <label class="f">p95 latency <input name="latency" maxlength="40" placeholder="380ms"></label>
+          </div>
+          <label class="f">Notes <textarea name="notes" rows="3" maxlength="2000"></textarea></label>
+          <label class="inline"><input type="checkbox" name="autoOn"> Move it by itself from its branch, PR and Claude's to-do list</label>
+          <div id="histBox" class="hist"></div>
+        </div>
+      </details>
+    </div>
+
+    <footer class="actions it-foot">
+      <button type="button" class="btn ghost danger" id="featureDel">Delete</button>
+      <button type="button" class="btn ghost" id="featureDup">Duplicate</button>
+      <span class="grow"></span>
+      <span class="kbd-hint">Ctrl+Enter</span>
+      <button type="button" class="btn ghost" data-close>Cancel</button>
+      <button type="submit" class="btn">Save</button>
+    </footer>
+  </form>
+</dialog>
+
+<dialog id="sprintDlg" class="dlg">
+  <form id="sprintForm" method="dialog">
+    <p class="label" id="sprintDlgTitle">Sprint</p>
+    <label class="f">Name <input name="name" required maxlength="60"></label>
+    <label class="f">Goal <textarea name="goal" rows="2" maxlength="300" placeholder="What this sprint delivers, in one sentence"></textarea></label>
+    <div class="grid2">
+      <label class="f">Start <input type="date" name="start" required></label>
+      <label class="f">End <input type="date" name="end" required></label>
+    </div>
+    <p class="label sec">Your capacity</p>
+    <div class="grid2">
+      <label class="f">Days off <input type="number" name="daysOff" min="0" max="30" step="0.5"></label>
+      <label class="f">Meetings and interrupts (%) <input type="number" name="meetingLoad" min="0" max="90" step="5"></label>
+    </div>
+    <p class="hint" id="capHint"></p>
+    <div class="actions">
+      <button type="button" class="btn ghost danger" id="sprintDel">Delete sprint</button>
+      <button type="button" class="btn ghost" id="rebase">Re-commit dates</button>
+      <span class="grow"></span>
+      <button type="button" class="btn ghost" data-close>Cancel</button>
+      <button type="submit" class="btn">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="closeDlg" class="dlg">
+  <form id="closeForm" method="dialog">
+    <p class="label" id="closeDlgTitle">Close sprint</p>
+    <p class="hint" id="closeSummary"></p>
+    <div class="f">Unfinished work to carry over <div class="deps tall" id="closeItems"></div></div>
+    <label class="f">Move it to <select name="target" id="closeTarget"></select></label>
+    <p class="hint">Carried items lose their committed dates in the old sprint and count as carried over in your sprint review.</p>
+    <div class="actions">
+      <span class="grow"></span>
+      <button type="button" class="btn ghost" data-close>Cancel</button>
+      <button type="submit" class="btn">Close sprint</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="msDlg" class="dlg">
+  <form id="msForm" method="dialog">
+    <p class="label" id="msDlgTitle">Milestone</p>
+    <label class="f">Title <input name="title" required maxlength="100" placeholder="Release 2.4, code freeze, demo&#8230;"></label>
+    <div class="grid2">
+      <label class="f">Date <input type="date" name="date" required></label>
+      <label class="f">Kind <select name="kind"></select></label>
+    </div>
+    <div class="actions">
+      <button type="button" class="btn ghost danger" id="msDel">Delete</button>
+      <span class="grow"></span>
+      <button type="button" class="btn ghost" data-close>Cancel</button>
+      <button type="submit" class="btn">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="epicDlg" class="dlg">
+  <form id="epicForm" method="dialog">
+    <p class="label" id="epicDlgTitle">Epic</p>
+    <label class="f">Title <input name="title" required maxlength="80" placeholder="Retrieval v2, Enterprise readiness&#8230;"></label>
+    <label class="f">Outcome <textarea name="summary" rows="2" maxlength="300" placeholder="What's true for users when this is done"></textarea></label>
+    <div class="grid3">
+      <label class="f">Colour <select name="color" id="epicColor"></select></label>
+      <label class="f">Due <input type="date" name="due"></label>
+      <label class="f">Status <select name="status"></select></label>
+    </div>
+    <div class="actions">
+      <button type="button" class="btn ghost danger" id="epicDel">Delete</button>
+      <span class="grow"></span>
+      <button type="button" class="btn ghost" data-close>Cancel</button>
+      <button type="submit" class="btn">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="settingsDlg" class="dlg wide-dlg set-dlg">
+  <form id="settingsForm" method="dialog">
+    <div class="dlg-h"><p class="label">Settings</p><button type="button" class="it-x" data-close aria-label="Close">&#215;</button></div>
+    <nav class="set-tabs" role="tablist" aria-label="Settings">
+      <button type="button" role="tab" data-set="you" aria-selected="true">You &amp; team</button>
+      <button type="button" role="tab" data-set="time">Time</button>
+      <button type="button" role="tab" data-set="auto">Automation</button>
+      <button type="button" role="tab" data-set="reports">Reports</button>
+      <button type="button" role="tab" data-set="data">Data</button>
+    </nav>
+
+    <section class="set-pane" data-pane="you">
+      <div class="grid2">
+        <label class="f">Team or project <input name="team" maxlength="60" placeholder="Shown in the title and reports"></label>
+        <label class="f">Your name <input name="name" maxlength="60" placeholder="Signs your reports"></label>
+      </div>
+      <div class="grid3">
+        <label class="f">Meetings and interrupts (%) <input type="number" name="meetingLoad" min="0" max="90" step="5"></label>
+        <label class="f">Reviewing Claude's work (%) <input type="number" name="reviewShare" min="0" max="100" step="5"></label>
+        <label class="f">Per review request (days) <input type="number" name="reviewDays" min="0" max="2" step="0.05"></label>
+      </div>
+      <p class="hint">Reviewing Claude's work: how much of Claude's estimate it costs you to review. Review requests from teammates count against your capacity too.</p>
+      <label class="inline"><input type="checkbox" name="remind"> Remind me when my work is due today or overdue</label>
+    </section>
+
+    <section class="set-pane" data-pane="time" hidden>
+      <div class="grid3">
+        <label class="f">Sprint length (days) <input type="number" name="sprintDays" min="5" max="42" step="1"></label>
+        <label class="f">Estimate in <select name="unit"><option value="days">Days</option><option value="hours">Hours</option><option value="points">Story points</option></select></label>
+        <label class="f" id="pointRow">One point is (days) <input type="number" name="pointDays" min="0.1" max="5" step="0.1"></label>
+      </div>
+      <div class="f">Working days <div class="pills" id="workDays" role="group" aria-label="Working days"></div></div>
+      <label class="f">Holidays and days off for everyone <textarea name="holidays" rows="3" placeholder="One date per line: 2026-12-25" spellcheck="false"></textarea></label>
+    </section>
+
+    <section class="set-pane" data-pane="auto" hidden>
+      <label class="inline"><input type="checkbox" name="autoTrack"> Move items by themselves from their branches, PRs and Claude's to-do lists</label>
+      <div class="grid2">
+        <label class="f">Done means <select name="done"><option value="merged">Merged</option><option value="released">Released (a tag has it)</option></select></label>
+        <label class="f">Ticket in branch names <input name="ticketPattern" maxlength="60" placeholder="ENG-\d+" spellcheck="false"></label>
+      </div>
+      <div class="f">Repos to track <div class="chips" id="repoPicks"></div></div>
+      <p class="label sec">Morning update</p>
+      <div class="grid2">
+        <label class="f">Time <input type="time" name="morningTime"></label>
+        <label class="f">Claude may <select name="morningMode"><option value="edit">Update progress, dates and blockers</option><option value="read">Only draft my standup</option></select></label>
+      </div>
+      <div class="row"><button type="button" class="btn ghost small" id="morningSet">Set up the morning update</button><span class="hint" id="morningNote"></span></div>
+    </section>
+
+    <section class="set-pane" data-pane="reports" hidden>
+      <p class="hint">What your manager sees in reports you copy.</p>
+      <label class="inline"><input type="checkbox" name="hideOwner"> Don't say who did it (Me or Claude)</label>
+      <label class="inline"><input type="checkbox" name="hideTech"> Leave out branches, PRs and metrics</label>
+      <label class="inline"><input type="checkbox" name="showExperiments"> Include an experiments section</label>
+      <label class="f">Sign-off <input name="signoff" maxlength="80" placeholder="Thanks, Sam"></label>
+    </section>
+
+    <section class="set-pane" data-pane="data" hidden>
+      <div class="actions">
+        <button type="button" class="btn ghost small" id="exportJson">Export backup</button>
+        <button type="button" class="btn ghost small" id="exportCsv">Export CSV</button>
+        <button type="button" class="btn ghost small" id="exportJira">CSV for Jira import</button>
+        <button type="button" class="btn ghost small" id="importBtn">Import&#8230;</button>
+        <span class="grow"></span>
+        <button type="button" class="btn ghost small danger" id="clearAll">Start empty</button>
+      </div>
+      <p class="hint">Shortcuts: N new item, / search, A ask Claude, U something came up, 1&#8211;9 switch views, Esc close.</p>
+    </section>
+
+    <div class="actions">
+      <span class="grow"></span>
+      <button type="button" class="btn ghost" data-close>Cancel</button>
+      <button type="submit" class="btn">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="importDlg" class="dlg wide-dlg">
+  <form id="importForm" method="dialog">
+    <p class="label">Import</p>
+    <p class="hint">Paste a backup to replace this plan, or a list (one item per line, Markdown checklists and Jira lines work) to add to the backlog. Shorthand works on each line: #bug !p1 2d @claude ^epic &gt;fri</p>
+    <textarea id="importText" rows="12" spellcheck="false"></textarea>
+    <p class="hint" id="importPreview"></p>
+    <div class="actions">
+      <span class="grow"></span>
+      <button type="button" class="btn ghost" data-close>Cancel</button>
+      <button type="button" class="btn ghost" id="importLines">Add to backlog</button>
+      <button type="button" class="btn ghost danger" id="importBackup">Replace with backup</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="askDlg" class="dlg">
+  <form id="askForm" method="dialog">
+    <p class="label">Ask Claude</p>
+    <div class="presets" id="askPresets"></div>
+    <label class="f">What should Claude do? <textarea name="text" rows="5" maxlength="1500" required></textarea></label>
+    <p class="hint">You'll see the request on a card and start it yourself.</p>
+    <div class="actions">
+      <span class="grow"></span>
+      <button type="button" class="btn ghost" data-close>Cancel</button>
+      <button type="submit" class="btn">Ask</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="copyDlg" class="dlg wide-dlg">
+  <form method="dialog">
+    <p class="label" id="copyTitle">Copy</p>
+    <textarea id="copyText" rows="16" readonly></textarea>
+    <p class="hint">It's selected: press Ctrl+C.</p>
+    <div class="actions"><span class="grow"></span><button type="submit" class="btn">Done</button></div>
+  </form>
+</dialog>
+
+<script src="shellby.js"></script>
+<script src="forms.js"></script>
+<script src="data.js"></script>
+<script src="io.js"></script>
+<script src="seed.js"></script>
+<script src="timeline.js"></script>
+<script src="views.js"></script>
+<script src="board.js"></script>
+<script src="backlog.js"></script>
+<script src="epics.js"></script>
+<script src="insights.js"></script>
+<script src="report.js"></script>
+<script src="retro.js"></script>
+<script src="editors.js"></script>
+<script src="auto.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

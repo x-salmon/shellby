@@ -86,7 +86,7 @@ test('overrides read from disk are tolerated and limited to Work mode\'s own key
 test('behaviour: needs rest, drop-ins wait for an invite, a small beat instead of confetti, tools first', () => {
   const on = workmode.behaviour({ workMode: true });
   assert.deepEqual(on, { on: true, dropIns: false, confetti: false, petToasts: false, dock: workmode.DOCK, hidden: true });
-  assert.deepEqual(workmode.DOCK.slice(0, 9), ['chat', 'projects', 'notes', 'history', 'time', 'toolbox', 'workflows', 'pages', 'health']);
+  assert.deepEqual(workmode.DOCK.slice(0, 10), ['chat', 'projects', 'sprint', 'notes', 'history', 'time', 'toolbox', 'workflows', 'pages', 'health']);
   assert.equal(workmode.DOCK.at(-1), 'wardrobe', "Shellby's own screens are still on the bar");
   const off = workmode.behaviour({});
   assert.deepEqual(off, { on: false, dropIns: true, confetti: true, petToasts: true, dock: null, hidden: false });

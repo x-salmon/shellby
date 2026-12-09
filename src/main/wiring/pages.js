@@ -19,6 +19,7 @@ const path = require('path');
 const { app } = require('electron');
 const { fromWindow } = require('../asking');
 const { createStore } = require('../pages/store');
+const { ensureBuiltins } = require('../pages/builtin');
 const format = require('../pages/format');
 const shape = require('../pages/shape');
 const checks = require('../pages/checks');
@@ -61,7 +62,13 @@ function wirePages(d) {
   const allow = rateKeeper();
   const enabled = () => !d.config.get('crabOnly') && d.config.get('pagesOff') !== true;
   function pages() {
-    if (!store) store = createStore(path.join(app.getPath('userData'), 'pages'));
+    if (!store) {
+      store = createStore(path.join(app.getPath('userData'), 'pages'));
+      // The pages Shellby ships (the Sprint screen): in the store before anything reads it.
+      try {
+        for (const [id, r] of Object.entries(ensureBuiltins(store))) if (!['made', 'updated', 'same'].includes(r)) d.log?.warn?.(`pages: built-in ${id}`, r);
+      } catch (e) { d.log?.warn?.('pages: the built-in pages failed', e?.message); }
+    }
     return store;
   }
 
@@ -171,11 +178,12 @@ function wirePages(d) {
     }
   }
 
-  function writeData(id, ops, who) {
+  /** quiet: no toast (the Sprint screen keeping itself up to date, wiring/sprint.js). */
+  function writeData(id, ops, who, { quiet = false } = {}) {
     const r = pages().write(id, ops, who);
     if (!r.ok) return { ok: false, error: r.error };
     changed(id, 'data', { change: { keys: r.changed, values: r.values, who, text: r.text } });
-    toastWrite(id, who, r.text);
+    if (!quiet) toastWrite(id, who, r.text);
     return { ok: true, value: { changed: r.changed } };
   }
 
@@ -590,7 +598,8 @@ function wirePages(d) {
       if (p) drafts.push({ ...p, tab: s.state(id).tab || null });
     }
     drafts.sort((a, b) => b.updatedAt - a.updatedAt);
-    return { on: true, pages: s.list().map(withThumb), drafts, limits: { pages: LIMITS.PAGES, open: LIMITS.OPEN_PAGES } };
+    // A built-in page has its own dock screen (sprint.js), not a tile.
+    return { on: true, pages: s.list().filter(p => !p.builtin).map(withThumb), drafts, limits: { pages: LIMITS.PAGES, open: LIMITS.OPEN_PAGES } };
   }
 
   const act = (id, fn, kind = 'meta') => {
@@ -681,6 +690,7 @@ function wirePages(d) {
     pages: {
       servePages, servable, call, tool, isPageTool, view, list, saveDraft, offAll, enabled, build, change, ask, thumb, shot, tellDraft,
       store: () => pages(),
+      write: writeData,
       /** Hear every change (the phone forwards them): -> stop listening. */
       onChanged: fn => { listeners.add(fn); return () => listeners.delete(fn); },
       draftsOf: tab => pages().draftsOf(tab),

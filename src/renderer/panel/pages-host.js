@@ -31,7 +31,9 @@
   const whoLine = w => (!w ? '' : w.kind === 'you' ? 'You' : w.kind === 'page' ? 'The page' : w.name || (w.kind === 'pc' ? 'Another PC' : 'Someone'));
 
   /**
-   * opts: { pane: boolean, onBack(), onMenu(anchor, view), onSaved(id) }
+   * opts: { pane: boolean, builtin: boolean, onBack(), onMenu(anchor, view), onSaved(id) }
+   * builtin: a page Shellby ships with its own screen (sprint.js): no way back to Pages,
+   * no menu and no Change with Claude, since a new Shellby replaces its files.
    * -> { el, show(id), refresh(), id(), close() }
    */
   function create(opts = {}) {
@@ -42,8 +44,8 @@
     const pointBtn = h('button', { type: 'button', class: 'btn ghost slim-btn pg-point', 'aria-pressed': 'false', text: 'Point at it', title: 'Click part of the page to name it when you change it' });
     const changeBtn = btn('Change with Claude', () => change(pointed), 'btn slim-btn');
     const moreBtn = h('button', { type: 'button', class: 'icon-btn pg-more', 'aria-label': 'More', 'aria-haspopup': 'menu', title: 'More' }, SB.icon('M3.5 8h.01M8 8h.01M12.5 8h.01', { width: 2.4 }));
-    const back = opts.pane ? null : h('button', { type: 'button', class: 'back-btn', 'aria-label': 'Back to Pages', text: '‹ Pages', onclick: () => opts.onBack?.() });
-    const head = h('div', { class: 'pg-head' }, back, icon, name, dot, chip, h('span', { class: 'pg-grow' }), pointBtn, changeBtn, moreBtn);
+    const back = opts.pane || opts.builtin ? null : h('button', { type: 'button', class: 'back-btn', 'aria-label': 'Back to Pages', text: '‹ Pages', onclick: () => opts.onBack?.() });
+    const head = h('div', { class: 'pg-head' }, back, icon, name, dot, chip, h('span', { class: 'pg-grow' }), ...(opts.builtin ? [] : [pointBtn, changeBtn, moreBtn]));
     const strip = h('div', { class: 'pg-arrived', role: 'status', hidden: true });
     const cards = h('div', { class: 'pg-cards' });
     const stage = h('div', { class: 'pg-stage' });
@@ -103,6 +105,8 @@
       chip.hidden = !(view.draft || !view.enabled || view.wants || arrivedChanged());
       chip.textContent = view.draft ? 'Draft' : view.wants ? 'Wants to be added' : arrivedNew() ? `From ${fromName()}` : arrivedChanged() ? `New version from ${fromName()}` : 'Off';
       chip.className = `chip pg-chip ${view.draft || view.arrived && !view.arrived.quiet ? 'amber' : ''}`;
+      // A built-in screen titles itself and the dock already names it: the head shows only when there's something to say.
+      if (opts.builtin) head.hidden = chip.hidden;
       changeBtn.hidden = !!view.draft;
       pointBtn.hidden = !view.servable;
       drawCards();
@@ -113,7 +117,8 @@
     /** The strip under the header: what just arrived, from where, for a few seconds. */
     function showStrip(change) {
       const w = change?.who;
-      if (!w || w.kind === 'you' || w.kind === 'page') return;
+      // A built-in screen keeps its own activity log, so the strip would only repeat it.
+      if (opts.builtin || !w || w.kind === 'you' || w.kind === 'page') return;
       const text = w.kind === 'pc' ? `${change.text || 'Data'} from ${w.name || 'another PC'}` : `${w.name || 'An agent'}: ${change.text || 'wrote'}`;
       strip.replaceChildren(h('span', { class: 'pg-live', 'aria-hidden': 'true' }), h('span', { class: 'pg-arrived-text', text }), h('span', { class: 'pg-arrived-when', text: 'just now' }));
       strip.hidden = false;
