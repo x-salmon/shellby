@@ -53,24 +53,25 @@
     "release:ready": "node scripts/release-guard.js ready --wait"
   },
   "dependencies": {
-    "@sentry/electron": "^8.4.0",
+    "@sentry/electron": "^8.5.0",
     "electron-updater": "^6.8.11",
     "koffi": "^3.3.8",
     "qrcode-generator": "^2.0.4"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
-    "@types/node": "^26.6.6",
-    "electron": "^45.3.2",
+    "@types/node": "^26.6.11",
+    "electron": "^45.6.1",
     "electron-builder": "^26.18.0",
-    "eslint": "^10.15.0",
+    "eslint": "^10.16.0",
     "typescript": "^7.0.2"
   },
   "overrides": {
     "@sentry/bundler-plugins": {
       "glob": "^14.0.3"
     },
-    "minimatch@>=7.0.0 <11.0.1": "^11.0.1"
+    "minimatch@>=7.0.0 <11.0.1": "^11.0.1",
+    "tar": "^8.1.5"
   },
   "build": {
     "appId": "com.xsalmon.shellby",
