@@ -1,4 +1,0 @@
-### New
-- **The Plan, beside the chat.** Ctrl+Shift+L (or the Plan tab next to All files and Trail) shows what Claude is doing step by step as it works: the goal, a bar filling as steps get done, the one running now and for how long, and roughly how long is left. Open a step to see the files it changed.
-- **Steer the work from the Plan.** Pin a step to have it done first, skip one, add your own, or keep notes on the task. Claude hears about it once, with your next message, without it cluttering your chat.
-- **Questions don't get missed.** When Claude asks you something, the Plan tab shows a badge and puts the question at the top. Your answers stay listed beside each question, and a plan Claude writes in plan mode is kept under Written plan, with a History of how the steps changed and Copy as Markdown for the lot.

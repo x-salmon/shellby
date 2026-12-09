@@ -699,6 +699,7 @@ interface ShellbyPanelExtras {
   timeMonth: any;
   // toast.js
   placeToast: any;
+  signInStarted: any;
   toast: any;
   // together.js
   applyLife: any;

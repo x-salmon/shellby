@@ -105,7 +105,7 @@
     install: setting('claudeUpdateCheck', 'system'),
     restart: setting('claudeUpdateCheck', 'system'),
     keybindings: () => SB.openShortcuts?.(),
-    login: async () => { if (await api.claudeLogin()) SB.toast('Finish signing in in the window that opened. Shellby notices when you’re done.', { ms: 6000 }); },
+    login: async () => { const r = await api.claudeLogin(); if (r) SB.signInStarted(r.url); },
     logout: setting('claudeSignOut', 'claude'),
     memory: () => SB.showToolbox?.('memory'),
     plan: () => SB.chooseMode?.('plan'),
