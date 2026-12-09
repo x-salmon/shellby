@@ -107,11 +107,31 @@ function plan({ features = [], facts = {}, dismissed = [], settings = {}, today,
   return { features: next, changes, suggestions };
 }
 
-/** The setting "ENG-\d+" or "[A-Z]+-\d+" -> a RegExp, or null when empty or not a valid one. */
+// One alternative of the ticket setting: a prefix ("ENG", or [A-Z]+ for any
+// letters), an optional - or _, then digits ("\d+", "[0-9]+", "\d{1,6}" or
+// nothing). Never compiled as written: the setting is synced data, and a
+// regex of its own choosing could stall the main process.
+const TICKET_PART = /^(\[A-Z\]\+|\[A-Za-z\]\+|[A-Za-z][A-Za-z0-9]{0,15})(\\?[-_])?(\\d\+|\[0-9\]\+|\\d\{\d,?\d?\}|)$/;
+const MAX_TICKET_PARTS = 5;
+
+/**
+ * The setting "ENG-\d+", "[A-Z]+-\d+" or "ENG-\d+|OPS-\d+" -> a RegExp Shellby
+ * builds itself (no nested repetition), or null when empty or not that shape.
+ */
 function ticketPattern(text) {
   const s = String(text || '').trim();
   if (!s || s.length > 60) return null;
-  try { return new RegExp(s, 'i'); } catch { return null; }
+  const parts = s.split('|');
+  if (parts.length > MAX_TICKET_PARTS) return null;
+  const built = [];
+  for (const part of parts) {
+    const m = TICKET_PART.exec(part.trim());
+    if (!m) return null;
+    const prefix = m[1].startsWith('[') ? '[A-Z]+' : m[1];
+    const sep = m[2] ? `\\${m[2].slice(-1)}` : '';
+    built.push(`${prefix}${sep}\\d+`);
+  }
+  return new RegExp(`(?<![A-Za-z0-9])(?:${built.join('|')})`, 'i');
 }
 
 /** GitHub's search results (issues or PRs) -> [{ repo, number, title, url, at }]. */
