@@ -5,6 +5,7 @@
 'use strict';
 (function (root) {
   const VERDICT = { do: 'Do it', differently: 'Do it differently', skip: 'Skip it' };
+  const TAGS = { important: 'Important', question: 'Question', remember: 'Remember', followup: 'Follow up' };
   const DID = { plan: 'Planned', build: 'Built', ask: 'Asked Claude' };
 
   const runsOf = n => (Array.isArray(n?.runs) ? n.runs : []);
@@ -46,17 +47,53 @@
     { key: 'claude', label: 'From Claude', test: n => n.from === 'claude' },
   ];
 
+  // A tag's chip (key 'tag:<tag>') shows the open notes marked with it.
+  const showsAll = () => [...SHOWS, ...Object.entries(TAGS).map(([t, label]) => ({ key: `tag:${t}`, label, test: n => (n.tags || []).includes(t) }))];
+
   /** The chips over the list, counting open notes. Open always shows; the rest only with something in them. */
   function chips(notes) {
     const open = (notes || []).filter(n => !n.done);
-    return SHOWS.map(s => ({ key: s.key, label: s.label, count: open.filter(s.test).length }))
+    return showsAll().map(s => ({ key: s.key, label: s.label, count: open.filter(s.test).length }))
       .filter(c => c.key === 'open' || c.count > 0);
   }
 
   /** The open notes a chip shows (an unknown chip shows them all). */
   function shown(notes, key) {
-    const s = SHOWS.find(x => x.key === key) || SHOWS[0];
+    const all = showsAll();
+    const s = all.find(x => x.key === key) || all[0];
     return (notes || []).filter(n => !n.done && s.test(n));
+  }
+
+  /** A list's folders in the order its notes name them: [{ name, count }] (open notes counted). */
+  function folders(notes) {
+    const seen = new Map();
+    for (const n of notes || []) if (n.folder) seen.set(n.folder, (seen.get(n.folder) || 0) + (n.done ? 0 : 1));
+    return [...seen].map(([name, count]) => ({ name, count }));
+  }
+
+  /** The notes a folder tab shows: '' every note, else the ones in that folder. */
+  const inFolder = (notes, folder) => (folder ? (notes || []).filter(n => n.folder === folder) : notes || []);
+
+  /** A note's words for finding: text, sections, folder and tags. */
+  const hay = n => [n.text, n.folder, ...(n.tags || []).map(t => TAGS[t]), ...(n.sections || []).flatMap(x => [x.heading, x.body])].filter(Boolean).join('\n').toLowerCase();
+
+  /** Every word of the search somewhere in the note. */
+  function matches(n, want) {
+    const words = String(want || '').toLowerCase().split(/\s+/).filter(Boolean);
+    const text = hay(n);
+    return words.every(w => text.includes(w));
+  }
+
+  /**
+   * Find in every list at once (the page's view: general plus projects).
+   * -> [{ scope, list, note }], open notes before done ones, at most `max`.
+   */
+  function searchAll(view, want, max = 50) {
+    if (!view || !String(want || '').trim()) return [];
+    const lists = [{ scope: 'general', list: 'General', notes: view.general || [] },
+      ...(view.projects || []).map(p => ({ scope: p.key, list: p.name, notes: p.notes || [] }))];
+    const hits = lists.flatMap(l => l.notes.filter(n => matches(n, want)).map(note => ({ scope: l.scope, list: l.list, note })));
+    return [...hits.filter(x => !x.note.done), ...hits.filter(x => x.note.done)].slice(0, max);
   }
 
   /** What's happened to a note, oldest first: [{ label, at, tabId?, kind? }]. */
@@ -124,7 +161,7 @@
     return ids[i + 1] ?? ids[i - 1] ?? null;
   }
 
-  const api = { VERDICT, GROUPS, stageOf, lastAnswer, grouped, chips, shown, story, nextStep, actions, answerBody, neighbour };
+  const api = { VERDICT, TAGS, GROUPS, folders, inFolder, matches, searchAll, stageOf, lastAnswer, grouped, chips, shown, story, nextStep, actions, answerBody, neighbour };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.ShellbyNotesLogic = api;
 })(typeof window !== 'undefined' ? window : globalThis);

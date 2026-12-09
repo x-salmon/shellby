@@ -30,15 +30,15 @@ function registerNotesIpc(ipcMain, d) {
 
   ipcMain.handle('notes:list', () => d.notesView());
   ipcMain.handle('notes:add', async (_e, req) => {
-    const { scope, text } = obj(req);
+    const { scope, text, folder } = obj(req);
     const where = await noteScope(scope);
     if (!where.ok) return { ok: false, error: "Shellby doesn't know that project." };
-    const r = notes.add(d.config.get('notes'), scope, text, { id: d.randomUUID(), now: Date.now(), project: where.project });
+    const r = notes.add(d.config.get('notes'), scope, text, { id: d.randomUUID(), now: Date.now(), project: where.project, folder: typeof folder === 'string' ? folder : '' });
     if (r.error) return { ok: false, error: r.error };
     return { ok: true, note: r.note, view: await d.saveNotes(r.state) };
   }, [opt(objCheck())]);
   ipcMain.handle('notes:update', (_e, req) => {
-    const { scope, id, text, done, pinned, sections, type, shared } = obj(req);
+    const { scope, id, text, done, pinned, sections, type, shared, folder, tags } = obj(req);
     const patch = {};
     if (typeof text === 'string') patch.text = text;
     if (Array.isArray(sections)) patch.sections = sections.slice(0, notes.MAX_SECTIONS);
@@ -46,6 +46,8 @@ function registerNotesIpc(ipcMain, d) {
     if (typeof shared === 'boolean') patch.shared = shared;
     if (typeof done === 'boolean') patch.done = done;
     if (typeof pinned === 'boolean') patch.pinned = pinned;
+    if (typeof folder === 'string') patch.folder = folder;
+    if (Array.isArray(tags)) patch.tags = tags.filter(x => typeof x === 'string').slice(0, notes.TAGS.length);
     return d.saveNotes(notes.update(d.config.get('notes'), scope, id, patch));
   }, [opt(objCheck())]);
   // Delete and Clear done hand back what they took, for the toast's Undo (notes:restore).

@@ -26,6 +26,10 @@ const MAX_HEADING = 80;
 const MAX_SECTION = 4000;
 const SHARE_CAP = 1500;     // characters of shared notes added to Claude's system prompt
 const VERDICTS = ['do', 'differently', 'skip'];
+// A list's folders, as OneNote's section tabs: a note is in one or none ('').
+const MAX_FOLDER = 40;
+// Tags to mark a note with, any number of them, and find again across every list.
+const TAGS = ['important', 'question', 'remember', 'followup'];
 
 const clip = (s, n) => (typeof s === 'string' ? s.replace(/[\u0000-\u001f\u007f]+/g, ' ').trim().slice(0, n) : '');
 // Text that keeps its line breaks (a note, an answer); every other control character goes.
@@ -61,6 +65,8 @@ function normalizeNote(n) {
     // Shared notes ride along in the system prompt of new conversations in their project (sharedNote).
     shared: !!n.shared,
     sections: normalizeSections(n.sections),
+    folder: clip(n.folder, MAX_FOLDER),
+    tags: TAGS.filter(t => Array.isArray(n.tags) && n.tags.includes(t)),
   };
 }
 
@@ -115,7 +121,7 @@ function withList(s, scope, notes, project) {
  * for a project that has no notes yet. Newest first.
  * -> { state, note } or { state, error }
  */
-function add(stateIn, scope, text, /** @type {{ id?: string, now?: number, project?: { root?: string, key?: string, name?: string }, from?: string }} */ { id, now, project, from = 'you' } = {}) {
+function add(stateIn, scope, text, /** @type {{ id?: string, now?: number, project?: { root?: string, key?: string, name?: string }, from?: string, folder?: string }} */ { id, now, project, from = 'you', folder = '' } = {}) {
   const s = normalize(stateIn);
   const t = cleanText(text);
   if (!t) return { state: s, error: 'Write something first.' };
@@ -127,7 +133,7 @@ function add(stateIn, scope, text, /** @type {{ id?: string, now?: number, proje
   if (byClaude && list.filter(n => n.from === 'claude' && !n.done).length >= MAX_FROM_CLAUDE) {
     return { state: s, error: `That list already has ${MAX_FROM_CLAUDE} open notes from Claude. Ask the user to go through them first.` };
   }
-  const note = { id, text: t, createdAt: now, done: false, pinned: false, from: byClaude ? 'claude' : 'you', runs: [], type: 'idea', shared: false, sections: [] };
+  const note = { id, text: t, createdAt: now, done: false, pinned: false, from: byClaude ? 'claude' : 'you', runs: [], type: 'idea', shared: false, sections: [], folder: clip(folder, MAX_FOLDER), tags: [] };
   return { state: withList(s, scope, [note, ...list], project), note };
 }
 
@@ -153,6 +159,8 @@ function update(stateIn, scope, id, patch = {}) {
     }
     if (TYPES.includes(patch.type)) { next.type = patch.type; if (patch.type === 'constraint' && !('shared' in patch)) next.shared = true; }
     if ('shared' in patch) next.shared = !!patch.shared;
+    if ('folder' in patch) next.folder = clip(patch.folder, MAX_FOLDER);
+    if (Array.isArray(patch.tags)) next.tags = TAGS.filter(t => patch.tags.includes(t));
     return next;
   }));
 }
@@ -349,7 +357,7 @@ function askPrompt(text, name) {
 
 module.exports = {
   GENERAL, MAX_NOTES, MAX_TEXT, MAX_RUNS, MAX_FROM_CLAUDE, MAX_ANSWER, KINDS, VERDICTS,
-  TYPES, MAX_SECTIONS, MAX_SECTION, SHARE_CAP, fullText, sharedNote, normalizeSections,
+  TYPES, TAGS, MAX_FOLDER, MAX_SECTIONS, MAX_SECTION, SHARE_CAP, fullText, sharedNote, normalizeSections,
   normalize, add, update, remove, clearDone, restore, move, markRun, markVerdict, verdictOf, find, all, askPrompt,
   answerOf, planPrompt,
 };

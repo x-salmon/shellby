@@ -9,13 +9,17 @@
     </div>
     <div class="notes-split" id="notesSplit">
       <section class="notes-pane notes-list-pane" aria-label="Your notes">
+        <div class="notes-folders" id="notesFolders" role="tablist" aria-label="Folders"></div>
         <form class="note-add" id="noteAdd">
           <textarea class="field area" id="noteInput" rows="2" maxlength="2000" placeholder="Add a note… (Enter to save, Shift+Enter for a new line)" aria-label="New note"></textarea>
           <button type="submit" class="btn primary slim-btn">Add</button>
         </form>
         <p class="notes-where" id="notesWhere"></p>
         <div class="notes-share" id="notesShare" hidden></div>
-        <input type="search" class="field slim notes-filter" id="notesFilter" placeholder="Find a note…" aria-label="Find a note" hidden>
+        <div class="notes-find">
+          <input type="search" class="field slim notes-filter" id="notesFilter" placeholder="Find a note…" aria-label="Find a note">
+          <label class="notes-everywhere" title="Look in every list, not just this one"><input type="checkbox" id="notesEverywhere"> All lists</label>
+        </div>
         <div class="notes-chips" id="notesChips" role="group" aria-label="Show" hidden></div>
         <ul class="note-list" id="noteList" aria-label="Open notes"></ul>
         <div class="notes-done" id="notesDone" hidden></div>

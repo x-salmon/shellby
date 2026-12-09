@@ -10,7 +10,6 @@
   const { h, api, state, $ } = SB;
   const L = window.ShellbyNotesLogic;
   const GENERAL = 'general';
-  const FILTER_FROM = 4;   // notes in a list before the find box shows
   const MAX_SECTIONS = 20, MAX_HEADING = 80, MAX_SECTION = 4000; // as src/main/notes.js
   const TYPES = { idea: 'Idea', todo: 'To do', constraint: 'Constraint', reference: 'Reference' };
   // The list and the open note side by side from here up; notes.css has the same width.
@@ -27,6 +26,10 @@
   let order = [];          // ids in the order the list shows them, for J/K
   let previewOpen = false; // the "what Claude sees" preview under the share meter
   const picked = new Map(); // list -> id of the note open beside it
+  const folderOf = new Map(); // list -> the folder tab on show ('' for every note)
+  const madeFolders = new Map(); // list -> folders made with + that hold no note yet
+  let everywhere = false;  // the find box looks in every list
+  let naming = false;      // the + folder box is open
 
   const RUN = {
     plan: { label: 'Plan', done: 'Planned' },
@@ -36,7 +39,9 @@
 
   const view = () => state.notes;
   const project = () => view()?.projects.find(p => p.key === scope) || null;
-  const listNow = () => (scope === GENERAL ? view()?.general : project()?.notes) || [];
+  const wholeList = () => (scope === GENERAL ? view()?.general : project()?.notes) || [];
+  const folderNow = () => folderOf.get(scope) || '';
+  const listNow = () => L.inFolder(wholeList(), folderNow());
   const listName = () => (scope === GENERAL ? 'General' : project()?.name || 'this project');
   const current = () => listNow().find(n => n.id === picked.get(scope)) || null;
 
@@ -70,13 +75,12 @@
     if (!view()) { api.listNotes().then(v => { state.notes = v; render(); }); return; }
     pickScope();
     renderScope();
+    renderFolders();
     const notes = listNow();
-    filterBox.hidden = notes.length <= FILTER_FROM;
-    if (filterBox.hidden) { filter = ''; filterBox.value = ''; }
     const want = filter.trim().toLowerCase();
-    // Finding looks in every section too, headings and all.
-    const hay = n => [n.text, ...(n.sections || []).flatMap(x => [x.heading, x.body])].join('\n').toLowerCase();
-    const matching = want ? notes.filter(n => hay(n).includes(want)) : notes;
+    if (everywhere && want) return renderEverywhere(want);
+    // Finding looks in every section, folder and tag too, each word anywhere.
+    const matching = want ? notes.filter(n => L.matches(n, want)) : notes;
     const chips = L.chips(matching);
     if (!chips.some(c => c.key === show)) show = 'open';
     const groups = show === 'open' ? L.grouped(matching) : [{ key: show, label: '', notes: L.shown(matching, show) }];
@@ -91,6 +95,59 @@
     renderDone(done, want, doneShown);
     renderDetail(notes);
     refocus(kept);
+  }
+
+  // The list's folders as tabs, like a notebook's sections: All, each folder, and + for a new one.
+  function renderFolders() {
+    const have = L.folders(wholeList());
+    const made = (madeFolders.get(scope) || []).filter(f => !have.some(x => x.name === f));
+    const all = [...have, ...made.map(name => ({ name, count: 0 }))];
+    if (folderNow() && !all.some(x => x.name === folderNow())) folderOf.delete(scope);
+    const tab = (name, label, count) => h('button', {
+      class: `notes-folder${folderNow() === name ? ' on' : ''}`, type: 'button', role: 'tab', 'aria-selected': String(folderNow() === name),
+      onclick: () => { folderOf.set(scope, name); editing = null; render(); },
+    }, label, count ? h('span', { class: 'notes-chip-n', text: String(count) }) : null);
+    const nameBox = naming ? /** @type {HTMLInputElement} */ (h('input', { class: 'field slim notes-folder-name', maxlength: '40', placeholder: 'Folder name', 'aria-label': 'New folder name' })) : null;
+    if (nameBox) {
+      const done = keep => {
+        if (!naming) return;
+        naming = false;
+        const name = nameBox.value.trim();
+        if (keep && name) { madeFolders.set(scope, [...(madeFolders.get(scope) || []), name]); folderOf.set(scope, name); }
+        render();
+      };
+      nameBox.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); done(true); } if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); done(false); } });
+      nameBox.addEventListener('blur', () => done(true));
+      requestAnimationFrame(() => nameBox.focus());
+    }
+    $('notesFolders').replaceChildren(
+      tab('', 'All', 0), ...all.map(x => tab(x.name, x.name, x.count)),
+      nameBox || h('button', { class: 'notes-folder notes-folder-add', type: 'button', title: 'New folder', 'aria-label': 'New folder', onclick: () => { naming = true; render(); } }, '+'));
+  }
+
+  // Finding in every list: one row per match, named by its list; picking one opens it there.
+  function renderEverywhere(want) {
+    const hits = L.searchAll(view(), want);
+    order = [];
+    $('notesShare').hidden = true;
+    $('notesChips').hidden = true;
+    $('notesDone').hidden = true;
+    $('noteList').replaceChildren(...(hits.length ? hits.map(x => h('li', { class: `note${x.note.done ? ' done' : ''}`, 'data-note-id': x.note.id },
+      h('button', { class: 'note-open', type: 'button', onclick: () => openFound(x) },
+        h('span', { class: 'note-text', text: x.note.text }),
+        h('span', { class: 'note-meta' },
+          h('span', { class: 'note-tag note-list-name', text: x.note.folder ? `${x.list} › ${x.note.folder}` : x.list }),
+          ...(x.note.tags || []).map(t => h('span', { class: `note-tag note-flag f-${t}`, text: L.TAGS[t] })))))) : [empty('No note matches that', 'Try fewer words.')]));
+    SB.noteDetail.empty($('noteDetail'), `${hits.length} match${hits.length === 1 ? '' : 'es'} across your lists. Pick one to open it.`);
+  }
+
+  function openFound(x) {
+    scope = x.scope;
+    folderOf.delete(scope);
+    everywhere = false;
+    /** @type {HTMLInputElement} */ ($('notesEverywhere')).checked = false;
+    filter = ''; filterBox.value = '';
+    open(x.note.id);
   }
 
   // Every render redraws the list and the open note, which would drop the
@@ -209,6 +266,8 @@
     return h('span', { class: 'note-meta' },
       n.pinned && !n.done ? h('span', { class: 'note-tag note-pin', text: 'Pinned' }) : null,
       n.type && n.type !== 'idea' ? h('span', { class: `note-tag note-type t-${n.type}`, text: TYPES[n.type] }) : null,
+      ...(n.tags || []).map(t => h('span', { class: `note-tag note-flag f-${t}`, text: L.TAGS[t] })),
+      n.folder && !folderNow() ? h('span', { class: 'note-tag note-folder-tag', text: n.folder }) : null,
       n.shared && !n.done ? h('span', { class: 'note-tag note-shared', title: 'Claude reads this at the start of new conversations here', text: 'Shared' }) : null,
       n.sections?.length ? h('span', { class: 'note-tag note-secs', text: `+${n.sections.length} section${n.sections.length === 1 ? '' : 's'}` }) : null,
       n.from === 'claude' ? h('span', { class: 'note-tag note-from', title: 'Claude noted this in a conversation. Plan, Build and Ask open it as a draft for you to read first', text: 'From Claude' }) : null,
@@ -405,7 +464,17 @@
       scope !== GENERAL && { key: GENERAL, name: 'General' },
       ...view().projects.filter(p => p.key !== scope).map(p => ({ key: p.key, name: p.name })),
     ].filter(Boolean);
+    const tags = n.tags || [];
+    const toggleTag = t => update(n, { tags: tags.includes(t) ? tags.filter(x => x !== t) : [...tags, t] });
+    const folderNames = [...new Set([...L.folders(wholeList()).map(x => x.name), ...(madeFolders.get(scope) || [])])].filter(f => f !== n.folder);
     SB.openMenu($('noteMenu'), anchor, () => [
+      h('div', { class: 'menu-label', text: 'Tags' }),
+      ...Object.entries(L.TAGS).map(([t, label]) => SB.menuItem(`${tags.includes(t) ? '✓ ' : ''}${label}`, () => toggleTag(t))),
+      folderNames.length || n.folder ? h('div', { class: 'menu-sep' }) : null,
+      folderNames.length || n.folder ? h('div', { class: 'menu-label', text: 'Folder' }) : null,
+      ...folderNames.map(f => SB.menuItem(f, () => update(n, { folder: f }))),
+      n.folder ? SB.menuItem('No folder', () => update(n, { folder: '' })) : null,
+      h('div', { class: 'menu-sep' }),
       others.length ? h('div', { class: 'menu-label', text: 'Move to' }) : null,
       ...others.map(o => SB.menuItem(o.name, async () => {
         const r = await api.moveNote({ from: scope, id: n.id, to: o.key });
@@ -443,7 +512,7 @@
   async function addNote() {
     const text = input.value;
     if (!text.trim()) return input.focus();
-    const r = await api.addNote({ scope, text });
+    const r = await api.addNote({ scope, text, folder: folderNow() });
     if (!r?.ok) return SB.toast(r?.error || "Couldn't save that.");
     input.value = '';
     if (r.note?.id && WIDE.matches) { picked.set(scope, r.note.id); show = 'open'; }
@@ -495,6 +564,7 @@
   });
   $('notesScope').addEventListener('change', e => { scope = /** @type {HTMLSelectElement} */ (e.target).value; editing = null; filter = ''; filterBox.value = ''; reading = false; render(); });
   filterBox.addEventListener('input', () => { filter = filterBox.value; render(); });
+  $('notesEverywhere').addEventListener('change', e => { everywhere = /** @type {HTMLInputElement} */ (e.target).checked; render(); });
   // Growing or shrinking past the breakpoint swaps between one pane and two.
   WIDE.addEventListener('change', () => { if (state.view === 'notes') render(); });
 
