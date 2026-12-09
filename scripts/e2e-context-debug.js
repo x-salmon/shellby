@@ -57,7 +57,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 
     // ---- 1. @ another conversation
     // (Not "remember...": the fake CLI keeps that as a memory.)
-    await ev("SB.send('the cart rounding bug is back')");
+    await ev("(t => { const i = SB.$('input'); i.value = t; i.dispatchEvent(new Event('input')); return SB.send(undefined, { now: true }); })(\"the cart rounding bug is back\")");
     check(await idle(), 'a first conversation, to mention later');
     await ev('SB.newTab({ reuse: false })');
     await wait(500);
@@ -73,7 +73,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     check(/^chat-the-cart-rounding-bug-is-back\.txt/.test(chip), `the chip is named for it (${chip})`);
     await shot('02-chip');
     // (Not "look...": the fake CLI answers that with what pictures it saw.)
-    await ev("SB.send('what about this one')");
+    await ev("(t => { const i = SB.$('input'); i.value = t; i.dispatchEvent(new Event('input')); return SB.send(undefined, { now: true }); })(\"what about this one\")");
     check(await idle(), 'sent');
     const echoed = await lastReply();
     check(/Attached from Shellby, as it was when I picked it/.test(echoed), 'Claude got it inline, labelled as records');
@@ -84,7 +84,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     // ---- 2. /debug, a whole round
     await ev('SB.newTab({ reuse: false })');
     await wait(500);
-    await ev("SB.send('/debug the cart total is off by one')");
+    await ev("(t => { const i = SB.$('input'); i.value = t; i.dispatchEvent(new Event('input')); return SB.send(undefined, { now: true }); })(\"/debug the cart total is off by one\")");
     check(await until("!!SB.activeTab().el.querySelector('.debug-card')"), '/debug puts a card in the conversation');
     check(await until("SB.activeTab().el.querySelector('.debug-card')?.classList.contains('phase-recording')", 10000), 'once Claude has added logging, it asks you to reproduce it');
     const startEcho = await lastReply();
