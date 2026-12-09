@@ -1,11 +1,10 @@
 /* Shellby panel — Time: hours on each project for timesheets and invoices
-   (src/main/timetrack/index.js). A tab beside History. Everything is worked out in
-   main; this draws it and sends back edits. */
+   (src/main/timetrack/index.js). Its own button on the bar. Everything is worked
+   out in main; this draws it and sends back edits. */
 'use strict';
 (function () {
   const { h, api, state, $ } = SB;
 
-  SB.NAV_SECTION.time = 'history';
   for (const b of /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll('[data-goto-view]'))) b.addEventListener('click', () => SB.setView(b.dataset.gotoView));
 
   /** @type {any} */

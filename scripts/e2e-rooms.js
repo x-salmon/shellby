@@ -66,10 +66,10 @@ const SHOWN = "[...document.querySelectorAll('.dock .dock-btn')].filter(b => get
 
       // 2. A finished task opens History and Projects.
       await ev("(i => { i.value = 'hello'; i.dispatchEvent(new Event('input')); i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); })(SB.$('input'))");
-      check(await until(`(${SHOWN}) === 'wardrobe,chat,history,time,projects,notes,dockMore'`, 15000), 'the first task puts History and Projects on the bar');
+      check(await until(`(${SHOWN}) === 'wardrobe,chat,history,time,projects,sprint,notes,dockMore'`, 15000), 'the first task puts History and Projects on the bar');
       check(await ev("document.querySelector('.dock [data-view-btn=\"history\"]').classList.contains('room-new')"), 'the new button glows');
       // The first task's trophy card may go first; the room card waits its turn.
-      check(await until("/History, Time, Projects and Notes are open/.test(document.querySelector('.celebrate')?.textContent || '')", 20000), 'a "New room" card says so');
+      check(await until("/History, Time, Projects, Sprint and Notes are open/.test(document.querySelector('.celebrate')?.textContent || '')", 20000), 'a "New room" card says so');
       check(await ev(TABS) === 'wardrobe,trophies', `and his screen is as it was (${await ev(TABS)})`);
       check(/Finds \(on his screen\) opens after his next task/.test(await ev("SB.$('dockMore').title")), '"More" names the next tab on his screen');
 
@@ -86,7 +86,7 @@ const SHOWN = "[...document.querySelectorAll('.dock .dock-btn')].filter(b => get
 
       // 4. Show every screen.
       await ev('SB.openAllRooms()');
-      check(await until(`(${SHOWN}) === 'wardrobe,chat,toolbox,workflows,health,history,time,projects,notes,pages'`), '"Show every screen" opens the rest and hides More');
+      check(await until(`(${SHOWN}) === 'wardrobe,chat,toolbox,workflows,health,history,time,projects,sprint,notes,pages'`), '"Show every screen" opens the rest and hides More');
       check(await ev(TABS) === 'wardrobe,trophies,bugdex,home,finds,tank,us,stickers', `and every tab of his screen, Home's row included (${await ev(TABS)})`);
       check(await ev("getComputedStyle(document.querySelector('.wd-make [data-goto=\"stickers\"]')).display !== 'none'"), 'and the Sticker Book on Outfits');
       await ev("SB.setView('tank')");
@@ -96,7 +96,7 @@ const SHOWN = "[...document.querySelectorAll('.dock .dock-btn')].filter(b => get
 
     // 5. Someone who was here before rooms: no rooms value yet, already onboarded.
     await run({ onboarded: true }, async ({ ev, data }) => {
-      check(await ev(SHOWN) === 'wardrobe,chat,toolbox,workflows,health,history,time,projects,notes,pages', 'an existing user keeps the whole bar');
+      check(await ev(SHOWN) === 'wardrobe,chat,toolbox,workflows,health,history,time,projects,sprint,notes,pages', 'an existing user keeps the whole bar');
       check(JSON.parse(fs.readFileSync(path.join(data, 'settings.json'), 'utf8')).rooms?.all === true, 'and is saved as everything open');
     });
   } catch (e) {
