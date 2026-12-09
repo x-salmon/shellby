@@ -26,6 +26,7 @@ const streaks = require('../progression/streaks');
 const localModel = require('../local/model');
 const timetrack = require('../timetrack');
 const daywrite = require('../timetrack/daywrite');
+const remoteTime = require('../timetrack/remote');
 const { TimeTracker } = require('../timetrack/service');
 const { TimeSync } = require('../timetrack/timesync');
 const { markRed, normalizeXp } = require('../progression/xp');
@@ -70,7 +71,10 @@ function wireTimetrack(d) {
         dirs: [...(d.manager?.tabs.values() || [])].filter(t => t.session?.busy && !t.pinging).map(t => t.worktree?.originalCwd || t.session?.cwd).filter(Boolean),
         names: (d.external?.summary.sessions || []).filter(s => s.state === 'working' || s.state === 'asking').map(s => s.project),
       }),
-      resolve: dir => projectOf(dir),
+      // A folder on another computer (Settings > Computers) is a project by its
+      // stand-in here, and its commits are read over ssh (timetrack/remote.js).
+      resolve: async dir => remoteTime.projectFor(p => d.remoteService?.placeOf(p) || null, dir) || projectOf(dir),
+      commits: (key, from, to) => (d.remoteService ? remoteTime.commitsFor(d.remoteService, key, from, to) : null),
       // Your other PCs' hours ride on the progress sync (github/sync.js).
       device: () => normalizeXp(d.config.get('xp')).device,
       syncable: () => !!d.github?.can('sync'),

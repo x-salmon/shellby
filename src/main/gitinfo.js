@@ -99,19 +99,32 @@ const cleanLine = (s, max) => String(s || '').replace(/[\u0000-\u001f\u007f-\u00
 const withoutTrailers = body => String(body || '').split('\n').filter(l => !/^[A-Za-z-]+-by:\s/i.test(l.trim())).join('\n');
 
 /**
+ * The `git log` arguments (after -C <dir>) for the commits between two times:
+ * fields end in a unit separator, commits in a record separator, because a
+ * body has newlines of its own. Read back with parseCommits().
+ */
+const commitLogArgs = (from, to) => ['log', '--branches', '--no-merges', `-n${COMMITS_MAX}`, `--since=${gitDate(from)}`, `--until=${gitDate(to)}`, '--format=%ct%x1f%ae%x1f%s%x1f%b%x1e'];
+const COMMIT_LOG_MAX = 4 * 1024 * 1024;
+
+/**
  * Your commits on any local branch between two times (ms), oldest first:
- * [{ at, subject, body? }] (body: the message past its subject, on one line). "Yours" is the repo's user.email when there is one. For
- * the time tracker's invoice lines and estimates (timetrack/index.js).
+ * [{ at, subject, body? }] (body: the message past its subject, on one line).
+ * "Yours" is the repo's user.email when there is one. For the time tracker's
+ * invoice lines, estimates and write-ups (timetrack/).
  */
 async function commitsBetween(root, from, to) {
   if (!okDir(root) || !Number.isFinite(from) || !Number.isFinite(to)) return [];
   const [email, out] = await Promise.all([
     git(['-C', root, 'config', '--get', 'user.email']),
-    // Fields end in a unit separator, commits in a record separator: a body has newlines of its own.
-    git(['-C', root, 'log', '--branches', '--no-merges', `-n${COMMITS_MAX}`, `--since=${gitDate(from)}`, `--until=${gitDate(to)}`, '--format=%ct%x1f%ae%x1f%s%x1f%b%x1e'], 8000, 4 * 1024 * 1024),
+    git(['-C', root, ...commitLogArgs(from, to)], 8000, COMMIT_LOG_MAX),
   ]);
-  if (!out) return [];
-  const me = (email || '').toLowerCase();
+  return parseCommits(out, email, from, to);
+}
+
+/** commitLogArgs()' output (from this PC or another) -> your commits in from..to, oldest first. */
+function parseCommits(out, email, from, to) {
+  if (!out || typeof out !== 'string') return [];
+  const me = String(email || '').trim().toLowerCase();
   return out.split(RS).map(rec => {
     const [ct, author, subject, body] = rec.trim().split(US);
     return { at: Number(ct) * 1000, author: (author || '').toLowerCase(), subject: cleanLine(subject, 200), body: cleanLine(withoutTrailers(body), BODY_MAX) };
@@ -168,4 +181,4 @@ function headBranch(dir) {
   return null;
 }
 
-module.exports = { headBranch, repoOf, lastCommitAt, projectOf, trackedFiles, stickerFile, commitsBetween, headLogs, userName, gitDate };
+module.exports = { headBranch, repoOf, lastCommitAt, projectOf, trackedFiles, stickerFile, commitsBetween, commitLogArgs, parseCommits, COMMIT_LOG_MAX, headLogs, userName, gitDate };
