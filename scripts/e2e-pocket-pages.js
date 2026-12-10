@@ -270,12 +270,14 @@ async function openPhone(url) {
     check(await untilTrue(async () => (await data('print-queue'))?.seen === 2), 'a write at the desk reaches the page in the frame (it drew 2 rows)');
 
     // The page asks Claude: the phone's own sheet, Plan only picked, no Autonomous, and a task in Plan once pressed.
+    // Whether Ask Claude was asleep, read in the phone the moment the sheet appears: polling for the
+    // sheet and asking afterwards can outlast the moment it sleeps for on a busy machine.
+    await phone.ev("{ window.__askAsleep = null; const mo = new MutationObserver(() => { const b = [...document.querySelectorAll('.pg-ask button')].find(x => x.textContent.trim() === 'Ask Claude'); if (b) { window.__askAsleep = b.disabled; mo.disconnect(); } }); mo.observe(document.body, { childList: true, subtree: true }); } true");
     await ev("shellby.pages.write('print-queue', { set: { askme: 1 } })");
     check(await untilTrue(() => phone.ev("document.querySelector('.pg-ask .pg-quote')?.textContent === 'Why do these fail?'")), 'the page’s ask is the phone’s own sheet with the prompt in full');
     check(await phone.ev("[...document.querySelectorAll('.pg-modes .proj')].map(b => b.textContent + (b.getAttribute('aria-checked') === 'true' ? '*' : '')).join(',')") === 'Ask first,Plan only*', 'Ask first or Plan only, the page’s pick marked, no Autonomous');
     const askBtn = "[...document.querySelectorAll('.pg-ask button')].find(b => b.textContent.trim() === 'Ask Claude')";
-    // Before the screenshot: a slow one outlasts the moment it sleeps for.
-    check(await phone.ev(`${askBtn}.disabled`), 'Ask Claude is asleep as the sheet opens, so a tap the page timed lands on nothing');
+    check(await phone.ev('window.__askAsleep === true'), 'Ask Claude is asleep as the sheet opens, so a tap the page timed lands on nothing');
     await savePng(phone.send, path.join(SHOTS, '3-phone-ask-sheet.png'));
     check(await untilTrue(() => phone.ev(`!${askBtn}.disabled`), 3000), 'and wakes a moment later');
     await phone.ev(`${askBtn}.click(); true`);

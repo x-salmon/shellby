@@ -88,6 +88,17 @@ test('the shelf lists every page, pinned first, saying which open on a phone', a
   assert.equal((await act(r.pp, 'page-open', { id: phone })).ok, false);
 });
 
+test('a page Shellby ships (Sprint) is not on the phone’s shelf, as it is not on the desk’s', async () => {
+  const r = rig();
+  const mine = r.make('Print queue');
+  const shipped = r.make('Sprint');
+  assert.equal(r.s.markBuiltin(shipped, 'abc123').ok, true);
+  const v = await act(r.pp, 'pages', {});
+  const ids = v.pages.map(p => p.id);
+  assert.ok(ids.includes(mine));
+  assert.ok(!ids.includes(shipped));
+});
+
 test('page-open hands out a capability for a phone-ready page only, with its data', async () => {
   const r = rig();
   const phone = r.make('Print queue');
