@@ -23,6 +23,7 @@
   const playBtn = $('trailPlay');
   const liveBtn = $('trailLive');
   const toggleBtn = $('trailBtn');
+  const planBtn = $('planBtn'); // the Plan's own way in, so it needn't be found through the file manager
   const panelEl = $('trailPanel');
   const tabBtns = [...drawer.querySelectorAll('.drawer-tabs [role="tab"]')];
 
@@ -138,6 +139,7 @@
     drawer.hidden = !open;
     document.body.classList.toggle('trail-open', open);
     toggleBtn?.setAttribute('aria-pressed', String(open));
+    planBtn?.setAttribute('aria-pressed', String(open && shows === 'plan'));
     // A conversation's own window keeps the panel's choice as it is.
     if (!SB.solo) try { window.localStorage.setItem(OPEN_KEY, open ? '1' : ''); } catch { /* lasts this session */ }
     if (!open) {
@@ -179,6 +181,7 @@
     shows = name;
     if (!SB.solo) try { window.localStorage.setItem(TAB_KEY, name); } catch { /* lasts this session */ }
     drawer.dataset.tab = name;
+    planBtn?.setAttribute('aria-pressed', String(open && name === 'plan'));
     for (const b of tabBtns) {
       const on = b.dataset.tab === name;
       b.setAttribute('aria-selected', String(on));
@@ -690,6 +693,7 @@
   liveBtn.addEventListener('click', () => { stopPlay(); goTo(Infinity); });
   $('trailClose').addEventListener('click', () => SB.toggleTrail(false));
   toggleBtn?.addEventListener('click', () => SB.toggleTrail());
+  planBtn?.addEventListener('click', () => SB.toggleDrawer('plan'));
   // His skin or outfit changed: dressed again on the next paint.
   api.onSkin?.(() => { for (const c of crabsEl.querySelectorAll('.tr-crab')) delete c.dataset.pose; schedule(); });
   // A narrower or wider chat moves the names he stands beside.

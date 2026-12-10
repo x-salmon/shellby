@@ -8,6 +8,7 @@
 //   6. "plan": the written plan shows under Written plan
 //   7. at the drawer's narrowest the three tabs still fit beside the close button
 //   8. Ctrl+Shift+L closes it
+//   9. the Plan button in the header opens it, follows the tab, and closes it
 // No account, no network beyond this PC.
 //   node scripts/e2e-plan-dock.js [--shots <dir>]
 const { spawn, execFileSync } = require('child_process');
@@ -187,6 +188,17 @@ fs.mkdirSync(claudeConfig);
     await ev("document.getElementById('input').focus()");
     await key('l', { ctrl: true, shift: true });
     check(await until("document.getElementById('trail').hidden"), 'Ctrl+Shift+L closes it');
+    check(await ev("document.getElementById('planBtn').getAttribute('aria-pressed') === 'false'"), 'the Plan button in the header shows it closed');
+
+    // ---- 9. the header's Plan button, for anyone who doesn't know the shortcut
+    await ev("document.getElementById('planBtn').click()");
+    check(await until(`!document.getElementById('trail').hidden && !document.querySelector('${dock}').hidden && document.getElementById('planBtn').getAttribute('aria-pressed') === 'true'`), 'the Plan button opens it on the Plan');
+    await ev("document.getElementById('drawerTabFiles').click()");
+    check(await until("document.getElementById('planBtn').getAttribute('aria-pressed') === 'false'"), 'on another tab, the Plan button lets go');
+    await ev("document.getElementById('planBtn').click()");
+    check(await until(`!document.querySelector('${dock}').hidden && document.getElementById('planBtn').getAttribute('aria-pressed') === 'true'`), 'and pressed again, it goes back to the Plan');
+    await ev("document.getElementById('planBtn').click()");
+    check(await until("document.getElementById('trail').hidden"), 'once more closes the drawer');
   } catch (e) {
     console.log(`FAIL  ${e.message}`);
     fails++;

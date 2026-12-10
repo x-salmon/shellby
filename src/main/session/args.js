@@ -24,6 +24,22 @@ const STEER_HOOK = 'shellby-steer';
 // and carries on (checked against 2.1.323), so a pause would undo itself.
 const STEER_TIMEOUT_S = 3 * 60 * 60;
 
+// Claude's own to-do list (TaskCreate / TaskUpdate, TodoWrite before them) is what
+// the Plan beside the chat and the to-do strip are drawn from. Claude Code leaves
+// those tools out for newer models unless this is set (checked against 2.1.337:
+// on only for the Claude 4 models, a background job, or a --tools list naming
+// one), so without it the Plan never fills. Your own setting, even "0", wins.
+const TODO_TOOLS_ENV = 'CLAUDE_CODE_ENABLE_TODO_TOOLS';
+
+/** What a conversation's Claude Code process gets on top of its environment. */
+function sessionEnv(base = process.env, { crabTools = false } = {}) {
+  return {
+    ...(Object.hasOwn(base, TODO_TOOLS_ENV) ? {} : { [TODO_TOOLS_ENV]: '1' }),
+    // The crab's tools are served from here, so the plugin's MCP server leaves its copies out.
+    ...(crabTools ? { SHELLBY_CRAB_TOOLS: '1' } : {}),
+  };
+}
+
 // Flags newer than the rest, passed only when this Claude Code lists them in
 // its --help (claude/cli.js helpFlags): an older one stops at a flag it doesn't
 // know, and every turn would fail. On another computer its version isn't known,
@@ -127,4 +143,4 @@ const args = {
   },
 };
 
-module.exports = { args, EFFORTS, OPTIONAL_FLAGS, WORK_HOOK, STEER_HOOK, STEER_TIMEOUT_S, writeConfig, removeFile, initHooks, isOwnHook };
+module.exports = { args, EFFORTS, OPTIONAL_FLAGS, WORK_HOOK, STEER_HOOK, STEER_TIMEOUT_S, TODO_TOOLS_ENV, sessionEnv, writeConfig, removeFile, initHooks, isOwnHook };
