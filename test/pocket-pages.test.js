@@ -256,6 +256,27 @@ test('Ask Claude from the phone’s sheet is a phone task: the page’s access, 
   assert.equal(full.of('startTask').length, 0);
 });
 
+test('a page with no project of its own never asks from a folder on another computer: it runs in the home folder instead', () => {
+  const r = rig();
+  const id = r.make('Sprint');
+  r.d.currentCwd = () => '/home/someone/remote-repo';
+  r.d.remoteService = { placeOf: cwd => (cwd === '/home/someone/remote-repo' ? { host: 'vps' } : null) };
+  assert.equal(r.d.pages.ask(id, 'Build my sprint plan', 'ask').ok, true);
+  assert.equal(r.of('startTask').at(-1)[2].cwd, os.homedir());
+  // A local current folder is still used as before.
+  r.d.currentCwd = () => 'C:\\code\\shellby';
+  r.d.pages.ask(id, 'Again', 'ask');
+  assert.equal(r.of('startTask').at(-1)[2].cwd, 'C:\\code\\shellby');
+});
+
+test('a long page ask (the Sprint plan prompt with many repos) is not cut at 2000 characters', () => {
+  const r = rig();
+  const id = r.make('Sprint');
+  const long = 'x'.repeat(3500);
+  r.d.pages.ask(id, long, 'ask');
+  assert.ok(r.of('startTask').at(-1)[0].endsWith(long));
+});
+
 test('Change with Claude from the phone starts a task in Ask first, for a desk-only page too', async () => {
   const r = rig();
   const desk = r.make('Drive space', { phone: false });

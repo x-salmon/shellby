@@ -26,6 +26,7 @@
   const btn = (text, onclick, cls = 'btn slim-btn') => h('button', { type: 'button', class: cls, text, onclick });
   const card = (tone, ...kids) => h('div', { class: `pg-card ${tone}`, role: tone === 'bad' ? 'alert' : 'status' }, ...kids);
   const STRIP_MS = 6000;
+  const ASK_MAX = 6000; // LIMITS.ASK_PROMPT (src/main/pages/limits.js)
   const mb = n => `${(n / 1024 / 1024).toFixed(1).replace(/\.0$/, '')} MB`;
   const kb = n => (n >= 1024 * 1024 ? mb(n) : `${Math.max(1, Math.round(n / 1024))} KB`);
   const whoLine = w => (!w ? '' : w.kind === 'you' ? 'You' : w.kind === 'page' ? 'The page' : w.name || (w.kind === 'pc' ? 'Another PC' : 'Someone'));
@@ -169,7 +170,7 @@
           refused = r;
           drawCards();
         },
-        onAsk: a => { ask = a; drawCards(); },
+        onAsk: a => { ask = { ...a }; drawCards(); },
         onData: change => { dot.classList.remove('pulse'); void dot.offsetWidth; dot.classList.add('pulse'); showStrip(change); snapSoon(3000); },
       });
       stage.replaceChildren(frame.el);
@@ -270,13 +271,7 @@
           view.draft ? null : btn('Fix it with Claude', () => api.pages.change(view.id, { error: broken }).then(fail), 'btn primary slim-btn'),
           !view.draft && view.versions?.length > 1 ? btn('Go back to the last version', () => goBack(), 'btn ghost slim-btn') : null));
       }
-      if (ask) {
-        const a = ask;
-        out.push(card('ask',
-          h('div', { class: 'pg-card-text' }, h('b', { text: `${view.name} asks Claude` }), h('q', { text: a.prompt }), h('span', { class: 'muted small', text: `In ${a.mode === 'plan' ? 'Plan' : 'Ask first'} mode` })),
-          btn('Ask Claude', () => { ask = null; drawCards(); api.pages.ask(view.id, a.prompt, a.mode).then(fail); }, 'btn primary slim-btn'),
-          btn('Not now', () => { ask = null; drawCards(); }, 'btn ghost slim-btn')));
-      }
+      if (ask) out.push(askCard(ask));
       if (pointed) out.push(pointedCard(pointed));
       if (refused) {
         const r = refused;
@@ -293,6 +288,29 @@
      * change. A saved page starts a conversation to change it; a draft tells
      * the conversation that's building it.
      */
+    /**
+     * The page asks Claude for something: its prompt in a box you can change
+     * before it goes (the page wrote it, you decide what's sent). Edits live on
+     * the pending ask, so a redraw keeps them.
+     */
+    function askCard(a) {
+      const box = h('textarea', { class: 'pg-point-ask pg-ask-text', maxlength: String(ASK_MAX), rows: '8', 'aria-label': 'What to ask Claude' });
+      box.value = a.prompt;
+      box.addEventListener('input', () => { a.prompt = box.value; });
+      const go = () => {
+        const prompt = a.prompt.trim();
+        if (!prompt) { box.focus(); return; }
+        ask = null; drawCards(); api.pages.ask(view.id, prompt, a.mode).then(fail);
+      };
+      return card('ask pg-asking',
+        h('div', { class: 'pg-card-text' },
+          h('b', { text: `${view.name} asks Claude` }),
+          h('span', { class: 'muted small', text: `Change anything before it goes. In ${a.mode === 'plan' ? 'Plan' : 'Ask first'} mode.` }),
+          box),
+        btn('Ask Claude', go, 'btn primary slim-btn'),
+        btn('Not now', () => { ask = null; drawCards(); }, 'btn ghost slim-btn'));
+    }
+
     function pointedCard(p) {
       const n = p.picks.length;
       const input = h('input', {

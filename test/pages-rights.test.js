@@ -2,6 +2,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { decide, METHODS, fetchUrl } = require('../src/main/pages/rights');
 const { NO_ACCESS } = require('../src/main/pages/format');
+const { LIMITS } = require('../src/main/pages/limits');
 
 const ALL = { read: ['usage', 'git'], ask: true, notify: true, web: ['api.example.com'] };
 const page = (access = NO_ACCESS) => ({ access, draft: false, enabled: true });
@@ -63,11 +64,11 @@ test('a page that is off can do nothing', () => {
 });
 
 test('ask is Ask first or Plan, never a mode that edits, and arguments are bounded', () => {
-  const r = decide('ask', ['x'.repeat(5000), { mode: 'autonomous' }], page(ALL));
+  const r = decide('ask', ['x'.repeat(LIMITS.ASK_PROMPT + 3000), { mode: 'autonomous' }], page(ALL));
   assert.equal(r.args[1].mode, 'ask');
   assert.equal(decide('ask', ['x', { mode: 'edits' }], page(ALL)).args[1].mode, 'ask');
   assert.equal(decide('ask', ['x', { mode: 'plan' }], page(ALL)).args[1].mode, 'plan');
-  assert.equal(r.args[0].length, 2000);
+  assert.equal(r.args[0].length, LIMITS.ASK_PROMPT);
   assert.equal(decide('ask', ['   '], page(ALL)).ok, false);
   assert.equal(decide('data.set', [[1]], page()).ok, false);
   assert.equal(decide('data.get', [{}], page()).ok, false);

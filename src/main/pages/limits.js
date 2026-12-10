@@ -25,7 +25,7 @@ const LIMITS = Object.freeze({
   FETCHES_PER_MINUTE: 20,
   NOTIFY_PER_MINUTE: 1,
   SAYS_PER_MINUTE: 4,
-  ASK_PROMPT: 2000,
+  ASK_PROMPT: 6000,            // the Sprint page's plan prompt with a dozen repos fits
   READY_MS: 5000,              // no "ready" by then: the page didn't load
   OPEN_PAGES: 5,               // frames kept alive at once
   SYNC_BYTES: 2 * 1024 * 1024, // what every page together may take in the sync gist (sync/pages.js)
