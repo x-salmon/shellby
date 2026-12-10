@@ -25,6 +25,8 @@ const scripts = require('../devservers/scripts');
 const output = require('../devservers/output');
 
 const LOCAL_TTL_MS = 60 * 1000;
+// A folder on another computer that's off or slow: how long the list waits for it.
+const REMOTE_WAIT_MS = 8 * 1000;
 // Each clone's git state (uncommitted, unpushed) is read after the list is
 // drawn, a few at a time, and kept this long: a row's "3 unpushed" can wait.
 const GIT_TTL_MS = 2 * 60 * 1000;
@@ -62,6 +64,7 @@ class Projects extends EventEmitter {
    * deps: {
    *   config, devServers (devservers/service.js), now?()
    *   known() -> [{ key: folder, name }]        projects Shellby has seen (main.js knownProjects)
+   *   remoteDirs() -> [stand-in folder]          folders on other computers (optional)
    *   lastWorked() -> Map(caseKey(root) -> ms)  when you last worked in each
    *   github() -> { signedIn, login, can(feature), gh(), claudeEnv() }
    *   insights?() -> what the rest of Shellby knows per project (insights.js's sources)
@@ -135,7 +138,15 @@ class Projects extends EventEmitter {
     if (!force && this.localCache.at && this.now() - this.localCache.at < LOCAL_TTL_MS) return this.localCache.repos;
     this.localCache.loading ||= (async () => {
       const dirs = [...this.deps.known().map(k => k.key), ...this.state.added];
-      const repos = await local.readRepos(dirs, this.run);
+      // Folders on other computers are read over ssh, beside this PC's and never holding
+      // them up: one that's off or slow keeps what it said last time.
+      const there = this.deps.remoteDirs?.() || [];
+      const was = (this.localCache.repos || []).filter(r => r.host);
+      const fromThere = there.length
+        ? Promise.race([local.readRepos(there, this.run), new Promise(r => setTimeout(() => r(was), REMOTE_WAIT_MS))]).catch(() => was)
+        : Promise.resolve([]);
+      const [here, away] = await Promise.all([local.readRepos(dirs, this.run), fromThere]);
+      const repos = [...here, ...away];
       this.localCache = { at: this.now(), repos, loading: null };
       return repos;
     })().catch(() => { this.localCache.loading = null; return this.localCache.repos; });

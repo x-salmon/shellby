@@ -4,7 +4,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const http = require('http');
-const { createRelay, remotePort } = require('../src/main/connectors/relay');
+const { createRelay, FORWARD_PORT } = require('../src/main/connectors/relay');
 
 function gatewayServer() {
   const seen = [];
@@ -77,9 +77,7 @@ test('not listening yet: no route, so the conversation simply starts without its
   assert.equal(createRelay().open({ s: { type: 'http', url: 'https://example.com/mcp' } }), null);
 });
 
-test('the port asked for over there is an unprivileged one', () => {
-  for (let i = 0; i < 50; i++) {
-    const p = remotePort();
-    assert.ok(p >= 40000 && p < 60000);
-  }
+test('the port is the one ssh says it was given over there, and nothing else', () => {
+  assert.equal(FORWARD_PORT.exec('Allocated port 41234 for remote forward to 127.0.0.1:5555\r\n')[1], '41234');
+  assert.equal(FORWARD_PORT.exec('Warning: remote port forwarding failed for listen port 41234'), null);
 });

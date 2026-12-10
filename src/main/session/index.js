@@ -15,7 +15,7 @@ const { parseLine, spendFrom } = require('../stream');
 const { callKey, denialsLeft } = require('../stream-notices');
 const { troubleOf, remoteTroubleOf } = require('../trouble');
 const remoteSsh = require('../remote/ssh');
-const { relay, remotePort } = require('../connectors/relay');
+const { relay, FORWARD_PORT, FORWARD_WAIT_MS } = require('../connectors/relay');
 const ctx = require('../context');
 const planPace = require('../plan-pace');
 const workPose = require('../work-pose');
@@ -153,6 +153,7 @@ class ClaudeSession extends Base {
     this.extraMcp = extraMcp;
     /** @type {Record<string, object> | null} */
     this.extraServers = null; // extraMcp's answer for this start
+    this.heldWrites = /** @type {any[] | null} */ (null); // what waits for a remote end's config line (start)
     this.systemNote = systemNote;
     this.mcp = mcp;
     this.remote = remote;
@@ -257,22 +258,25 @@ class ClaudeSession extends Base {
     this.relayed?.close();
     this.relayed = null;
     let tunnel = /** @type {string[]} */ ([]);
+    /** @type {ReturnType<typeof relay.open>} */
+    let route = null;
     if (remote) {
       // A gateway's key never goes over ssh: that computer reaches it through ssh's
       // forward back to this PC's relay, which adds the key here (connectors/relay.js).
-      const route = this.mcpConfig ? null : relay.open(this.extraMcp() || null);
-      const port = route ? remotePort() : null;
+      // Port 0: ssh picks a free one there and says which (FORWARD_PORT below), so the
+      // config never names a port somebody else over there was already listening on.
+      route = this.mcpConfig ? null : relay.open(this.extraMcp() || null);
       this.relayed = route;
-      this.extraServers = route && port ? route.servers(port) : null;
-      // A port that's taken there leaves the chat without its connectors, never stops it.
-      if (port) tunnel = ['-o', 'ExitOnForwardFailure=no', '-R', `127.0.0.1:${port}:127.0.0.1:${relay.port()}`];
+      this.extraServers = null; // until ssh says which port is ours
+      // LogLevel INFO: ssh says which port even when your ssh config quiets it.
+      if (route) tunnel = ['-o', 'ExitOnForwardFailure=no', '-o', 'LogLevel=INFO', '-R', `127.0.0.1:0:127.0.0.1:${relay.port()}`];
     } else {
       this.extraServers = this.mcpConfig ? null : this.extraMcp() || null;
     }
     const configFile = (this.mcpConfig || this.extraServers) && !remote ? writeConfig(this.fullMcpConfig()) : null;
     // Fail closed: no file, no gateway, so its key never falls back onto the command line (args.js).
     if (!configFile && !remote) this.extraServers = null;
-    this.mcpConfigFile = remote && (this.mcpConfig || this.extraServers) ? remoteSsh.MCP_FILE : configFile;
+    this.mcpConfigFile = remote && (this.mcpConfig || route) ? remoteSsh.MCP_FILE : configFile;
     // The crab's tools and Claude's to-do list (session/args.js sessionEnv). On another
     // computer its own environment isn't known here, so the to-do tools are asked for.
     const crabEnv = sessionEnv(remote ? {} : process.env, { crabTools: !!this.mcp });
@@ -291,7 +295,37 @@ class ClaudeSession extends Base {
     this.procStartedAt = Date.now(); // a sign-in newer than this is one the process never read (claude/cli.js signInLapsed)
     this.resumedProc = !!this.sessionId; // its first call is where a changed setup misses the cache (cachebreak.js)
     // The remote end reads its MCP config from the first line, before Claude Code starts.
-    if (remote && this.mcpConfigFile) this.proc.stdin.write(JSON.stringify(this.fullMcpConfig()) + '\n');
+    // With the gateway, that waits for ssh to say which port it forwards there: no word
+    // (it was refused, or ssh is set to say nothing), and the chat starts without it.
+    if (remote && this.mcpConfigFile && !route) this.proc.stdin.write(JSON.stringify(this.fullMcpConfig()) + '\n');
+    this.heldWrites = null;
+    if (remote && route) {
+      let heard = '';
+      const held = /** @type {any[]} */ ([]);
+      this.heldWrites = held; // initialize and the first message wait behind the config
+      const send = port => {
+        if (sent) return;
+        sent = true;
+        clearTimeout(timer);
+        proc.stderr.off('data', listen);
+        if (this.proc !== proc) return;
+        this.extraServers = port ? route.servers(port) : null;
+        if (this.heldWrites === held) this.heldWrites = null;
+        try {
+          proc.stdin.write(JSON.stringify(this.fullMcpConfig()) + '\n');
+          for (const obj of held) proc.stdin.write(JSON.stringify(obj) + '\n');
+        } catch { /* gone */ }
+      };
+      let sent = false;
+      const listen = d => {
+        heard = (heard + d).slice(-2000);
+        const m = FORWARD_PORT.exec(heard);
+        if (m) send(Number(m[1]));
+      };
+      const timer = setTimeout(() => send(null), FORWARD_WAIT_MS);
+      proc.stderr.on('data', listen);
+      proc.once('exit', () => clearTimeout(timer));
+    }
     // Everything Claude starts joins this job, so ending the conversation can
     // end it too: MCP servers, shells, app copies it ran (process-job.js).
     const job = processJob.adopt(proc.pid);
@@ -630,6 +664,9 @@ class ClaudeSession extends Base {
   }
 
   write(obj) {
+    // Held while the other end still waits for its MCP config line (start(): the
+    // connectors' port), so nothing is read as that line.
+    if (this.heldWrites) { this.heldWrites.push(obj); return; }
     if (this.proc?.stdin.writable) this.proc.stdin.write(JSON.stringify(obj) + '\n');
   }
 

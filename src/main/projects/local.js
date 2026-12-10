@@ -32,9 +32,12 @@ async function readRepo(dir, run = git) {
     run(['-C', root, 'rev-parse', '--abbrev-ref', 'HEAD']),
   ]);
   const github = githubRepoOf(remote?.trim());
+  // A repository on another computer: named as it is there, and where.
+  const place = require('../worktrees/git').placeOf(root);
   return {
     root,
-    name: path.basename(root),
+    name: place ? path.posix.basename(place.dir) || place.dir : path.basename(root),
+    ...(place ? { host: place.host } : {}),
     remote: github,
     forge: github ? null : forgeRepoOf(remote?.trim()),
     branch: branch?.trim() && branch.trim() !== 'HEAD' ? branch.trim().slice(0, 120) : null,

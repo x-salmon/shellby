@@ -86,11 +86,15 @@ function createRelay({ request = https.request, httpRequest = http.request, log 
   return { start, open, close, port: () => port, size: () => routes.size };
 }
 
-// A remote port for ssh's -R: picked here, so the config can go before ssh has
-// said anything. If it's taken there, that conversation goes without its connectors.
-const remotePort = () => 40000 + crypto.randomInt(20000);
+// What ssh says once the other computer has given it a port for -R 0:...
+// ("Allocated port 41234 for remote forward to 127.0.0.1:5555"): the only port
+// the config ever names, so it's one nobody else there was listening on.
+const FORWARD_PORT = /Allocated port (\d{1,5}) for remote forward/;
+// How long a chat waits for that before it starts without its connectors (a
+// passphrase asked for in the panel comes first).
+const FORWARD_WAIT_MS = 5 * 60 * 1000;
 
 // Shellby's one relay.
 const relay = createRelay();
 
-module.exports = { createRelay, relay, remotePort };
+module.exports = { createRelay, relay, FORWARD_PORT, FORWARD_WAIT_MS };

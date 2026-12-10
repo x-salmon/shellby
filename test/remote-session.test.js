@@ -133,6 +133,8 @@ test('the connectors gateway reaches the other end through the relay, its key ke
   const pc = otherComputer();
   const { relay } = require('../src/main/connectors/relay');
   const port = await relay.start();
+  const mcpLog = path.join(pc.home, 'mcp.json');
+  process.env.SHELLBY_FAKE_MCP_LOG = mcpLog;
   try {
     const gatewayServers = { 'shellby-connectors': { type: 'http', url: 'https://gateway.example/mcp?k=url-secret', headers: { 'x-api-key': 'header-secret' } } };
     const { s } = makeSession({ extraMcp: () => gatewayServers });
@@ -143,14 +145,21 @@ test('the connectors gateway reaches the other end through the relay, its key ke
     const r = args.indexOf('-R');
     assert.ok(r > 0, 'ssh carries a port back to this PC');
     const [, there, , here] = args[r + 1].split(':');
-    assert.ok(Number(there) >= 40000 && Number(there) < 60000);
+    assert.equal(there, '0', 'ssh picks a free port there, and says which');
     assert.equal(Number(here), port);
     assert.ok(args[r + 1].startsWith('127.0.0.1:'));
     const seen = JSON.stringify(pc.runs());
     assert.ok(!seen.includes('header-secret') && !seen.includes('url-secret'));
+    // What Claude Code there was given: the port ssh said, a token, and no key.
+    const raw = fs.readFileSync(mcpLog, 'utf8');
+    const got = JSON.parse(raw)?.mcpServers?.['shellby-connectors'];
+    assert.ok(got, raw);
+    assert.equal(got.type, 'http');
+    assert.ok(got.url.startsWith('http://127.0.0.1:45123/'), got.url);
+    assert.equal(got.headers, undefined);
     assert.equal(relay.size(), 1, 'one route while it runs');
     s.close();
     await new Promise(res => setTimeout(res, 500));
     assert.equal(relay.size(), 0, 'and none once it has gone');
-  } finally { relay.close(); }
+  } finally { relay.close(); delete process.env.SHELLBY_FAKE_MCP_LOG; }
 });

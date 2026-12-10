@@ -28,7 +28,14 @@ const MAX_BRANCHES = 30;    // per project, when naming the unpushed ones
 const MAX_NAMED = 3;        // branches named in a line before "and N more"
 const CONCURRENCY = 3;
 
+// A folder on another computer (worktrees/git.js knows its stand-in): read when used.
+const there = () => require('./worktrees/git');
+
 function git(args) {
+  // "-C <stand-in>": git runs there, over ssh, with the same switches.
+  if (args[0] === '-C' && there().placeOf(args[1])) {
+    return there().git(args[1], ['--no-optional-locks', ...args.slice(2)], { timeout: GIT_TIMEOUT_MS }).then(r => (r.ok ? r.out : null));
+  }
   return new Promise(resolve => {
     // fsmonitor off: a repository's config must not choose a program for us to
     // run. No optional locks: status mustn't take the index lock out from under
@@ -47,6 +54,13 @@ const lines = out => String(out || '').split('\n').map(l => l.replace(/\r$/, '')
 /** The repository a folder belongs to, as the main checkout's root (a worktree resolves to its repo), or null. */
 async function mainRoot(dir, run = git) {
   if (!okDir(dir)) return null;
+  // There, git names folders by their path there: the repository's own stand-in instead.
+  const place = there().placeOf(dir);
+  if (place) {
+    const top = (await run(['-C', dir, 'rev-parse', '--show-toplevel']))?.trim();
+    if (!top || !top.startsWith('/')) return null;
+    return top === place.dir ? dir : there().remoteService()?.addCopy(place.host, top) || null;
+  }
   const top = (await run(['-C', dir, 'rev-parse', '--show-toplevel']))?.trim();
   if (!top) return null;
   const root = path.resolve(top);
