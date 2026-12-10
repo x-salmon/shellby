@@ -628,6 +628,15 @@ function wirePages(d) {
 
   // ------------------------------------------- building and changing, with Claude
   /**
+   * The folder for a page with no project of its own: the current one, unless
+   * that is on another computer over ssh. Pages, their data and the Sprint
+   * page's repos are on this PC, which a remote folder can't reach.
+   */
+  function localCwd() {
+    const cwd = d.currentCwd();
+    return d.remoteService?.placeOf(cwd) ? os.homedir() : cwd;
+  }
+  /**
    * Start a conversation that works on pages: the panel opens the page beside it.
    * show: false leaves the panel where it is (a task from the phone).
    * files: attached to the first message (a picture of what you pointed at).
@@ -635,7 +644,7 @@ function wirePages(d) {
    */
   function startWith(prompt, title, id, mode = null, { show = true, files = [] } = {}) {
     const man = id ? pages().manifest(id) : null;
-    const cwd = man?.project || d.currentCwd();
+    const cwd = man?.project || localCwd();
     const r = d.startTask(prompt, title, { cwd, ...(mode ? { mode } : {}), ...(files.length ? { files } : {}) });
     if (!r?.ok) return r || { ok: false, error: "Couldn't start the conversation." };
     if (mode) d.manager?.modeToStart?.(r.tabId);

@@ -102,7 +102,8 @@ function createPocketPages(d, { devices, claimStart, adopt, pushView, once, noti
 
   function pages() {
     if (!on()) return ok({ on: false, pages: [] });
-    return ok({ on: true, pages: store().list().map(tile) });
+    // A page Shellby ships (Sprint) has its own screen at the desk, not a tile, as on the desk's shelf.
+    return ok({ on: true, pages: store().list().filter(p => !p.builtin).map(tile) });
   }
 
   // ---- opening a page: a capability for its files

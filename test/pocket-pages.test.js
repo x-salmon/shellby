@@ -88,6 +88,17 @@ test('the shelf lists every page, pinned first, saying which open on a phone', a
   assert.equal((await act(r.pp, 'page-open', { id: phone })).ok, false);
 });
 
+test('a page Shellby ships (Sprint) is not on the phone’s shelf, as it is not on the desk’s', async () => {
+  const r = rig();
+  const mine = r.make('Print queue');
+  const shipped = r.make('Sprint');
+  assert.equal(r.s.markBuiltin(shipped, 'abc123').ok, true);
+  const v = await act(r.pp, 'pages', {});
+  const ids = v.pages.map(p => p.id);
+  assert.ok(ids.includes(mine));
+  assert.ok(!ids.includes(shipped));
+});
+
 test('page-open hands out a capability for a phone-ready page only, with its data', async () => {
   const r = rig();
   const phone = r.make('Print queue');
@@ -254,6 +265,27 @@ test('Ask Claude from the phone’s sheet is a phone task: the page’s access, 
   const p2 = full.make('Print queue');
   assert.match((await act(full.pp, 'page-ask', { id: p2, prompt: 'x', mode: 'ask' })).error, /30 this hour/);
   assert.equal(full.of('startTask').length, 0);
+});
+
+test('a page with no project of its own never asks from a folder on another computer: it runs in the home folder instead', () => {
+  const r = rig();
+  const id = r.make('Sprint');
+  r.d.currentCwd = () => '/home/someone/remote-repo';
+  r.d.remoteService = { placeOf: cwd => (cwd === '/home/someone/remote-repo' ? { host: 'vps' } : null) };
+  assert.equal(r.d.pages.ask(id, 'Build my sprint plan', 'ask').ok, true);
+  assert.equal(r.of('startTask').at(-1)[2].cwd, os.homedir());
+  // A local current folder is still used as before.
+  r.d.currentCwd = () => 'C:\\code\\shellby';
+  r.d.pages.ask(id, 'Again', 'ask');
+  assert.equal(r.of('startTask').at(-1)[2].cwd, 'C:\\code\\shellby');
+});
+
+test('a long page ask (the Sprint plan prompt with many repos) is not cut at 2000 characters', () => {
+  const r = rig();
+  const id = r.make('Sprint');
+  const long = 'x'.repeat(3500);
+  r.d.pages.ask(id, long, 'ask');
+  assert.ok(r.of('startTask').at(-1)[0].endsWith(long));
 });
 
 test('Change with Claude from the phone starts a task in Ask first, for a desk-only page too', async () => {

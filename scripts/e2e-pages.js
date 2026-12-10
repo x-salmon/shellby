@@ -103,6 +103,9 @@ const ESCAPE = [
 
     await ev("[...document.querySelectorAll('.pg-host.pane button')].find(b => b.textContent === 'Save to my pages').click()");
     check(await until("shellby.pages.list().then(r => r.pages.some(p => p.id === 'print-queue'))"), 'Save to my pages puts it on the shelf as print-queue');
+    // Its pane goes, so each draft below needs room for two panes, not three: off screen,
+    // the window takes the leftmost monitor's size, which can be a narrow portrait one.
+    await ev("SB.tools.close('page:print-queue')");
 
     // ---- a draft made while its chat is out of sight: listed on the shelf, and opens when you go back
     const maker = await ev('SB.state.activeTab');

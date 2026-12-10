@@ -87,6 +87,8 @@ body[data-view="pages"] .view-pages { display: flex; flex-direction: column; ove
 .pg-picks code { margin-left: 6px; }
 .pg-pick-shot { max-width: min(320px, 100%); max-height: 160px; object-fit: contain; object-position: left top; border-radius: 6px; border: 1px solid var(--line); }
 .pg-point-ask { width: 100%; box-sizing: border-box; font: inherit; padding: 6px 8px; border-radius: 6px; border: 1px solid var(--line); background: var(--ink); color: var(--sand); }
+.pg-asking .pg-card-text { flex-basis: 100%; }
+.pg-ask-text { resize: vertical; min-height: 6em; max-height: 50vh; line-height: 1.4; font-size: var(--fs-12); }
 .pg-point-ask:focus-visible { outline: 2px solid var(--glass); outline-offset: 1px; }
 
 .pg-stage { flex: 1; min-height: 0; display: flex; background: var(--abyss); }

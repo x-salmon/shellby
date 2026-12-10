@@ -4,6 +4,7 @@
 // decides whether it's allowed (pages/rights.js).
 // Kept out of main.js, which only wires it up.
 const { either, list, obj, opt, str, text } = require('../ipc-args');
+const { LIMITS } = require('../pages/limits');
 
 const PAGE_ID = str({ max: 60, re: /^(?:[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?|draft-[a-z0-9]{8})$/ });
 const METHOD = str({ max: 20, re: /^[a-z.]+$/ });
@@ -48,7 +49,7 @@ function registerPagesIpc(ipcMain, d) {
   ipcMain.handle('pages:offAll', () => d.pages.offAll());
   const NUM = v => Number.isFinite(v) && v >= 0 && v < 100_000;
   ipcMain.handle('pages:thumb', (_e, id, rect) => d.pages.thumb(id, rect), [PAGE_ID, obj({ x: NUM, y: NUM, width: NUM, height: NUM })]);
-  ipcMain.handle('pages:ask', (_e, id, prompt, mode) => d.pages.ask(id, prompt, mode), [PAGE_ID, text(2000), str({ max: 10, re: /^(ask|plan)$/ })]);
+  ipcMain.handle('pages:ask', (_e, id, prompt, mode) => d.pages.ask(id, prompt, mode), [PAGE_ID, text(LIMITS.ASK_PROMPT), str({ max: 10, re: /^(ask|plan)$/ })]);
   ipcMain.handle('pages:build', (_e, describe) => d.pages.build(describe), [text(2000)]);
   // Between PCs (sync/pages.js): the budget and which pages travel, Where it goes, and looking at what arrived.
   ipcMain.handle('pages:sync', () => d.pages.syncView());
