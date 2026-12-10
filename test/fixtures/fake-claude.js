@@ -72,6 +72,8 @@ const mcpArg = (() => {
   const v = args[args.indexOf('--mcp-config') + 1];
   try { return JSON.parse(v.trimStart().startsWith('{') ? v : require('fs').readFileSync(v, 'utf8')); } catch { return null; }
 })();
+// For a test to see what reached it (remote-session.test.js: the connectors relay).
+if (process.env.SHELLBY_FAKE_MCP_LOG) require('fs').writeFileSync(process.env.SHELLBY_FAKE_MCP_LOG, JSON.stringify(mcpArg));
 const sdkServer = mcpArg && Object.entries(mcpArg.mcpServers || {}).find(([, c]) => c.type === 'sdk')?.[0];
 let mcpSeq = 0;
 function mcpRequest(message, then) {

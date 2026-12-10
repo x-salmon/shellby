@@ -106,7 +106,7 @@ const args = {
     if (EFFORTS.includes(this.effort)) args.push('--effort', this.effort);
     if (this.outputStyle) args.push('--settings', JSON.stringify({ outputStyle: this.outputStyle }));
     // The rest only when this Claude Code takes them (OPTIONAL_FLAGS).
-    const can = flag => !this.remoteHost && !!this.supports?.(flag);
+    const can = flag => this.supportsHere(flag);
     // The reply as it's written, and what each helper says, not only its tool calls.
     if (can('--include-partial-messages')) args.push('--include-partial-messages');
     if (can('--forward-subagent-text')) args.push('--forward-subagent-text');

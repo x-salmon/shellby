@@ -17,6 +17,7 @@ const track = require('../pages/sprint-track');
 const branches = require('../projects/branches');
 const { git } = require('../leaving');
 const { headBranch } = require('../gitinfo');
+const worktrees = require('../worktrees');
 const crabtools = require('../crabtools');
 const { parseSchedule } = require('../selfaware');
 
@@ -174,14 +175,37 @@ function wireSprint(d) {
     soon = setTimeout(run, ms);
   }
 
-  function onTodos(_tabId, s, tab) {
-    const cwd = tab?.session?.cwd;
-    const b = cwd ? headBranch(cwd) : null;
+  // On another computer the branch is asked over ssh: once a minute a folder, not on every to-do.
+  const thereBranch = new Map(); // cwd -> { at, branch: Promise<string | null> }
+  const THERE_BRANCH_MS = 60 * 1000;
+  function branchThere(cwd) {
+    const had = thereBranch.get(cwd);
+    if (had && Date.now() - had.at < THERE_BRANCH_MS) return had.branch;
+    const branch = worktrees.branchOf(cwd).catch(() => null);
+    thereBranch.delete(cwd);
+    thereBranch.set(cwd, { at: Date.now(), branch });
+    if (thereBranch.size > MAX_TODO_BRANCHES) thereBranch.delete(thereBranch.keys().next().value);
+    return branch;
+  }
+
+  function noteTodos(b, s, at) {
     if (!b || !s || !(s.total > 0)) return;
+    // A slower look over ssh never puts back an older count over a newer one.
+    if ((todos.get(b.toLowerCase())?.at || 0) > at) return;
     todos.delete(b.toLowerCase());
-    todos.set(b.toLowerCase(), { done: Number(s.done) || 0, total: Number(s.total) || 0, at: Date.now() });
+    todos.set(b.toLowerCase(), { done: Number(s.done) || 0, total: Number(s.total) || 0, at });
     if (todos.size > MAX_TODO_BRANCHES) todos.delete(todos.keys().next().value);
     if (on()) runSoon();
+  }
+
+  function onTodos(_tabId, s, tab) {
+    const cwd = tab?.session?.cwd;
+    if (!cwd) return;
+    const at = Date.now();
+    if (!worktrees.placeOf(cwd)) { noteTodos(headBranch(cwd), s, at); return; }
+    // On another computer, git there says which branch (worktrees/git.js, over ssh).
+    if (tab.worktree?.branch) { noteTodos(tab.worktree.branch, s, at); return; }
+    branchThere(cwd).then(b => noteTodos(b, s, at), err => d.log?.info?.(`sprint: ${err.message}`));
   }
 
   /** The page asked for something only Shellby can do: { kind: 'morning' | 'now', at }. */

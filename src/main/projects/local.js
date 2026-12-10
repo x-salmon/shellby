@@ -32,9 +32,12 @@ async function readRepo(dir, run = git) {
     run(['-C', root, 'rev-parse', '--abbrev-ref', 'HEAD']),
   ]);
   const github = githubRepoOf(remote?.trim());
+  // A repository on another computer: named as it is there, and where.
+  const place = require('../worktrees/git').placeOf(root);
   return {
     root,
-    name: path.basename(root),
+    name: place ? path.posix.basename(place.dir) || place.dir : path.basename(root),
+    ...(place ? { host: place.host } : {}),
     remote: github,
     forge: github ? null : forgeRepoOf(remote?.trim()),
     branch: branch?.trim() && branch.trim() !== 'HEAD' ? branch.trim().slice(0, 120) : null,
@@ -53,6 +56,24 @@ async function readRepos(dirs, run = git, { concurrency = 4 } = {}) {
   };
   await Promise.all(Array.from({ length: concurrency }, worker));
   return [...byRoot.values()];
+}
+
+/**
+ * This PC's folders and those on other computers (stand-ins, read over ssh)
+ * side by side. The ones there never hold this PC's up: past waitMs, what they
+ * said last time (`was`, the repos with a host) stands. One entry a repository.
+ * @param {{ here: string[], there: string[], was: any[], run?: typeof git, keyOf: (root: string) => string, waitMs: number }} o
+ */
+async function readReposHereAndThere({ here, there, was, run = git, keyOf, waitMs }) {
+  const isThere = new Set(there.map(keyOf));
+  const before = was.filter(r => r.host);
+  let timer;
+  const fromThere = there.length
+    ? Promise.race([readRepos(there, run), new Promise(r => { timer = setTimeout(() => r(before), waitMs); })]).catch(() => before)
+    : Promise.resolve([]);
+  const [mine, away] = await Promise.all([readRepos(here.filter(dir => !isThere.has(keyOf(dir))), run), fromThere]).finally(() => clearTimeout(timer));
+  const seen = new Set();
+  return [...mine, ...away].filter(r => !seen.has(keyOf(r.root)) && seen.add(keyOf(r.root)));
 }
 
 const isRepo = dir => { try { return fs.existsSync(path.join(dir, '.git')); } catch { return false; } };
@@ -85,4 +106,4 @@ async function scanFolder(parent, /** @type {{ signal?: AbortSignal | null, dept
   return { found, truncated };
 }
 
-module.exports = { readRepo, readRepos, scanFolder, SCAN_DEPTH, SCAN_MAX };
+module.exports = { readRepo, readRepos, readReposHereAndThere, scanFolder, SCAN_DEPTH, SCAN_MAX };

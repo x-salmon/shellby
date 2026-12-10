@@ -81,6 +81,8 @@ function wireProjects(d) {
       config: d.config,
       devServers: d.devServers,
       known: d.knownProjects,
+      // Folders on other computers (Settings, Other computers): their repositories are listed too, read over ssh.
+      remoteDirs: () => (Array.isArray(d.config.get('remoteFolders')) ? d.config.get('remoteFolders') : []).map(f => f?.anchor).filter(a => typeof a === 'string' && !!d.remoteService?.placeOf(a)),
       lastWorked: () => new Map(Object.entries(streaks.normalize(d.config.get('streaks')).projects).map(([key, p]) => [key, p.lastSeen || 0])),
       github: () => ({
         signedIn: !!d.github?.signedIn,

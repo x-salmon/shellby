@@ -378,3 +378,34 @@ test('detectHome adds a Node project\'s lint and typecheck to its tests, once ea
     assert.deepEqual(C.detectHome(dir), C.detect(dir), 'no tests: nothing gates it, as before');
   } finally { fsx.rmSync(dir, { recursive: true, force: true }); }
 });
+
+test('detectFrom picks from a folder read on another computer, as detect would', () => {
+  const checksMod = require('../src/main/checks');
+  const pkgText = JSON.stringify({ scripts: { test: 'node --test', lint: 'eslint .', typecheck: 'tsc' } });
+  assert.ok(checksMod.detectFrom({ files: ['package.json'], pkgText }, 'tests').includes('npm run test'));
+  assert.ok(checksMod.detectFrom({ files: ['package.json'], pkgText }, 'home').includes('npm run lint'));
+  assert.deepEqual(checksMod.detectFrom({ files: ['Cargo.toml'] }, 'tests'), ['cargo test']);
+  assert.deepEqual(checksMod.detectFrom(null), []);
+  // A package.json named but not read (too big there): nothing from it.
+  assert.deepEqual(checksMod.detectFrom({ files: [], pkgText }, 'tests'), []);
+});
+
+test('runCommand runs a planned command the plan\'s way, with stdin kept for the other end', async () => {
+  const checksMod = require('../src/main/checks');
+  const { EventEmitter } = require('events');
+  let seen = null;
+  const spawnImpl = (file, args, opts) => {
+    seen = { file, args, opts };
+    const child = Object.assign(new EventEmitter(), { pid: 1, stdout: new EventEmitter(), stderr: new EventEmitter() });
+    setImmediate(() => { child.stdout.emit('data', Buffer.from('ok')); child.emit('close', 0); });
+    return child;
+  };
+  const r = await checksMod.runCommand('npm run test', 'anchor-dir', { spawnImpl, plan: () => ({ file: 'ssh', args: ['box'], env: { A: '1' }, stdin: 'pipe' }) }).promise;
+  assert.equal(r.exitCode, 0);
+  assert.equal(seen.file, 'ssh');
+  assert.equal(seen.opts.stdio[0], 'pipe');
+  assert.deepEqual(seen.opts.env, { A: '1' });
+  // Never for a command checks.js wouldn't build.
+  const bad = await checksMod.runCommand('rm -rf /', 'anchor-dir', { spawnImpl, plan: () => ({ file: 'ssh', args: [] }) }).promise;
+  assert.ok(bad.error);
+});

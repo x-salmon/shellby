@@ -136,6 +136,9 @@ async function scanFile(abs, rel) {
 // config mustn't choose a program for us to run), and a cap on the output:
 // past it the scan carries on with what it has and says it's partial.
 function git(cwd, args) {
+  // A folder on another computer: git runs there, over ssh (worktrees/git.js).
+  const there = require('./worktrees/git');
+  if (there.placeOf(cwd)) return there.git(cwd, ['-c', 'core.quotePath=false', '--no-optional-locks', ...args], { timeout: GIT_TIMEOUT_MS });
   return new Promise(resolve => {
     execFile('git', ['-c', 'core.fsmonitor=false', '-c', 'core.quotePath=false', '--no-optional-locks', '-C', cwd, ...args],
       { windowsHide: true, timeout: GIT_TIMEOUT_MS, maxBuffer: MAX_PATCH_BYTES },

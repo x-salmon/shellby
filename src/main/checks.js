@@ -16,6 +16,7 @@
 // spawns, and neither throws.
 const { spawn } = require('child_process');
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const { killTree } = require('./proc-tree');
 const { shellPlan } = require('./shells');
@@ -184,6 +185,24 @@ function detectProblems(dir) {
   } catch { return []; }
 }
 
+/**
+ * The same choices as detect, detectHome and detectProblems, from a folder read
+ * elsewhere (one on another computer, remote/ssh.js checkFilesScript). No
+ * virtualenv python there: its path would be this PC's spelling. Pure.
+ * @param {{ files?: string[], pkgText?: string | null, pyproject?: string, setupCfg?: string } | null} info
+ * @param {'tests' | 'home' | 'problems'} [kind]
+ */
+function detectFrom(info, kind = 'tests') {
+  if (!info) return [];
+  const files = Array.isArray(info.files) ? info.files : [];
+  const pkgText = files.includes('package.json') ? info.pkgText ?? null : null;
+  const tests = pickCommands({ pkgText, files, pyproject: info.pyproject || '', setupCfg: info.setupCfg || '' });
+  if (kind === 'tests') return tests;
+  const more = pkgText == null ? [] : pickProblemCommands({ pkgText, files });
+  if (kind === 'home') return tests.length ? [...new Set([...tests, ...more])] : tests;
+  return more.length ? more : tests;
+}
+
 /** The last few lines of a command's output, colour codes out. Pure. */
 function tailOf(output, n = TAIL_LINES) {
   const lines = String(output || '').replace(ANSI_RE, '').replace(/\r\n?/g, '\n').split('\n').map(l => l.trimEnd());
@@ -348,7 +367,13 @@ function checkEnv(env = process.env) {
  * node.exe never stands in for the real one. CI=1 keeps a watch-mode runner
  * from waiting forever. A timeout or cancel ends the whole tree (taskkill /T).
  */
-function runCommand(cmd, cwd, { timeoutMs = DEFAULT_TIMEOUT_MIN * 60000, spawnImpl = spawn, killImpl = killTree } = {}) {
+// plan(cmd): how to run it somewhere else instead ({ file, args, env, stdin }:
+// over ssh, remote/service.js checkPlan), still only for a command isSafeCommand passes.
+/**
+ * @param {string} cmd @param {string} cwd
+ * @param {{ timeoutMs?: number, spawnImpl?: Function, killImpl?: Function, plan?: ((cmd: string) => { file: string, args: string[], env?: NodeJS.ProcessEnv, stdin?: 'pipe' | 'ignore' }) | null }} [opts]
+ */
+function runCommand(cmd, cwd, { timeoutMs = DEFAULT_TIMEOUT_MIN * 60000, spawnImpl = spawn, killImpl = killTree, plan: elsewhere = null } = {}) {
   /** @type {any} */
   let child = null;
   /** @type {any} */
@@ -362,11 +387,17 @@ function runCommand(cmd, cwd, { timeoutMs = DEFAULT_TIMEOUT_MIN * 60000, spawnIm
   const timer = setTimeout(() => { if (child?.pid) killImpl(child.pid); done({ timedOut: true, output: out.slice(-MAX_OUTPUT) }); }, timeoutMs);
   if (!isSafeCommand(cmd)) { done({ error: 'Not a check Shellby knows how to run.' }); return { promise, cancel: () => {} }; }
   try {
-    const plan = shellPlan(cmd);
-    child = spawnImpl(plan.file, plan.args, {
-      cwd, windowsHide: true, windowsVerbatimArguments: plan.verbatim, stdio: ['ignore', 'pipe', 'pipe'],
-      env: checkEnv(process.env),
-    });
+    const there = elsewhere ? elsewhere(cmd) : null;
+    if (there) {
+      // Kept open: closing it is how the other end hears it's stopped (ssh.js checkScript).
+      child = spawnImpl(there.file, there.args, { cwd: os.homedir(), windowsHide: true, stdio: [there.stdin || 'ignore', 'pipe', 'pipe'], env: there.env });
+    } else {
+      const plan = shellPlan(cmd);
+      child = spawnImpl(plan.file, plan.args, {
+        cwd, windowsHide: true, windowsVerbatimArguments: plan.verbatim, stdio: ['ignore', 'pipe', 'pipe'],
+        env: checkEnv(process.env),
+      });
+    }
     child.stdout?.on('data', take);
     child.stderr?.on('data', take);
     child.on('error', e => done({ error: e.message, output: out.slice(-MAX_OUTPUT) }));
@@ -409,7 +440,7 @@ const timeoutMs = minutes => (TIMEOUTS_MIN.includes(minutes) ? minutes : DEFAULT
 
 module.exports = {
   DEFAULT_TIMEOUT_MIN, TIMEOUTS_MIN, STATUSES, FIXED, VENV_PYTHONS, TAIL_LINES,
-  isSafeCommand, pickFromPackage, pickCommands, usesPytest, detect, detectHome, detectProblems, pickProblemCommands,
+  isSafeCommand, pickFromPackage, pickCommands, usesPytest, detect, detectHome, detectProblems, detectFrom, pickProblemCommands,
   tailOf, commandVerdict, statusOf, buildVerdict, failingOf, homeGate, gatePasses, redHeadline, fixPrompt,
   projectKey, trustOf, withTrust, checkEnv, runCommand, runAll, timeoutMs,
 };

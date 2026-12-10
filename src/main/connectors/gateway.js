@@ -13,8 +13,9 @@
 //     process. Its tools ask like any other MCP tool's.
 //   - Gemini CLI, OpenCode, Codex: an http entry in ACP's session/new
 //     mcpServers, only for an agent that says it takes http servers.
-//   - Never a conversation on a local model ("nothing leaves this PC"), nor one
-//     in a folder on another computer (the secret stays on this one).
+//   - A conversation in a folder on another computer: a server there that ssh
+//     carries back to this PC's relay, which adds the secret here (relay.js).
+//   - Never a conversation on a local model ("nothing leaves this PC").
 //
 // Pure (test/connectors-gateway.test.js).
 

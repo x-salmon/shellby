@@ -128,3 +128,60 @@ test('the manager opens a tab in a remote folder with no Claude Code on this PC'
   assert.equal(result.ok, true);
   tab.session.close();
 });
+
+test('the connectors gateway reaches the other end through the relay, its key kept here', { skip }, async () => {
+  const pc = otherComputer();
+  const { relay } = require('../src/main/connectors/relay');
+  const port = await relay.start();
+  const mcpLog = path.join(pc.home, 'mcp.json');
+  process.env.SHELLBY_FAKE_MCP_LOG = mcpLog;
+  try {
+    const gatewayServers = { 'shellby-connectors': { type: 'http', url: 'https://gateway.example/mcp?k=url-secret', headers: { 'x-api-key': 'header-secret' } } };
+    const { s } = makeSession({ extraMcp: () => gatewayServers });
+    s.send('hello');
+    const result = await waitFor(s, i => i.kind === 'result');
+    assert.equal(result.ok, true);
+    const [args] = pc.runs();
+    const r = args.indexOf('-R');
+    assert.ok(r > 0, 'ssh carries a port back to this PC');
+    const [, there, , here] = args[r + 1].split(':');
+    assert.equal(there, '0', 'ssh picks a free port there, and says which');
+    assert.equal(Number(here), port);
+    assert.ok(args[r + 1].startsWith('127.0.0.1:'));
+    const seen = JSON.stringify(pc.runs());
+    assert.ok(!seen.includes('header-secret') && !seen.includes('url-secret'));
+    // What Claude Code there was given: the port ssh said, a token, and no key.
+    const raw = fs.readFileSync(mcpLog, 'utf8');
+    const got = JSON.parse(raw)?.mcpServers?.['shellby-connectors'];
+    assert.ok(got, raw);
+    assert.equal(got.type, 'http');
+    assert.ok(got.url.startsWith('http://127.0.0.1:45123/'), got.url);
+    assert.equal(got.headers, undefined);
+    assert.equal(relay.size(), 1, 'one route while it runs');
+    s.close();
+    await new Promise(res => setTimeout(res, 500));
+    assert.equal(relay.size(), 0, 'and none once it has gone');
+  } finally { relay.close(); delete process.env.SHELLBY_FAKE_MCP_LOG; }
+});
+
+test('a computer that refuses the forward starts the chat straight away, without its connectors', { skip }, async () => {
+  const pc = otherComputer();
+  const { relay } = require('../src/main/connectors/relay');
+  await relay.start();
+  const mcpLog = path.join(pc.home, 'mcp.json');
+  process.env.SHELLBY_FAKE_MCP_LOG = mcpLog;
+  process.env.SHELLBY_FAKE_SSH_NO_FORWARD = '1';
+  try {
+    const { s, items } = makeSession({ extraMcp: () => ({ 'shellby-connectors': { type: 'http', url: 'https://gateway.example/mcp', headers: { 'x-api-key': 'k' } } }) });
+    const t0 = Date.now();
+    s.send('hello');
+    const result = await waitFor(s, i => i.kind === 'result');
+    assert.equal(result.ok, true);
+    assert.ok(Date.now() - t0 < 10000, 'no five-minute wait');
+    const got = JSON.parse(fs.readFileSync(mcpLog, 'utf8'));
+    assert.equal(got?.mcpServers?.['shellby-connectors'], undefined);
+    assert.equal(relay.size(), 0, 'its route went as soon as nothing could reach it');
+    assert.ok(!items.some(i => i.kind === 'error' && /forwarding/i.test(i.text || '')));
+    s.close();
+  } finally { relay.close(); delete process.env.SHELLBY_FAKE_MCP_LOG; delete process.env.SHELLBY_FAKE_SSH_NO_FORWARD; }
+});

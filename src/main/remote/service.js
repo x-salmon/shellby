@@ -65,7 +65,7 @@ function createRemoteService(deps) {
    * and trust a computer it's never seen; otherwise it never asks anything, and
    * neither does the ssh it starts for a jump host (quietOf).
    */
-  async function runSsh(host, script, { input = '', interactive = false, timeout = 30000, extra = /** @type {string[]} */ ([]) } = {}) {
+  async function runSsh(host, script, { input = '', interactive = false, timeout = 30000, extra = /** @type {string[]} */ ([]), max = OUT_MAX } = {}) {
     // In the background, a helper that won't start isn't tried again on every call.
     const asking = interactive ? await warm() : askEnv || (askError ? null : await warm());
     const env = interactive ? asking || {} : quietOf(asking);
@@ -79,12 +79,13 @@ function createRemoteService(deps) {
       let stdout = '';
       let stderr = '';
       let timedOut = false;
+      let cut = false; // more came than max: what's kept is only part of it
       let settled = false;
       const finish = code => {
         if (settled) return;
         settled = true;
         clearTimeout(timer);
-        resolve({ code, stdout, stderr, timedOut });
+        resolve({ code, stdout, stderr, timedOut, cut });
       };
       // The whole tree: a jump host's ssh outlives its parent on Windows, and
       // holds stderr open, so 'close' would never come.
@@ -92,7 +93,7 @@ function createRemoteService(deps) {
         timedOut = true;
         Promise.resolve(killTree(child.pid)).then(() => finish(null), () => finish(null));
       }, timeout);
-      child.stdout.on('data', d => { if (stdout.length < OUT_MAX) stdout += d; });
+      child.stdout.on('data', d => { if (stdout.length < max) stdout += d; else cut = true; });
       child.stderr.on('data', d => { if (stderr.length < OUT_MAX) stderr += d; });
       child.stdin.on('error', () => { /* it went before reading */ });
       child.on('error', err => { stderr += err.message; });
@@ -319,13 +320,54 @@ function createRemoteService(deps) {
   }
 
   /** git in a folder there, answered the way worktrees/index.js git() answers. -> { ok, out, error? } */
-  async function git(place, args, { timeout = 30000, env = {} } = {}) {
-    const r = await runSsh(place.host, ssh.gitScript(place.dir, args, env), { timeout });
+  // input: git's stdin (changes.js pathspec files, patches). max: how much of its output is kept.
+  async function git(place, args, { timeout = 30000, env = {}, input = '', max = OUT_MAX } = {}) {
+    const r = await runSsh(place.host, ssh.gitScript(place.dir, args, env), { timeout, input, max });
+    // Only part of it: never an answer that looks whole (a diff, a list of files).
+    if (r.code === 0 && r.cut) return { ok: false, out: '', error: 'git said more than Shellby reads over ssh.' };
     if (r.code === 0) return { ok: true, out: r.stdout };
     const why = r.code === 97 ? `${place.dir} isn't on ${place.host} any more.`
       : r.code === 96 ? `git isn't installed on ${place.host}.`
         : r.timedOut || ssh.troubleOf(r.stderr) ? failure(r).message : String(r.stderr || '').trim();
     return { ok: false, out: r.stdout, error: why || `git stopped (code ${r.code}).` };
+  }
+
+  /** changes.js snapshot there. -> { root, head, tree } | { skipped } | null (root: the folder there) */
+  async function snapshot(place, opts = {}) {
+    const r = await runSsh(place.host, ssh.snapshotScript(place.dir, opts), { timeout: 60000 });
+    return r.code === 0 ? ssh.parseSnapshot(r.stdout) : null;
+  }
+
+  /** Git steps sharing a temporary index there (ssh.js indexScript). -> what the last printed | null */
+  async function withIndex(place, steps, { timeout = 30000 } = {}) {
+    const r = await runSsh(place.host, ssh.indexScript(place.dir, steps), { timeout });
+    return r.code === 0 ? r.stdout : null;
+  }
+
+  /** Removes files a turn created there (Undo). -> true | false */
+  async function removeFiles(place, files) {
+    const r = await runSsh(place.host, ssh.removeFilesScript(place.dir, files), { timeout: 30000 });
+    return r.code === 0 && /shellby-ok/.test(r.stdout);
+  }
+
+  /** What checks.js picks a folder's checks from, read there. -> { files, pkgText, pyproject, setupCfg } | null */
+  async function checkFiles(place) {
+    const r = await runSsh(place.host, ssh.checkFilesScript(place.dir), { timeout: 30000 });
+    return r.code === 0 ? ssh.parseCheckFiles(r.stdout) : null;
+  }
+
+  /**
+   * How checks.js runs one check there (its runCommand `plan`): ssh, never asking
+   * for anything (a check runs on its own), with stdin kept open so closing it
+   * ends the check over there (ssh.js checkScript). -> { file, args, env, stdin: 'pipe' }
+   */
+  function checkPlan(place, cmd) {
+    return {
+      file: sshCommand.exe,
+      args: [...sshCommand.prefix, ...ssh.sshArgs(place.host, ssh.checkScript(place.dir, cmd), { batch: true, extra: configArgs })],
+      env: { ...process.env, ...quietOf(askEnv) },
+      stdin: 'pipe',
+    };
   }
 
   /** Makes the folder a copy goes in there (~/.shellby/worktrees/<id>). -> full path | null */
@@ -365,7 +407,11 @@ function createRemoteService(deps) {
    */
   function launch(place) {
     const extra = askEnv ? configArgs : [...configArgs, '-o', 'BatchMode=yes'];
-    return { exe: sshCommand.exe, argsPrefix: sshCommand.prefix, host: place.host, dir: place.dir, env: askEnv || {}, extra };
+    // The options Claude Code there listed when it was last checked (ssh.js probeScript).
+    const flags = computer(place.host)?.check?.flags;
+    // Checked before Shellby asked for them: look again quietly, for the next conversation.
+    if (!Array.isArray(flags) && computer(place.host)?.check?.ok) check(place.host, { interactive: false }).catch(() => {});
+    return { exe: sshCommand.exe, argsPrefix: sshCommand.prefix, host: place.host, dir: place.dir, env: askEnv || {}, extra, flags: Array.isArray(flags) ? flags : [] };
   }
 
   /**
@@ -427,7 +473,7 @@ function createRemoteService(deps) {
     warm, view, addComputer, createComputer, removeComputer, check, installClaude, signInClaude, setupKey,
     enableAgent: () => agent.enable(), unlockKey: name => agent.add(name),
     browse, addFolder, removeFolder, placeOf, launch,
-    addCopy, dropCopy, git, copyHome, tidyCopyHome, carryTranscript, probeCommand, resumeInTerminal, runSsh,
+    addCopy, dropCopy, git, snapshot, withIndex, removeFiles, checkFiles, checkPlan, copyHome, tidyCopyHome, carryTranscript, probeCommand, resumeInTerminal, runSsh,
   };
 }
 
