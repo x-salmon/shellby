@@ -41,7 +41,7 @@
     if (tool === 'Bash' && /git\s+(push\b.*(--force|-f\b)|reset\s+--hard)/.test(arg) && live.some(h => h.id === 'guard-git')) {
       return { verdict: 'deny', why: 'The guard-git hook stops force pushes and hard resets before any rule is checked.', by: 'guard-git' };
     }
-    if (/\.env|id_rsa|\.pem$/.test(arg) && live.some(h => h.id === 'guard-secrets')) {
+    if (/(?:\.env|id_rsa|\.pem$)/.test(arg) && live.some(h => h.id === 'guard-secrets')) {
       return { verdict: 'deny', why: 'The guard-secrets hook keeps Claude out of .env and key files.', by: 'guard-secrets' };
     }
     const matches = rules.filter(r => {

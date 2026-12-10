@@ -66,9 +66,10 @@ class Loops extends Base {
     if (!history) {
       // A fresh start (a new run, or a retry after it ran out of tries): what
       // earlier tries' steps did says nothing about this one.
-      const mine = new RegExp(`^${key.replace(/\./g, '\\.')}\\.try\\d+\\.`);
-      for (const k of Object.keys(rec.steps)) if (mine.test(k)) delete rec.steps[k];
-      rec.order = rec.order.filter(k => !mine.test(k));
+      const prefix = `${key}.try`;
+      const mine = k => k.startsWith(prefix) && /^\d+\./.test(k.slice(prefix.length));
+      for (const k of Object.keys(rec.steps)) if (mine(k)) delete rec.steps[k];
+      rec.order = rec.order.filter(k => !mine(k));
       history = [];
     }
     const progress = () => this.set(entry, { status: 'running', output: { tries: history.length, passed: false, history } });
