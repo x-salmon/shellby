@@ -128,3 +128,29 @@ test('the manager opens a tab in a remote folder with no Claude Code on this PC'
   assert.equal(result.ok, true);
   tab.session.close();
 });
+
+test('the connectors gateway reaches the other end through the relay, its key kept here', { skip }, async () => {
+  const pc = otherComputer();
+  const { relay } = require('../src/main/connectors/relay');
+  const port = await relay.start();
+  try {
+    const gatewayServers = { 'shellby-connectors': { type: 'http', url: 'https://gateway.example/mcp?k=url-secret', headers: { 'x-api-key': 'header-secret' } } };
+    const { s } = makeSession({ extraMcp: () => gatewayServers });
+    s.send('hello');
+    const result = await waitFor(s, i => i.kind === 'result');
+    assert.equal(result.ok, true);
+    const [args] = pc.runs();
+    const r = args.indexOf('-R');
+    assert.ok(r > 0, 'ssh carries a port back to this PC');
+    const [, there, , here] = args[r + 1].split(':');
+    assert.ok(Number(there) >= 40000 && Number(there) < 60000);
+    assert.equal(Number(here), port);
+    assert.ok(args[r + 1].startsWith('127.0.0.1:'));
+    const seen = JSON.stringify(pc.runs());
+    assert.ok(!seen.includes('header-secret') && !seen.includes('url-secret'));
+    assert.equal(relay.size(), 1, 'one route while it runs');
+    s.close();
+    await new Promise(res => setTimeout(res, 500));
+    assert.equal(relay.size(), 0, 'and none once it has gone');
+  } finally { relay.close(); }
+});

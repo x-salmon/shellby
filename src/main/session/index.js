@@ -15,6 +15,7 @@ const { parseLine, spendFrom } = require('../stream');
 const { callKey, denialsLeft } = require('../stream-notices');
 const { troubleOf, remoteTroubleOf } = require('../trouble');
 const remoteSsh = require('../remote/ssh');
+const { relay, remotePort } = require('../connectors/relay');
 const ctx = require('../context');
 const planPace = require('../plan-pace');
 const workPose = require('../work-pose');
@@ -253,12 +254,25 @@ class ClaudeSession extends Base {
     const remote = this.remote?.() || null;
     this.remoteHost = remote?.host || null; // before buildArgs(), with what Claude Code there takes
     this.remoteFlags = remote && Array.isArray(remote.flags) ? remote.flags : [];
-    // Never over ssh: a gateway's key stays on this PC.
-    this.extraServers = remote || this.mcpConfig ? null : this.extraMcp() || null;
+    this.relayed?.close();
+    this.relayed = null;
+    let tunnel = /** @type {string[]} */ ([]);
+    if (remote) {
+      // A gateway's key never goes over ssh: that computer reaches it through ssh's
+      // forward back to this PC's relay, which adds the key here (connectors/relay.js).
+      const route = this.mcpConfig ? null : relay.open(this.extraMcp() || null);
+      const port = route ? remotePort() : null;
+      this.relayed = route;
+      this.extraServers = route && port ? route.servers(port) : null;
+      // A port that's taken there leaves the chat without its connectors, never stops it.
+      if (port) tunnel = ['-o', 'ExitOnForwardFailure=no', '-R', `127.0.0.1:${port}:127.0.0.1:${relay.port()}`];
+    } else {
+      this.extraServers = this.mcpConfig ? null : this.extraMcp() || null;
+    }
     const configFile = (this.mcpConfig || this.extraServers) && !remote ? writeConfig(this.fullMcpConfig()) : null;
     // Fail closed: no file, no gateway, so its key never falls back onto the command line (args.js).
-    if (!configFile) this.extraServers = null;
-    this.mcpConfigFile = remote && this.mcpConfig ? remoteSsh.MCP_FILE : configFile;
+    if (!configFile && !remote) this.extraServers = null;
+    this.mcpConfigFile = remote && (this.mcpConfig || this.extraServers) ? remoteSsh.MCP_FILE : configFile;
     // The crab's tools and Claude's to-do list (session/args.js sessionEnv). On another
     // computer its own environment isn't known here, so the to-do tools are asked for.
     const crabEnv = sessionEnv(remote ? {} : process.env, { crabTools: !!this.mcp });
@@ -267,7 +281,7 @@ class ClaudeSession extends Base {
     const proc = remote
       // Only Shellby's own markers go over: your GitHub token and the rest of
       // this PC's environment stay here.
-      ? spawn(remote.exe, [...(remote.argsPrefix || []), ...remoteSsh.sshArgs(remote.host, remoteSsh.sessionScript({ dir: remote.dir, args: this.buildArgs(), env: { SHELLBY_OWNED: '1', ...crabEnv } }), { extra: remote.extra || [] })], {
+      ? spawn(remote.exe, [...(remote.argsPrefix || []), ...remoteSsh.sshArgs(remote.host, remoteSsh.sessionScript({ dir: remote.dir, args: this.buildArgs(), env: { SHELLBY_OWNED: '1', ...crabEnv } }), { extra: [...(remote.extra || []), ...tunnel] })], {
         cwd: os.homedir(), env: { ...process.env, ...remote.env }, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'],
       })
       : spawn(exe, [...this.argsPrefix, ...this.buildArgs()], {
@@ -277,7 +291,7 @@ class ClaudeSession extends Base {
     this.procStartedAt = Date.now(); // a sign-in newer than this is one the process never read (claude/cli.js signInLapsed)
     this.resumedProc = !!this.sessionId; // its first call is where a changed setup misses the cache (cachebreak.js)
     // The remote end reads its MCP config from the first line, before Claude Code starts.
-    if (remote && this.mcpConfig) this.proc.stdin.write(JSON.stringify(this.fullMcpConfig()) + '\n');
+    if (remote && this.mcpConfigFile) this.proc.stdin.write(JSON.stringify(this.fullMcpConfig()) + '\n');
     // Everything Claude starts joins this job, so ending the conversation can
     // end it too: MCP servers, shells, app copies it ran (process-job.js).
     const job = processJob.adopt(proc.pid);
@@ -325,8 +339,10 @@ class ClaudeSession extends Base {
     });
     // 'exit', not 'close': a leftover holding one of claude's pipes would hold
     // 'close' back until it ended on its own, which is what this is here to stop.
+    const relayed = this.relayed;
     proc.on('exit', () => {
       removeFile(configFile);
+      relayed?.close(); // its token goes with it (connectors/relay.js)
       processJob.sweep(job);
       if (this.job === job) this.job = null;
     });

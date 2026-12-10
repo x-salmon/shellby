@@ -6,6 +6,7 @@
 // { on, claude, agents }), which stay on this PC too.
 const { TokenStore } = require('../github/auth');
 const gateway = require('./gateway');
+const { relay } = require('./relay');
 const { listTools } = require('../mcpclient');
 
 const TEST_TIMEOUT_MS = 20 * 1000;
@@ -35,9 +36,16 @@ function createConnectors({ file, crypto, switches, list = listTools }) {
     return sw.on && sw[kind] ? setup() : null;
   }
 
+  // Listening before the first conversation on another computer starts, not after.
+  setImmediate(() => { try { if (active('claude')) relay.start(); } catch { /* its key can't be read yet: the first conversation starts it */ } });
+
   return {
     /** Claude Code's extra --mcp-config servers, or null. */
-    claudeServers() { const s = active('claude'); return s ? gateway.claudeServers(s) : null; },
+    claudeServers() {
+      const s = active('claude');
+      if (s) relay.start(); // ready for a conversation on another computer (connectors/relay.js)
+      return s ? gateway.claudeServers(s) : null;
+    },
     /** An ACP agent's session/new mcpServers. @param {any} caps its initialize's mcpCapabilities */
     acpServers(caps) { const s = active('agents'); return s ? gateway.acpServers(s, caps) : []; },
     /** All the panel ever gets. */
