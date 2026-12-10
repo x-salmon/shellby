@@ -215,7 +215,8 @@ const GIT_ENV = 'GIT_TERMINAL_PROMPT=0 GIT_EDITOR=true GIT_MERGE_AUTOEDIT=no';
  * `env` takes only the locale (worktrees' LC_ALL=C), never PATH or a preload.
  * Exit 97 when the folder is gone, 96 when there's no git.
  */
-const GIT_VARS = new Set(['LC_ALL', 'LANG']);
+// The locale, and changes.js's switches (literal pathspecs, no optional locks, no lazy fetch).
+const GIT_VARS = new Set(['LC_ALL', 'LANG', 'GIT_LITERAL_PATHSPECS', 'GIT_OPTIONAL_LOCKS', 'GIT_NO_LAZY_FETCH']);
 function gitScript(dir, args, env = {}) {
   const vars = Object.entries(env).filter(([k, v]) => GIT_VARS.has(k) && /^[\w.-]{1,32}$/.test(String(v))).map(([k, v]) => `${k}=${v}`);
   // Joined word by word: an argument is never touched once it's quoted.
@@ -226,6 +227,93 @@ function gitScript(dir, args, env = {}) {
     `cd ${shDir(dir)} 2>/dev/null || { echo "shellby: no folder" >&2; exit 97; }`,
     'command -v git >/dev/null 2>&1 || { echo "shellby: git: command not found" >&2; exit 96; }',
     line,
+  ].join('\n');
+}
+
+// ---- a turn's snapshots there (changes.js, through service.js)
+
+// Like changes.js: the whole-tree git switches, and a temporary index of the script's own.
+const SNAP_GIT = 'git -c core.quotepath=off -c core.fsmonitor=false';
+const SNAP_SETUP = [
+  `command -v git >/dev/null 2>&1 || { echo "shellby: git: command not found" >&2; exit 96; }`,
+  'export GIT_OPTIONAL_LOCKS=0 GIT_TERMINAL_PROMPT=0 GIT_LITERAL_PATHSPECS=1',
+  't=$(mktemp -d) || exit 1',
+  'trap \'rm -rf "$t"\' EXIT',
+];
+const b64 = s => Buffer.from(String(s), 'utf8').toString('base64');
+
+/**
+ * changes.js snapshot, there, in one go: the folder as a tree, untracked files
+ * included (minus ignored ones and any over maxBytes), with a temporary index
+ * so yours is never touched. hooks: false runs none of the repository's hooks.
+ * Prints root:, head: and tree:, or "skipped: too-many" past maxUntracked files.
+ */
+function snapshotScript(dir, { hooks = true, maxUntracked = 5000, maxBytes = 20 * 1024 * 1024 } = {}) {
+  const n = v => Math.max(0, Math.floor(Number(v) || 0));
+  const g = hooks ? SNAP_GIT : `${SNAP_GIT} -c core.hooksPath="$t/no-hooks"`;
+  return [
+    PRELUDE,
+    PATH_LINE,
+    `cd ${shDir(dir)} 2>/dev/null || { echo "shellby: no folder" >&2; exit 97; }`,
+    ...SNAP_SETUP,
+    'root=$(git rev-parse --show-toplevel 2>/dev/null) && [ -n "$root" ] || exit 1',
+    'cd "$root" || exit 1',
+    'idx=$(git rev-parse --git-path index) || exit 1',
+    'head=$(git rev-parse --verify --quiet HEAD)',
+    // A fresh repo has no index yet: no file is the same thing. -p keeps its time (racy-git).
+    'if [ -f "$idx" ]; then cp -p "$idx" "$t/index" || exit 1; fi',
+    'export GIT_INDEX_FILE="$t/index"',
+    `${g} add -u || exit 1`,
+    `${SNAP_GIT} ls-files -z --others --exclude-standard > "$t/others" || exit 1`,
+    `[ $(tr -cd '\\000' < "$t/others" | wc -c) -le ${n(maxUntracked)} ] || { echo "skipped: too-many"; exit 0; }`,
+    // Only files no bigger than maxBytes, still NUL-separated, for add's pathspec file.
+    `xargs -0 sh -c 'for f; do [ -f "$f" ] && [ $(wc -c < "$f") -le ${n(maxBytes)} ] && printf "%s\\000" "$f"; done; exit 0' sh < "$t/others" > "$t/small"`,
+    `if [ -s "$t/small" ]; then ${g} add --pathspec-from-file="$t/small" --pathspec-file-nul || exit 1; fi`,
+    `tree=$(${g} write-tree) || exit 1`,
+    'echo "root: $root"',
+    'echo "head: $head"',
+    'echo "tree: $tree"',
+  ].join('\n');
+}
+
+/** Parses snapshotScript. -> { root, head, tree } | { skipped } | null */
+function parseSnapshot(text) {
+  const lines = String(text || '').split(/\r?\n/);
+  if (lines.some(l => l.trim() === 'skipped: too-many')) return { skipped: 'too-many' };
+  const get = k => (lines.find(l => l.startsWith(`${k}: `)) || '').slice(k.length + 2).trim();
+  const root = get('root');
+  const tree = get('tree');
+  const head = get('head');
+  const SHA = /^[0-9a-f]{40}([0-9a-f]{24})?$/;
+  if (!root.startsWith('/') || !isRemoteDir(root) || !SHA.test(tree)) return null;
+  return { root, tree, head: SHA.test(head) ? head : null };
+}
+
+/**
+ * Git commands that share one temporary index of their own, in turn (changes.js
+ * treeWith: read-tree, update-index, write-tree). Each step's stdin is its
+ * `input`; what the last one prints is the answer. Stops at the first that fails.
+ * @param {string} dir @param {{ args: string[], input?: string }[]} steps
+ */
+function indexScript(dir, steps) {
+  return [
+    PRELUDE,
+    PATH_LINE,
+    `cd ${shDir(dir)} 2>/dev/null || { echo "shellby: no folder" >&2; exit 97; }`,
+    ...SNAP_SETUP,
+    'export GIT_INDEX_FILE="$t/index"',
+    ...steps.map(s => `${s.input != null ? `printf %s ${b64(s.input)} | base64 -d | ` : ''}${SNAP_GIT} ${s.args.map(shQuote).join(' ')}${s.input != null ? '' : ' </dev/null'} || exit 1`),
+  ].join('\n');
+}
+
+/** Removes files (relative to dir, as git names them) there: the ones a turn created, for Undo. */
+function removeFilesScript(dir, files) {
+  const safe = files.filter(f => typeof f === 'string' && f && !f.startsWith('/') && !CONTROL.test(f) && !f.split('/').includes('..'));
+  return [
+    PRELUDE,
+    `cd ${shDir(dir)} 2>/dev/null || { echo "shellby: no folder" >&2; exit 97; }`,
+    ...safe.map(f => `rm -f -- ${shQuote(f)} || exit 1`),
+    'echo shellby-ok',
   ].join('\n');
 }
 
@@ -491,7 +579,7 @@ module.exports = {
   isHost, isUser, isAddress, isPort, isRemoteDir, cleanDir,
   shQuote, shDir, wrap,
   sessionScript, probeScript, parseProbe, installScript, signInScript, resumeScript, listScript, parseList, authorizeScript,
-  gitScript, copyHomeScript, copyTidyScript, carryScript, checkFilesScript, parseCheckFiles, checkScript,
+  gitScript, copyHomeScript, copyTidyScript, carryScript, checkFilesScript, parseCheckFiles, checkScript, snapshotScript, parseSnapshot, indexScript, removeFilesScript,
   sshArgs, parseResolved, parseConfig, hostBlock, appendBlock,
   anchorName, anchorFor, placeLabel, troubleOf,
 };

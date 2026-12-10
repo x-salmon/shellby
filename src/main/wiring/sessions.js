@@ -379,10 +379,13 @@ function wireSessions(d) {
     touches = touches.filter(t => t.tabId !== tab.id && (t.end == null || now - t.end < TOUCH_KEEP_MS));
     touches.push({ tabId: tab.id, touch: changes.newTouch(), start: now, end: null });
     const cwd = tab.claudeWorktree?.path || tab.session?.cwd;
-    // The files of a folder on another computer are over there: no picture of them here.
-    if (!cwd || d.CAPTURE || d.remoteService?.placeOf(cwd)) return null;
+    if (!cwd || d.CAPTURE) return null;
     // A picture of the dev server as it is, alongside and never in the way (wiring/shots.js).
-    try { d.shotsBeforeTurn?.(tab); } catch (err) { d.log.info(`shots: ${err.message}`); }
+    // Not for a folder on another computer: its dev server is over there. Its snapshot is
+    // taken there, over ssh (changes.js).
+    if (!d.remoteService?.placeOf(cwd)) {
+      try { d.shotsBeforeTurn?.(tab); } catch (err) { d.log.info(`shots: ${err.message}`); }
+    }
     let late = false;
     const turnId = tab.turnId;
     const info = {};

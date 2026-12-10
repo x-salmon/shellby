@@ -237,3 +237,49 @@ test('the check scripts run under sh', { skip: !bash && 'needs sh' }, () => {
     assert.equal(ran.code, 3);
   } finally { fs.rmSync(home, { recursive: true, force: true }); }
 });
+
+test('a snapshot there: the folder as a tree, untracked files in, the index left alone', { skip: !bash && 'needs sh' }, () => {
+  const home = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'shellby-snap-')));
+  const repo = path.join(home, 'app');
+  const g = (...args) => spawnSync('git', ['-C', repo, ...args], { encoding: 'utf8' });
+  try {
+    fs.mkdirSync(repo);
+    g('init', '-q');
+    g('config', 'user.email', 't@example.com');
+    g('config', 'user.name', 'T');
+    fs.writeFileSync(path.join(repo, 'a.txt'), 'one\n');
+    g('add', 'a.txt');
+    g('commit', '-qm', 'one');
+    fs.writeFileSync(path.join(repo, 'a.txt'), 'two\n');
+    fs.writeFileSync(path.join(repo, 'new.txt'), 'new\n');
+    fs.writeFileSync(path.join(repo, 'big.bin'), Buffer.alloc(64));
+    const r = runRemote(ssh.wrap(ssh.snapshotScript('~/app', { maxBytes: 32 })), { home });
+    // Git for Windows names the root C:/...; a real computer there says /home/...
+    const snap = ssh.parseSnapshot(r.out.replace(/^root: [A-Za-z]:/m, 'root: /c'));
+    assert.ok(snap, r.err);
+    assert.equal(snap.root.endsWith('/app'), true);
+    const listed = g('ls-tree', '--name-only', snap.tree).stdout.split('\n').filter(Boolean);
+    assert.deepEqual(listed.sort(), ['a.txt', 'new.txt']); // big.bin is over the limit
+    assert.equal(g('show', `${snap.tree}:a.txt`).stdout, 'two\n');
+    assert.equal(g('status', '--porcelain').stdout.includes('?? new.txt'), true, 'nothing was staged in your index');
+    // Too many untracked files: skipped, and said so.
+    assert.deepEqual(ssh.parseSnapshot(runRemote(ssh.wrap(ssh.snapshotScript('~/app', { maxUntracked: 1 })), { home }).out), { skipped: 'too-many' });
+    // A tree with one file swapped, through a temporary index of its own.
+    const blob = g('hash-object', '-w', '--', 'a.txt').stdout.trim();
+    const out = runRemote(ssh.wrap(ssh.indexScript('~/app', [{ args: ['read-tree', snap.tree] }, { args: ['update-index', '-z', '--index-info'], input: `100644 ${blob}\ta.txt\0` }, { args: ['write-tree'] }])), { home });
+    assert.match(out.out.trim(), /^[0-9a-f]{40}$/, out.err);
+    // Undo's removal of a file a turn made, and never anything outside the folder.
+    fs.writeFileSync(path.join(home, 'outside.txt'), 'x');
+    assert.match(runRemote(ssh.wrap(ssh.removeFilesScript('~/app', ['new.txt', '../outside.txt', '/etc/passwd'])), { home }).out, /shellby-ok/);
+    assert.equal(fs.existsSync(path.join(repo, 'new.txt')), false);
+    assert.equal(fs.existsSync(path.join(home, 'outside.txt')), true);
+  } finally { fs.rmSync(home, { recursive: true, force: true }); }
+});
+
+test('parseSnapshot takes only a real root and tree', () => {
+  const sha = 'a'.repeat(40);
+  assert.deepEqual(ssh.parseSnapshot(`root: /home/u/app\nhead: ${sha}\ntree: ${sha}\n`), { root: '/home/u/app', head: sha, tree: sha });
+  assert.equal(ssh.parseSnapshot(`root: relative\ntree: ${sha}`), null);
+  assert.equal(ssh.parseSnapshot('root: /x\ntree: nope'), null);
+  assert.equal(ssh.parseSnapshot(`root: /x\nhead: \ntree: ${sha}`).head, null);
+});

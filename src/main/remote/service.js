@@ -65,7 +65,7 @@ function createRemoteService(deps) {
    * and trust a computer it's never seen; otherwise it never asks anything, and
    * neither does the ssh it starts for a jump host (quietOf).
    */
-  async function runSsh(host, script, { input = '', interactive = false, timeout = 30000, extra = /** @type {string[]} */ ([]) } = {}) {
+  async function runSsh(host, script, { input = '', interactive = false, timeout = 30000, extra = /** @type {string[]} */ ([]), max = OUT_MAX } = {}) {
     // In the background, a helper that won't start isn't tried again on every call.
     const asking = interactive ? await warm() : askEnv || (askError ? null : await warm());
     const env = interactive ? asking || {} : quietOf(asking);
@@ -92,7 +92,7 @@ function createRemoteService(deps) {
         timedOut = true;
         Promise.resolve(killTree(child.pid)).then(() => finish(null), () => finish(null));
       }, timeout);
-      child.stdout.on('data', d => { if (stdout.length < OUT_MAX) stdout += d; });
+      child.stdout.on('data', d => { if (stdout.length < max) stdout += d; });
       child.stderr.on('data', d => { if (stderr.length < OUT_MAX) stderr += d; });
       child.stdin.on('error', () => { /* it went before reading */ });
       child.on('error', err => { stderr += err.message; });
@@ -319,13 +319,32 @@ function createRemoteService(deps) {
   }
 
   /** git in a folder there, answered the way worktrees/index.js git() answers. -> { ok, out, error? } */
-  async function git(place, args, { timeout = 30000, env = {} } = {}) {
-    const r = await runSsh(place.host, ssh.gitScript(place.dir, args, env), { timeout });
+  // input: git's stdin (changes.js pathspec files, patches). max: how much of its output is kept.
+  async function git(place, args, { timeout = 30000, env = {}, input = '', max = OUT_MAX } = {}) {
+    const r = await runSsh(place.host, ssh.gitScript(place.dir, args, env), { timeout, input, max });
     if (r.code === 0) return { ok: true, out: r.stdout };
     const why = r.code === 97 ? `${place.dir} isn't on ${place.host} any more.`
       : r.code === 96 ? `git isn't installed on ${place.host}.`
         : r.timedOut || ssh.troubleOf(r.stderr) ? failure(r).message : String(r.stderr || '').trim();
     return { ok: false, out: r.stdout, error: why || `git stopped (code ${r.code}).` };
+  }
+
+  /** changes.js snapshot there. -> { root, head, tree } | { skipped } | null (root: the folder there) */
+  async function snapshot(place, opts = {}) {
+    const r = await runSsh(place.host, ssh.snapshotScript(place.dir, opts), { timeout: 60000 });
+    return r.code === 0 ? ssh.parseSnapshot(r.stdout) : null;
+  }
+
+  /** Git steps sharing a temporary index there (ssh.js indexScript). -> what the last printed | null */
+  async function withIndex(place, steps, { timeout = 30000 } = {}) {
+    const r = await runSsh(place.host, ssh.indexScript(place.dir, steps), { timeout });
+    return r.code === 0 ? r.stdout : null;
+  }
+
+  /** Removes files a turn created there (Undo). -> true | false */
+  async function removeFiles(place, files) {
+    const r = await runSsh(place.host, ssh.removeFilesScript(place.dir, files), { timeout: 30000 });
+    return r.code === 0 && /shellby-ok/.test(r.stdout);
   }
 
   /** What checks.js picks a folder's checks from, read there. -> { files, pkgText, pyproject, setupCfg } | null */
@@ -449,7 +468,7 @@ function createRemoteService(deps) {
     warm, view, addComputer, createComputer, removeComputer, check, installClaude, signInClaude, setupKey,
     enableAgent: () => agent.enable(), unlockKey: name => agent.add(name),
     browse, addFolder, removeFolder, placeOf, launch,
-    addCopy, dropCopy, git, checkFiles, checkPlan, copyHome, tidyCopyHome, carryTranscript, probeCommand, resumeInTerminal, runSsh,
+    addCopy, dropCopy, git, snapshot, withIndex, removeFiles, checkFiles, checkPlan, copyHome, tidyCopyHome, carryTranscript, probeCommand, resumeInTerminal, runSsh,
   };
 }
 

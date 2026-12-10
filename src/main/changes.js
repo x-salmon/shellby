@@ -66,6 +66,15 @@ const NO_FETCH_ENV = { GIT_NO_LAZY_FETCH: '1' };
  * @returns {Promise<{ ok: true, out: string, error?: undefined } | { ok: false, error: string, out?: undefined }>}
  */
 function git(cwd, args, { env, input, timeout = SNAPSHOT_TIMEOUT_MS, maxBuffer = 8 * 1024 * 1024, noFetch = false } = {}) {
+  const place = placeOf(cwd);
+  if (place) {
+    // A folder on another computer: git runs there, over ssh, with the same switches. Never a
+    // temporary index (GIT_INDEX_FILE): snapshot and treeWith run their own scripts there for that.
+    if (env?.GIT_INDEX_FILE) return Promise.resolve({ ok: false, error: 'not over ssh' });
+    const vars = { GIT_OPTIONAL_LOCKS: '0', GIT_LITERAL_PATHSPECS: '1', ...(noFetch ? { GIT_NO_LAZY_FETCH: '1' } : {}) };
+    return remote().git(place, ['-c', 'core.quotepath=off', ...(noFetch ? NO_FETCH_ARGS : []), ...args], { env: vars, input: input ?? '', timeout, max: maxBuffer })
+      .then(r => (r.ok ? { ok: true, out: r.out } : { ok: false, error: String(r.error || '').trim().split('\n').pop() ?? '' }));
+  }
   return new Promise(resolve => {
     const child = execFile('git', ['-C', cwd, '-c', 'core.quotepath=off', '-c', 'core.fsmonitor=false', ...(noFetch ? NO_FETCH_ARGS : []), ...args], {
       windowsHide: true, timeout, maxBuffer, encoding: 'utf8',
@@ -76,9 +85,24 @@ function git(cwd, args, { env, input, timeout = SNAPSHOT_TIMEOUT_MS, maxBuffer =
   });
 }
 
+// ---- folders on another computer (remote/service.js): a stand-in here, the files there.
+// Read when used: worktrees/git.js is told about the service once it's made.
+const thereGit = () => require('./worktrees/git');
+/** @param {string} dir */
+const placeOf = dir => thereGit().placeOf(dir);
+const remote = () => thereGit().remoteService();
+/** The stand-in for a repository's top folder there: the folder's own when it is the top. */
+const anchorOfTop = (dir, place, top) => (top === place.dir ? dir : remote().addCopy(place.host, top));
+
 /** The repo root for a folder, or null. */
 async function rootOf(dir) {
   if (typeof dir !== 'string' || !dir || dir.length > 400 || !path.isAbsolute(dir)) return null;
+  const place = placeOf(dir);
+  if (place) {
+    const r = await git(dir, ['rev-parse', '--show-toplevel'], { timeout: 15000 });
+    const top = r.ok ? r.out.trim() : '';
+    return top.startsWith('/') ? anchorOfTop(dir, place, top) : null;
+  }
   try { await fs.promises.access(dir); } catch { return null; }
   const r = await git(dir, ['rev-parse', '--show-toplevel'], { timeout: 5000 });
   return r.ok && r.out.trim() ? path.resolve(r.out.trim()) : null;
@@ -103,6 +127,14 @@ const sameRoot = (root, dir) => !!root && longPath(root).toLowerCase() === longP
  * opts.noFetch: true for a look only, too: git fetches no object the repo lacks (NO_FETCH_ARGS).
  */
 async function snapshot(dir, /** @type {{ skipped?: string } | null} */ info = null, { hooks = true, noFetch = false } = {}) {
+  const place = typeof dir === 'string' ? placeOf(dir) : null;
+  if (place) {
+    // There, in one go over ssh (remote/ssh.js snapshotScript).
+    const snap = await remote().snapshot(place, { hooks, maxUntracked: MAX_UNTRACKED, maxBytes: MAX_UNTRACKED_BYTES });
+    if (snap?.skipped) { if (info) info.skipped = SKIPPED_TOO_MANY; return null; }
+    const root = snap ? anchorOfTop(dir, place, snap.root) : null;
+    return root ? { root, tree: snap.tree, head: snap.head } : null;
+  }
   const root = await rootOf(dir);
   if (!root) return null;
   const [idx, at] = await Promise.all([
@@ -230,6 +262,7 @@ const SHELLBY_TOOL = /^mcp__(plugin_shellby_)?shellby__/;
 // A path as git names it: long names (no 8.3 RUNNER~1), links followed. A file
 // a Write is about to create isn't there yet, so its folder is looked up instead.
 function realPath(p) {
+  if (process.platform === 'win32' && p.startsWith('/')) return p; // a file on another computer
   const abs = path.resolve(p);
   try { return fs.realpathSync.native(abs); } catch { /* not there yet */ }
   try { return path.join(fs.realpathSync.native(path.dirname(abs)), path.basename(abs)); } catch { return abs; }
@@ -270,7 +303,10 @@ function relKey(root, abs) {
  */
 function scope(summary, mine, others = []) {
   if (!summary || !mine) return summary || null;
-  const keys = set => new Set([...set].map(p => relKey(summary.root, p)).filter(Boolean));
+  // A folder on another computer: its tools name files by their path there.
+  const there = placeOf(summary.root)?.dir || null;
+  const keyOf = p => (there && p.startsWith('/') ? (p.startsWith(`${there}/`) ? p.slice(there.length + 1).toLowerCase() : null) : relKey(summary.root, p));
+  const keys = set => new Set([...set].map(keyOf).filter(Boolean));
   let keep;
   if (!mine.broad) {
     const own = keys(mine.paths);
@@ -345,7 +381,9 @@ async function undo(ref) {
 
 // Files created since `source` go; the rest come back from it. -> undo()'s answer
 async function putBack(root, source, files) {
-  for (const f of files.filter(f => f.status === 'A')) {
+  const place = placeOf(root);
+  if (place && !(await remote().removeFiles(place, files.filter(f => f.status === 'A').map(f => f.path)))) return { ok: false, error: "Couldn't remove the files it made on the other computer." };
+  for (const f of place ? [] : files.filter(f => f.status === 'A')) {
     const abs = path.resolve(root, f.path);
     if (!abs.startsWith(root + path.sep)) continue;
     try { fs.rmSync(abs, { force: true }); } catch (e) { return { ok: false, error: `Couldn't remove ${f.path}: ${e.message}` }; }
@@ -510,6 +548,12 @@ async function treeWith(root, tree, file) {
   const blob = await git(root, ['hash-object', '-w', '--', file], { timeout: 10000 });
   const sha = blob.ok && blob.out.trim();
   if (!sha || !TREE.test(sha)) return null;
+  const place = placeOf(root);
+  if (place) {
+    const out = await remote().withIndex(place, [{ args: ['read-tree', tree] }, { args: ['update-index', '-z', '--index-info'], input: `${m[1]} ${sha}\t${file}\0` }, { args: ['write-tree'] }]);
+    const t = out && out.trim();
+    return t && TREE.test(t) ? t : null;
+  }
   const tmp = path.join(os.tmpdir(), `shellby-index-${crypto.randomBytes(6).toString('hex')}`);
   try {
     const env = { GIT_INDEX_FILE: tmp };
