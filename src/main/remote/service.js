@@ -328,6 +328,26 @@ function createRemoteService(deps) {
     return { ok: false, out: r.stdout, error: why || `git stopped (code ${r.code}).` };
   }
 
+  /** What checks.js picks a folder's checks from, read there. -> { files, pkgText, pyproject, setupCfg } | null */
+  async function checkFiles(place) {
+    const r = await runSsh(place.host, ssh.checkFilesScript(place.dir), { timeout: 30000 });
+    return r.code === 0 ? ssh.parseCheckFiles(r.stdout) : null;
+  }
+
+  /**
+   * How checks.js runs one check there (its runCommand `plan`): ssh, never asking
+   * for anything (a check runs on its own), with stdin kept open so closing it
+   * ends the check over there (ssh.js checkScript). -> { file, args, env, stdin: 'pipe' }
+   */
+  function checkPlan(place, cmd) {
+    return {
+      file: sshCommand.exe,
+      args: [...sshCommand.prefix, ...ssh.sshArgs(place.host, ssh.checkScript(place.dir, cmd), { batch: true, extra: configArgs })],
+      env: { ...process.env, ...quietOf(askEnv) },
+      stdin: 'pipe',
+    };
+  }
+
   /** Makes the folder a copy goes in there (~/.shellby/worktrees/<id>). -> full path | null */
   async function copyHome(host, id) {
     const r = await runSsh(host, ssh.copyHomeScript(id), { timeout: 30000 });
@@ -429,7 +449,7 @@ function createRemoteService(deps) {
     warm, view, addComputer, createComputer, removeComputer, check, installClaude, signInClaude, setupKey,
     enableAgent: () => agent.enable(), unlockKey: name => agent.add(name),
     browse, addFolder, removeFolder, placeOf, launch,
-    addCopy, dropCopy, git, copyHome, tidyCopyHome, carryTranscript, probeCommand, resumeInTerminal, runSsh,
+    addCopy, dropCopy, git, checkFiles, checkPlan, copyHome, tidyCopyHome, carryTranscript, probeCommand, resumeInTerminal, runSsh,
   };
 }
 

@@ -205,3 +205,35 @@ test('ssh troubles become sentences', () => {
   assert.equal(ssh.troubleOf("EACCES: permission denied, open '/etc/x'"), null);
   assert.equal(ssh.troubleOf('write EPIPE: broken pipe'), null);
 });
+
+test('a folder\'s check files there are read back whole, and odd names left out', () => {
+  const pkg = '{"scripts":{"test":"node --test"}}';
+  const text = `shellby-ok\nname: package.json\nname: src\nname: a\u0007b\nfile: package.json ${Buffer.from(pkg).toString('base64')}\n`;
+  const r = ssh.parseCheckFiles(text);
+  assert.deepEqual(r.files, ['package.json', 'src']);
+  assert.equal(r.pkgText, pkg);
+  assert.equal(ssh.parseCheckFiles('nope'), null);
+});
+
+test('the check script quotes its command and ends it when ssh goes', () => {
+  const s = ssh.checkScript('~/app', "npm run test'; rm -rf ~");
+  assert.ok(s.includes(`sh -c ${ssh.shQuote("npm run test'; rm -rf ~")} `));
+  assert.ok(s.includes(String.raw`'npm run test'\''; rm -rf ~'`));
+  assert.ok(s.includes('kill -TERM -$p'));
+  assert.ok(s.includes('cd "$HOME"/\'app\''));
+});
+
+test('the check scripts run under sh', { skip: !bash && 'needs sh' }, () => {
+  const home = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'shellby-checks-')));
+  try {
+    fs.mkdirSync(path.join(home, 'app'));
+    fs.writeFileSync(path.join(home, 'app', 'package.json'), '{"scripts":{"test":"echo hi"}}');
+    const read = ssh.parseCheckFiles(runRemote(ssh.wrap(ssh.checkFilesScript('~/app')), { home }).out);
+    assert.deepEqual(read.files, ['package.json']);
+    assert.equal(JSON.parse(read.pkgText).scripts.test, 'echo hi');
+        // stdin held open a moment, as ssh holds it: closing it is a cancel.
+    const ran = runRemote(`sleep 2 | { ${ssh.wrap(ssh.checkScript('~/app', 'echo checked; exit 3'))}; }`, { home });
+    assert.match(ran.out, /checked/);
+    assert.equal(ran.code, 3);
+  } finally { fs.rmSync(home, { recursive: true, force: true }); }
+});

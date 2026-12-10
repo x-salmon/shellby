@@ -14,12 +14,14 @@ const stub = (rel, exports) => {
 };
 // What the next run finds, for the tests of how the crab takes it.
 let next = { status: 'pass', failing: 0 };
+let lastRun = null;
 stub('checks', {
   detect: () => ['npm test'],
+  detectFrom: (info, kind) => (info ? [`npm run ${kind}`] : []),
   trustOf: () => true,
   timeoutMs: () => 1000,
-  runAll: () => ({ promise: Promise.resolve({ results: [{ ok: true }], cancelled: false }), cancel: () => {} }),
-  buildVerdict: (_results, { after, root, tree }) => ({ kind: 'checks', status: next.status, failing: next.failing, after, root, tree, at: 1 }),
+  runAll: (commands, cwd, opts) => { lastRun = { commands, cwd, opts }; return { promise: Promise.resolve({ results: [{ ok: true }], cancelled: false }), cancel: () => {} }; },
+  buildVerdict: (_results, { after, root, tree }) => ({ kind: 'checks', commands: [], status: next.status, failing: next.failing, after, root, tree, at: 1 }),
   failingOf: v => ({ count: v?.failing || 0 }),
 });
 stub('changes', { snapshot: async () => ({ root: 'C:\\repo', tree: 'a'.repeat(40) }) });
@@ -83,4 +85,23 @@ test('a run that changes nothing leaves him be', async () => {
   await c.runChecksFor(ref);
   assert.equal(flashed.length, 1, 'green first time, the same red twice and a timeout: only the first red shows');
   next = { status: 'pass', failing: 0 };
+});
+
+test('a folder on another computer has its checks read and run there', async () => {
+  const { c } = setup(() => null);
+  const place = { host: 'box', dir: '~/app' };
+  const planned = [];
+  // setup's d isn't returned: reach the remote service through a fresh one.
+  const panel = { name: 'panel' };
+  const manager = Object.assign(new EventEmitter(), { tabs: new Map([['t1', { session: { cwd: 'anchor-dir' } }]]), isBusy: () => false, note: () => {}, changed: () => {} });
+  const d = {
+    panel, manager, CAPTURE: false, log: { info: () => {} }, config: { get: () => undefined, set: () => {} }, send: () => {},
+    remoteService: { placeOf: dir => (dir === 'anchor-dir' ? place : null), checkFiles: async p => (p === place ? { files: ['package.json'] } : null), checkPlan: (p, cmd) => { planned.push([p, cmd]); return { file: 'ssh' }; } },
+  };
+  void c;
+  const r = await wireChecks(d).findProblems('t1');
+  assert.equal(r.ok, true);
+  assert.deepEqual(lastRun.commands, ['npm run problems']);
+  lastRun.opts.plan('npm run problems');
+  assert.deepEqual(planned, [[place, 'npm run problems']]);
 });

@@ -178,9 +178,25 @@ function wireEngineer(d, opts = {}) {
   }
 
   // The project's own checks, as checks.js finds them: its test, typecheck and lint scripts.
+  // On another computer they're read over ssh, so the gate (which can't wait) uses
+  // the last reading and asks for a fresh one: [] until the first comes back.
+  const thereChecks = new Map(); // cwd -> { at, commands }
+  const THERE_FRESH_MS = 60000;
   function ownChecks(tab) {
-    if (remote(tab)) return [];
     const cwd = cwdOf(tab);
+    if (remote(tab)) {
+      const place = d.remoteService?.placeOf(cwd);
+      const had = thereChecks.get(cwd);
+      if (place && (!had || Date.now() - had.at > THERE_FRESH_MS)) {
+        thereChecks.delete(cwd);
+        thereChecks.set(cwd, { at: Date.now(), commands: had?.commands || [] }); // one reading at a time
+        if (thereChecks.size > MAX_PROJECTS) thereChecks.delete(thereChecks.keys().next().value);
+        d.remoteService.checkFiles(place).then(info => {
+          if (info) thereChecks.set(cwd, { at: Date.now(), commands: [...new Set([...checks.detectFrom(info, 'home'), ...checks.detectFrom(info, 'problems')])] });
+        }, () => {});
+      }
+      return thereChecks.get(cwd)?.commands || [];
+    }
     return [...new Set([...checks.detectHome(cwd), ...checks.detectProblems(cwd)])];
   }
 

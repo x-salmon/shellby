@@ -229,6 +229,61 @@ function gitScript(dir, args, env = {}) {
   ].join('\n');
 }
 
+// ---- a project's checks there (checks.js, through service.js)
+
+const CHECK_FILES = ['package.json', 'pyproject.toml', 'setup.cfg'];
+
+/**
+ * What checks.js needs to pick a folder's checks: the names in it, and its
+ * package.json, pyproject.toml and setup.cfg (each under 512 KB), base64 so
+ * nothing in them can look like one of our lines.
+ */
+function checkFilesScript(dir) {
+  return [
+    PRELUDE,
+    `cd ${shDir(dir)} 2>/dev/null || { echo "shellby: no folder" >&2; exit 97; }`,
+    'echo "shellby-ok"',
+    'ls -A 2>/dev/null | head -n 2000 | while IFS= read -r n; do printf "name: %s\\n" "$n"; done',
+    ...CHECK_FILES.map(f => `[ -f ${f} ] && [ $(wc -c < ${f}) -le 524288 ] && printf "file: ${f} %s\\n" "$(base64 < ${f} | tr -d '\\n')"`),
+    'exit 0',
+  ].join('\n');
+}
+
+/** Parses checkFilesScript. -> { files, pkgText, pyproject, setupCfg } | null */
+function parseCheckFiles(text) {
+  const lines = String(text || '').split(/\r?\n/);
+  if (!lines.some(l => l.trim() === 'shellby-ok')) return null;
+  const files = lines.filter(l => l.startsWith('name: ')).map(l => l.slice(6)).filter(n => n && !CONTROL.test(n) && !n.includes('/'));
+  const file = name => {
+    const line = lines.find(l => l.startsWith(`file: ${name} `));
+    return line ? Buffer.from(line.slice(`file: ${name} `.length).trim(), 'base64').toString('utf8') : null;
+  };
+  return { files, pkgText: file('package.json'), pyproject: file('pyproject.toml') || '', setupCfg: file('setup.cfg') || '' };
+}
+
+/**
+ * One check there (checks.js runCommand; `cmd` is one isSafeCommand passed),
+ * in `dir`, with the variables checks.js sets. It runs in a process group of
+ * its own, and when ssh goes (a cancel, a timeout: stdin closes) the whole
+ * group is ended there, so a stopped check never runs on unseen.
+ */
+function checkScript(dir, cmd) {
+  return [
+    PRELUDE,
+    PATH_LINE,
+    `cd ${shDir(dir)} 2>/dev/null || { echo "shellby: no folder" >&2; exit 97; }`,
+    'export CI=1 FORCE_COLOR=0 NO_COLOR=1',
+    'set -m',
+    `sh -c ${shQuote(cmd)} </dev/null &`,
+    'p=$!',
+    '( cat >/dev/null; kill -TERM -$p 2>/dev/null ) &',
+    'w=$!',
+    'wait $p; c=$?',
+    'kill -TERM -$w 2>/dev/null',
+    'exit $c',
+  ].join('\n');
+}
+
 // A copy's folder name: the suffix of its branch (worktrees/index.js branchName).
 const COPY_ID = /^[0-9a-f]{6}$/;
 
@@ -436,7 +491,7 @@ module.exports = {
   isHost, isUser, isAddress, isPort, isRemoteDir, cleanDir,
   shQuote, shDir, wrap,
   sessionScript, probeScript, parseProbe, installScript, signInScript, resumeScript, listScript, parseList, authorizeScript,
-  gitScript, copyHomeScript, copyTidyScript, carryScript,
+  gitScript, copyHomeScript, copyTidyScript, carryScript, checkFilesScript, parseCheckFiles, checkScript,
   sshArgs, parseResolved, parseConfig, hostBlock, appendBlock,
   anchorName, anchorFor, placeLabel, troubleOf,
 };

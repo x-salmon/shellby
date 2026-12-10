@@ -85,7 +85,7 @@ function noteUnknown(event) {
  * @property {() => Record<string, object> | null} [extraMcp]
  * @property {string | null} [systemNote]
  * @property {{ tools: unknown[], call: Function } | null} [mcp]
- * @property {() => { exe: string, host: string, dir: string, env: Record<string, string>, extra?: string[], argsPrefix?: string[] } | null} [remote]
+ * @property {() => { exe: string, host: string, dir: string, env: Record<string, string>, extra?: string[], argsPrefix?: string[], flags?: string[] } | null} [remote]
  */
 
 /** @typedef {typeof args & typeof control & typeof accounting & typeof crew & typeof ultra & typeof pause} SessionMixins */

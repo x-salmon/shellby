@@ -35,6 +35,16 @@ function wireChecks(d) {
     return root;
   }
 
+  // A folder on another computer: its checks are read and run there, over ssh (remote/service.js).
+  const placeOf = dir => d.remoteService?.placeOf(dir) || null;
+  /** A folder's checks, read where the folder is. @param {string} dir @param {'tests' | 'home' | 'problems'} kind */
+  async function detectAt(dir, kind) {
+    const place = placeOf(dir);
+    if (place) return checks.detectFrom(await d.remoteService.checkFiles(place), kind);
+    return kind === 'home' ? checks.detectHome(dir) : kind === 'problems' ? checks.detectProblems(dir) : checks.detect(dir);
+  }
+  const nameOf = dir => { const place = placeOf(dir); return place ? path.posix.basename(place.dir) || place.dir : path.basename(dir); };
+
   // The project a run belongs to, for asking once: a copy counts as the clone it came from.
   const projectOf = (tabId, root) => d.manager.tabs.get(tabId)?.worktree?.root || root;
 
@@ -59,10 +69,15 @@ function wireChecks(d) {
     }
     asking = confirm.ask(d.panel, {
       ...d.dialogLook(), icon: '🧪',
-      title: `Run ${path.basename(project)}'s tests?`,
-      message: "Checks run the project's own scripts on this PC, with your account, like typing them in a terminal.",
+      title: `Run ${nameOf(project)}'s tests?`,
+      message: placeOf(project)
+        ? `Checks run the project's own scripts on ${placeOf(project).host}, with your account there, like typing them in a terminal.`
+        : "Checks run the project's own scripts on this PC, with your account, like typing them in a terminal.",
       detail: commands.join('\n'),
-      note: 'Shellby keeps sign-in tokens and keys out of their environment, and asks this once per project. Only say yes for code you trust.',
+      // There, they run in your own environment on that computer: Shellby can't sift it as it does here.
+      note: placeOf(project)
+        ? 'They run with whatever your account there has set up, and Shellby asks this once per project. Only say yes for code you trust.'
+        : 'Shellby keeps sign-in tokens and keys out of their environment, and asks this once per project. Only say yes for code you trust.',
       buttons: [{ label: 'Run its tests' }, { label: 'Not this project' }], defaultId: 1, cancelId: 1,
     }).catch(() => 1);
     try {
@@ -116,7 +131,7 @@ function wireChecks(d) {
    * @returns {Promise<{ verdict?: any, none?: true, cancelled?: true, declined?: true }>}
    */
   async function run(tabId, { cwd, after = null, project, quiet = false, once = false, commands: given = null }) {
-    const commands = given || checks.detect(cwd);
+    const commands = given || await detectAt(cwd, 'tests');
     if (!commands.length) return { none: true };
     if (!await trusted(project || cwd, commands, { quiet, once })) return { declined: true };
     if (d.manager.isBusy(tabId)) return { cancelled: true };
@@ -129,7 +144,8 @@ function wireChecks(d) {
       d.send(windowOf(tabId), 'checks:running', { tabId, after, running: true, commands });
       const snap = await snapshotWithin(cwd);
       if (entry.cancelled) return { cancelled: true };
-      entry.handle = checks.runAll(commands, cwd, { timeoutMs: limitMs() });
+      const place = placeOf(cwd);
+      entry.handle = checks.runAll(commands, cwd, { timeoutMs: limitMs(), plan: place ? cmd => d.remoteService.checkPlan(place, cmd) : null });
       const { results, cancelled } = await entry.handle.promise;
       if (cancelled || entry.cancelled) return { cancelled: true };
       const tree = snap?.tree || null;
@@ -221,7 +237,7 @@ function wireChecks(d) {
     if (!gate || force) return { ok: true };
     const cwd = d.manager.tabs.has(tabId) ? folderFor(tabId, w.path) : w.cwd || w.path;
     // Its tests and, for a Node project, its lint and typecheck: type errors hold it back too.
-    const commands = checks.detectHome(cwd);
+    const commands = await detectAt(cwd, 'home');
     if (!commands.length) return { ok: true };
     const snap = await snapshotWithin(cwd);
     // The last run counts only if it ran all of these (a turn's own checks are its tests alone).
@@ -253,7 +269,7 @@ function wireChecks(d) {
     if (!cwd) return { ok: false, error: 'That conversation has no folder to look in.' };
     if (d.manager.isBusy(tabId)) return { ok: false, error: 'Let him finish first, then look.' };
     if (running.has(tabId)) return { ok: false, error: 'Already checking.' };
-    const commands = checks.detectProblems(cwd);
+    const commands = await detectAt(cwd, 'problems');
     if (!commands.length) return { ok: false, none: true, error: "Shellby couldn't find anything to check here (a lint, typecheck or test script, cargo, go or pytest)." };
     const r = await run(tabId, { cwd, project: tab.worktree?.root || cwd, commands });
     if (r.declined) return { ok: false, declined: true, error: 'Left alone: its checks weren\'t run.' };
