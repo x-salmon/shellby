@@ -261,7 +261,9 @@ function createLean(deps) {
     if (!list.ok) return list;
     const plugins = await withDetails(list.plugins.filter(p => p.installed), refresh);
     const now = Date.now();
-    const mcp = deps.toolbox()?.current?.mcp || [];
+    // Only servers in your own config: plugin servers and claude.ai connectors can't be removed from here.
+    const { home, cwd } = deps.setupWhere();
+    const mcp = (deps.toolbox()?.current?.mcp || []).filter(s => mcpAdmin.findServer(s.name, { home, cwd }));
     // Rules for a language or framework this project shows none of (rulefit.js).
     const where = deps.setupWhere().cwd;
     const signals = where ? rulefit.projectSignals(where) : null;

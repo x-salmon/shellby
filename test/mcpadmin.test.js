@@ -57,6 +57,11 @@ test('removeArgs: only from the three scopes', () => {
   assert.ok(removeArgs('--all', 'user').error);
 });
 
+test('removeArgs: says where plugin servers and claude.ai connectors are removed', () => {
+  assert.match(removeArgs('plugin:github:github', undefined).error, /plugin/);
+  assert.match(removeArgs('claude.ai Gmail', undefined).error, /Connectors/);
+});
+
 test('parseGet: the scope, status and target from `claude mcp get`', () => {
   const r = parseGet(['context7:', '  Scope: User config (available in all your projects)', '  Status: ✔ Connected', '  Type: http', '  URL: https://mcp.context7.com/mcp', '', 'To remove this server, run: claude mcp remove context7 -s user'].join('\n'));
   assert.deepEqual(r, { scope: 'user', status: '✔ Connected', type: 'http', target: 'https://mcp.context7.com/mcp' });

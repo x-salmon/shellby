@@ -146,8 +146,11 @@ function findServer(name, { home, cwd } = {}) {
 
 /** `claude mcp remove`, for a server that lives in one of the three scopes. */
 function removeArgs(name, scope) {
-  if (!NAME.test(String(name || ''))) return { error: 'Unknown server.' };
+  const n = String(name || '');
+  if (n.startsWith('plugin:')) return { error: `${n} comes with a plugin. Turn off or uninstall that plugin to remove it.` };
+  if (n.startsWith('claude.ai ')) return { error: `${n} is a claude.ai connector. Remove it at claude.ai, in Settings → Connectors.` };
   if (!SCOPES.includes(scope)) return { error: 'Shellby can only remove servers you added (yours, this project\'s or just-you-here). Plugin servers go with their plugin.' };
+  if (!NAME.test(n)) return { error: 'Unknown server.' };
   return { args: ['mcp', 'remove', '--scope', scope, name] };
 }
 
