@@ -406,6 +406,8 @@ function createRemoteService(deps) {
     const extra = askEnv ? configArgs : [...configArgs, '-o', 'BatchMode=yes'];
     // The options Claude Code there listed when it was last checked (ssh.js probeScript).
     const flags = computer(place.host)?.check?.flags;
+    // Checked before Shellby asked for them: look again quietly, for the next conversation.
+    if (!Array.isArray(flags) && computer(place.host)?.check?.ok) check(place.host, { interactive: false }).catch(() => {});
     return { exe: sshCommand.exe, argsPrefix: sshCommand.prefix, host: place.host, dir: place.dir, env: askEnv || {}, extra, flags: Array.isArray(flags) ? flags : [] };
   }
 
