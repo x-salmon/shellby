@@ -257,6 +257,8 @@ function snapshotScript(dir, { hooks = true, maxUntracked = 5000, maxBytes = 20 
     `cd ${shDir(dir)} 2>/dev/null || { echo "shellby: no folder" >&2; exit 97; }`,
     ...SNAP_SETUP,
     'root=$(git rev-parse --show-toplevel 2>/dev/null) && [ -n "$root" ] || exit 1',
+    // Empty when the folder is the repository's top (so its stand-in is the root's too).
+    'prefix=$(git rev-parse --show-prefix)',
     'cd "$root" || exit 1',
     'idx=$(git rev-parse --git-path index) || exit 1',
     'head=$(git rev-parse --verify --quiet HEAD)',
@@ -271,12 +273,13 @@ function snapshotScript(dir, { hooks = true, maxUntracked = 5000, maxBytes = 20 
     `if [ -s "$t/small" ]; then ${g} add --pathspec-from-file="$t/small" --pathspec-file-nul || exit 1; fi`,
     `tree=$(${g} write-tree) || exit 1`,
     'echo "root: $root"',
+    'echo "prefix: $prefix"',
     'echo "head: $head"',
     'echo "tree: $tree"',
   ].join('\n');
 }
 
-/** Parses snapshotScript. -> { root, head, tree } | { skipped } | null */
+/** Parses snapshotScript. -> { root, head, tree, atTop } | { skipped } | null (atTop: the folder is the root) */
 function parseSnapshot(text) {
   const lines = String(text || '').split(/\r?\n/);
   if (lines.some(l => l.trim() === 'skipped: too-many')) return { skipped: 'too-many' };
@@ -286,7 +289,7 @@ function parseSnapshot(text) {
   const head = get('head');
   const SHA = /^[0-9a-f]{40}([0-9a-f]{24})?$/;
   if (!root.startsWith('/') || !isRemoteDir(root) || !SHA.test(tree)) return null;
-  return { root, tree, head: SHA.test(head) ? head : null };
+  return { root, tree, head: SHA.test(head) ? head : null, atTop: !get('prefix') };
 }
 
 /**
@@ -331,19 +334,25 @@ function checkFilesScript(dir) {
     PRELUDE,
     `cd ${shDir(dir)} 2>/dev/null || { echo "shellby: no folder" >&2; exit 97; }`,
     'echo "shellby-ok"',
-    'ls -A 2>/dev/null | head -n 2000 | while IFS= read -r n; do printf "name: %s\\n" "$n"; done',
+    // The files first, then "names:": a file name with a line break in it can only
+    // ever land among the names, never pass for one of these.
     ...CHECK_FILES.map(f => `[ -f ${f} ] && [ $(wc -c < ${f}) -le 524288 ] && printf "file: ${f} %s\\n" "$(base64 < ${f} | tr -d '\\n')"`),
+    'echo "names:"',
+    'ls -A 2>/dev/null | head -n 2000 | while IFS= read -r n; do printf "name: %s\\n" "$n"; done',
     'exit 0',
   ].join('\n');
 }
 
 /** Parses checkFilesScript. -> { files, pkgText, pyproject, setupCfg } | null */
 function parseCheckFiles(text) {
-  const lines = String(text || '').split(/\r?\n/);
-  if (!lines.some(l => l.trim() === 'shellby-ok')) return null;
+  const all = String(text || '').split(/\r?\n/);
+  if (!all.some(l => l.trim() === 'shellby-ok')) return null;
+  const split = all.indexOf('names:');
+  const head = split < 0 ? all : all.slice(0, split);
+  const lines = split < 0 ? [] : all.slice(split + 1);
   const files = lines.filter(l => l.startsWith('name: ')).map(l => l.slice(6)).filter(n => n && !CONTROL.test(n) && !n.includes('/'));
   const file = name => {
-    const line = lines.find(l => l.startsWith(`file: ${name} `));
+    const line = head.find(l => l.startsWith(`file: ${name} `));
     return line ? Buffer.from(line.slice(`file: ${name} `.length).trim(), 'base64').toString('utf8') : null;
   };
   return { files, pkgText: file('package.json'), pyproject: file('pyproject.toml') || '', setupCfg: file('setup.cfg') || '' };

@@ -19,7 +19,8 @@ function fakeRemote({ top = '/home/u/app', snap = { root: '/home/u/app', tree: S
     addCopy: (host, dir) => { places.set(TOP_ANCHOR, { host, dir, copy: true }); return TOP_ANCHOR; },
     git: async (place, args, opts) => {
       calls.git.push({ place, args, opts });
-      if (args.includes('--show-toplevel')) return { ok: true, out: `${top}\n` };
+      // The stand-in is a folder inside the repository there: git gives a prefix too.
+      if (args.includes('--show-toplevel')) return { ok: true, out: `${top}\nsub/\n` };
       return { ok: true, out: '' };
     },
     snapshot: async () => snap,
@@ -74,3 +75,15 @@ test('Undo there removes the files the turn made over there, and restores the re
 
 // Makes the top's stand-in known, as a snapshot would.
 function places() { wt.remoteService().addCopy('box', '/home/u/app'); }
+
+test('a folder added as ~/app is its own repository\'s stand-in, not a second one', async () => {
+  const calls = fakeRemote({ snap: { root: '/home/u/app', tree: SHA, head: null, atTop: true } });
+  const snap = await changes.snapshot(ANCHOR);
+  assert.equal(snap.root, ANCHOR);
+  // And a turn's edits there, named by their full path, are still its own.
+  const touch = changes.newTouch();
+  changes.noteTool(touch, { kind: 'tool', name: 'Write', filePath: '/home/u/app/x.js' });
+  const scoped = changes.scope({ root: ANCHOR, files: [{ path: 'x.js', added: 1, removed: 0 }, { path: 'y.js', added: 1, removed: 0 }], added: 2, removed: 0 }, touch);
+  assert.deepEqual(scoped.files.map(f => f.path), ['x.js']);
+  void calls;
+});

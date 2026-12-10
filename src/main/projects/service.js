@@ -137,16 +137,20 @@ class Projects extends EventEmitter {
   async localRepos({ force = false } = {}) {
     if (!force && this.localCache.at && this.now() - this.localCache.at < LOCAL_TTL_MS) return this.localCache.repos;
     this.localCache.loading ||= (async () => {
-      const dirs = [...this.deps.known().map(k => k.key), ...this.state.added];
       // Folders on other computers are read over ssh, beside this PC's and never holding
       // them up: one that's off or slow keeps what it said last time.
       const there = this.deps.remoteDirs?.() || [];
+      const isThere = new Set(there.map(caseKey));
+      const dirs = [...this.deps.known().map(k => k.key), ...this.state.added].filter(dir => !isThere.has(caseKey(dir)));
       const was = (this.localCache.repos || []).filter(r => r.host);
+      let timer;
       const fromThere = there.length
-        ? Promise.race([local.readRepos(there, this.run), new Promise(r => setTimeout(() => r(was), REMOTE_WAIT_MS))]).catch(() => was)
+        ? Promise.race([local.readRepos(there, this.run), new Promise(r => { timer = setTimeout(() => r(was), REMOTE_WAIT_MS); })]).catch(() => was)
         : Promise.resolve([]);
-      const [here, away] = await Promise.all([local.readRepos(dirs, this.run), fromThere]);
-      const repos = [...here, ...away];
+      const [here, away] = await Promise.all([local.readRepos(dirs, this.run), fromThere]).finally(() => clearTimeout(timer));
+      // One entry a repository, whichever way it was found.
+      const seen = new Set();
+      const repos = [...here, ...away].filter(r => !seen.has(caseKey(r.root)) && seen.add(caseKey(r.root)));
       this.localCache = { at: this.now(), repos, loading: null };
       return repos;
     })().catch(() => { this.localCache.loading = null; return this.localCache.repos; });

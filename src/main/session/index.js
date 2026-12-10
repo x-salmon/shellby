@@ -15,7 +15,7 @@ const { parseLine, spendFrom } = require('../stream');
 const { callKey, denialsLeft } = require('../stream-notices');
 const { troubleOf, remoteTroubleOf } = require('../trouble');
 const remoteSsh = require('../remote/ssh');
-const { relay, FORWARD_PORT, FORWARD_WAIT_MS } = require('../connectors/relay');
+const { relay, FORWARD_PORT, FORWARD_REFUSED, FORWARD_LINES, FORWARD_WAIT_MS } = require('../connectors/relay');
 const ctx = require('../context');
 const planPace = require('../plan-pace');
 const workPose = require('../work-pose');
@@ -310,9 +310,11 @@ class ClaudeSession extends Base {
         proc.stderr.off('data', listen);
         if (this.proc !== proc) return;
         this.extraServers = port ? route.servers(port) : null;
+        if (!port) route.close(); // nothing over there can reach it now
         if (this.heldWrites === held) this.heldWrites = null;
         try {
-          proc.stdin.write(JSON.stringify(this.fullMcpConfig()) + '\n');
+          // Never a bare "null": that's no config the other end could read.
+          proc.stdin.write(JSON.stringify(this.fullMcpConfig() || { mcpServers: {} }) + '\n');
           for (const obj of held) proc.stdin.write(JSON.stringify(obj) + '\n');
         } catch { /* gone */ }
       };
@@ -321,10 +323,12 @@ class ClaudeSession extends Base {
         heard = (heard + d).slice(-2000);
         const m = FORWARD_PORT.exec(heard);
         if (m) send(Number(m[1]));
+        // Refused there (AllowTcpForwarding no, say): start straight away, without it.
+        else if (FORWARD_REFUSED.test(heard)) send(null);
       };
       const timer = setTimeout(() => send(null), FORWARD_WAIT_MS);
       proc.stderr.on('data', listen);
-      proc.once('exit', () => clearTimeout(timer));
+      proc.once('exit', () => { clearTimeout(timer); sent = true; });
     }
     // Everything Claude starts joins this job, so ending the conversation can
     // end it too: MCP servers, shells, app copies it ran (process-job.js).
@@ -363,11 +367,13 @@ class ClaudeSession extends Base {
         this.measure(event);
       });
     });
-    proc.stderr.on('data', d => { stderr = (stderr + d).slice(-4000); });
+    // Less ssh's word on the connectors' forward (LogLevel INFO): never what an error message shows.
+    proc.stderr.on('data', d => { stderr = (stderr + String(d).replace(FORWARD_LINES, '')).slice(-4000); });
     proc.stdin.on('error', () => { /* process gone; 'close' reports it */ });
 
     proc.on('error', err => {
       removeFile(configFile);
+      route?.close(); // ssh never started: no exit is coming to close it
       const text = `Couldn't start Claude Code: ${err.message}`;
       this.emitItem({ kind: 'error', text, trouble: this.troubleOf(text, { start: true }) });
     });

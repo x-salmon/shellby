@@ -79,12 +79,13 @@ function createRemoteService(deps) {
       let stdout = '';
       let stderr = '';
       let timedOut = false;
+      let cut = false; // more came than max: what's kept is only part of it
       let settled = false;
       const finish = code => {
         if (settled) return;
         settled = true;
         clearTimeout(timer);
-        resolve({ code, stdout, stderr, timedOut });
+        resolve({ code, stdout, stderr, timedOut, cut });
       };
       // The whole tree: a jump host's ssh outlives its parent on Windows, and
       // holds stderr open, so 'close' would never come.
@@ -92,7 +93,7 @@ function createRemoteService(deps) {
         timedOut = true;
         Promise.resolve(killTree(child.pid)).then(() => finish(null), () => finish(null));
       }, timeout);
-      child.stdout.on('data', d => { if (stdout.length < max) stdout += d; });
+      child.stdout.on('data', d => { if (stdout.length < max) stdout += d; else cut = true; });
       child.stderr.on('data', d => { if (stderr.length < OUT_MAX) stderr += d; });
       child.stdin.on('error', () => { /* it went before reading */ });
       child.on('error', err => { stderr += err.message; });
@@ -322,6 +323,8 @@ function createRemoteService(deps) {
   // input: git's stdin (changes.js pathspec files, patches). max: how much of its output is kept.
   async function git(place, args, { timeout = 30000, env = {}, input = '', max = OUT_MAX } = {}) {
     const r = await runSsh(place.host, ssh.gitScript(place.dir, args, env), { timeout, input, max });
+    // Only part of it: never an answer that looks whole (a diff, a list of files).
+    if (r.code === 0 && r.cut) return { ok: false, out: '', error: 'git said more than Shellby reads over ssh.' };
     if (r.code === 0) return { ok: true, out: r.stdout };
     const why = r.code === 97 ? `${place.dir} isn't on ${place.host} any more.`
       : r.code === 96 ? `git isn't installed on ${place.host}.`

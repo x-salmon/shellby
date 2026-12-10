@@ -163,3 +163,25 @@ test('the connectors gateway reaches the other end through the relay, its key ke
     assert.equal(relay.size(), 0, 'and none once it has gone');
   } finally { relay.close(); delete process.env.SHELLBY_FAKE_MCP_LOG; }
 });
+
+test('a computer that refuses the forward starts the chat straight away, without its connectors', { skip }, async () => {
+  const pc = otherComputer();
+  const { relay } = require('../src/main/connectors/relay');
+  await relay.start();
+  const mcpLog = path.join(pc.home, 'mcp.json');
+  process.env.SHELLBY_FAKE_MCP_LOG = mcpLog;
+  process.env.SHELLBY_FAKE_SSH_NO_FORWARD = '1';
+  try {
+    const { s, items } = makeSession({ extraMcp: () => ({ 'shellby-connectors': { type: 'http', url: 'https://gateway.example/mcp', headers: { 'x-api-key': 'k' } } }) });
+    const t0 = Date.now();
+    s.send('hello');
+    const result = await waitFor(s, i => i.kind === 'result');
+    assert.equal(result.ok, true);
+    assert.ok(Date.now() - t0 < 10000, 'no five-minute wait');
+    const got = JSON.parse(fs.readFileSync(mcpLog, 'utf8'));
+    assert.equal(got?.mcpServers?.['shellby-connectors'], undefined);
+    assert.equal(relay.size(), 0, 'its route went as soon as nothing could reach it');
+    assert.ok(!items.some(i => i.kind === 'error' && /forwarding/i.test(i.text || '')));
+    s.close();
+  } finally { relay.close(); delete process.env.SHELLBY_FAKE_MCP_LOG; delete process.env.SHELLBY_FAKE_SSH_NO_FORWARD; }
+});

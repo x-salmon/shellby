@@ -23,10 +23,12 @@ const host = args[at + 1];
 const command = args[at + 2];
 if (process.env.SHELLBY_FAKE_SSH_LOG) fs.appendFileSync(process.env.SHELLBY_FAKE_SSH_LOG, JSON.stringify(args) + '\n');
 // A remote forward to port 0: as ssh does, say which port the other computer gave
-// (SHELLBY_FAKE_SSH_SILENT: an ssh whose LogLevel says nothing).
+// (SHELLBY_FAKE_SSH_NO_FORWARD: one whose sshd has AllowTcpForwarding no).
 const forward = args.indexOf('-R');
-if (forward >= 0 && /^127\.0\.0\.1:0:/.test(args[forward + 1]) && !process.env.SHELLBY_FAKE_SSH_SILENT) {
-  process.stderr.write(`Allocated port 45123 for remote forward to ${args[forward + 1].split(':').slice(2).join(':')}\r\n`);
+if (forward >= 0 && /^127\.0\.0\.1:0:/.test(args[forward + 1])) {
+  process.stderr.write(process.env.SHELLBY_FAKE_SSH_NO_FORWARD
+    ? 'Warning: remote port forwarding failed for listen port 0\r\n'
+    : `Allocated port 45123 for remote forward to ${args[forward + 1].split(':').slice(2).join(':')}\r\n`);
 }
 
 if (host === 'unreachable') {

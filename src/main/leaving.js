@@ -57,9 +57,10 @@ async function mainRoot(dir, run = git) {
   // There, git names folders by their path there: the repository's own stand-in instead.
   const place = there().placeOf(dir);
   if (place) {
-    const top = (await run(['-C', dir, 'rev-parse', '--show-toplevel']))?.trim();
-    if (!top || !top.startsWith('/')) return null;
-    return top === place.dir ? dir : there().remoteService()?.addCopy(place.host, top) || null;
+    const [top = '', prefix = ''] = String(await run(['-C', dir, 'rev-parse', '--show-toplevel', '--show-prefix']) || '').split('\n').map(l => l.trim());
+    if (!top.startsWith('/')) return null;
+    // No prefix: the folder is the top, however it was spelled when added (~/app).
+    return !prefix || top === place.dir ? dir : there().remoteService()?.addCopy(place.host, top) || null;
   }
   const top = (await run(['-C', dir, 'rev-parse', '--show-toplevel']))?.trim();
   if (!top) return null;

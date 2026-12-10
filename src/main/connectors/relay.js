@@ -55,6 +55,8 @@ function createRelay({ request = https.request, httpRequest = http.request, log 
     server = s;
     return new Promise(resolve => {
       s.once('error', err => { log(`connectors relay: ${err.message}`); if (server === s) server = null; resolve(null); });
+      // Never what keeps Shellby (or a test) running.
+      s.unref();
       s.listen(0, '127.0.0.1', () => { const a = s.address(); port = a && typeof a === 'object' ? a.port : null; resolve(port); });
     });
   }
@@ -89,7 +91,14 @@ function createRelay({ request = https.request, httpRequest = http.request, log 
 // What ssh says once the other computer has given it a port for -R 0:...
 // ("Allocated port 41234 for remote forward to 127.0.0.1:5555"): the only port
 // the config ever names, so it's one nobody else there was listening on.
-const FORWARD_PORT = /Allocated port (\d{1,5}) for remote forward/;
+// A line of its own, and the first one wins: ssh asks for its forwards before the
+// conversation's command starts there, so its answer comes before anything the
+// other computer itself could print.
+const FORWARD_PORT = /(?:^|\n)Allocated port (\d{1,5}) for remote forward/;
+// ssh's word that the other computer said no (AllowTcpForwarding no, say).
+const FORWARD_REFUSED = /(?:^|\n)(?:Warning: )?remote port forwarding failed/i;
+// Both, as whole lines, to keep out of what an error message shows.
+const FORWARD_LINES = /^(?:Allocated port \d+ for remote forward|(?:Warning: )?remote port forwarding failed)[^\n]*\n?/gim;
 // How long a chat waits for that before it starts without its connectors (a
 // passphrase asked for in the panel comes first).
 const FORWARD_WAIT_MS = 5 * 60 * 1000;
@@ -97,4 +106,4 @@ const FORWARD_WAIT_MS = 5 * 60 * 1000;
 // Shellby's one relay.
 const relay = createRelay();
 
-module.exports = { createRelay, relay, FORWARD_PORT, FORWARD_WAIT_MS };
+module.exports = { createRelay, relay, FORWARD_PORT, FORWARD_REFUSED, FORWARD_LINES, FORWARD_WAIT_MS };

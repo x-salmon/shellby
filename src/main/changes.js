@@ -92,16 +92,23 @@ const thereGit = () => require('./worktrees/git');
 const placeOf = dir => thereGit().placeOf(dir);
 const remote = () => thereGit().remoteService();
 /** The stand-in for a repository's top folder there: the folder's own when it is the top. */
-const anchorOfTop = (dir, place, top) => (top === place.dir ? dir : remote().addCopy(place.host, top));
+// atTop: git said the folder is its repository's top (no prefix), whatever spelling
+// it was added with (~/app). Each stand-in's top as git names it, for scope().
+const topThere = new Map(); // stand-in -> its folder there, absolute
+const anchorOfTop = (dir, place, top, atTop) => {
+  const anchor = atTop || top === place.dir ? dir : remote().addCopy(place.host, top);
+  if (anchor) { topThere.delete(anchor); topThere.set(anchor, top); if (topThere.size > 200) topThere.delete(topThere.keys().next().value); }
+  return anchor;
+};
 
 /** The repo root for a folder, or null. */
 async function rootOf(dir) {
   if (typeof dir !== 'string' || !dir || dir.length > 400 || !path.isAbsolute(dir)) return null;
   const place = placeOf(dir);
   if (place) {
-    const r = await git(dir, ['rev-parse', '--show-toplevel'], { timeout: 15000 });
-    const top = r.ok ? r.out.trim() : '';
-    return top.startsWith('/') ? anchorOfTop(dir, place, top) : null;
+    const r = await git(dir, ['rev-parse', '--show-toplevel', '--show-prefix'], { timeout: 15000 });
+    const [top = '', prefix = ''] = r.ok ? r.out.split('\n').map(l => l.trim()) : [];
+    return top.startsWith('/') ? anchorOfTop(dir, place, top, !prefix) : null;
   }
   try { await fs.promises.access(dir); } catch { return null; }
   const r = await git(dir, ['rev-parse', '--show-toplevel'], { timeout: 5000 });
@@ -132,7 +139,7 @@ async function snapshot(dir, /** @type {{ skipped?: string } | null} */ info = n
     // There, in one go over ssh (remote/ssh.js snapshotScript).
     const snap = await remote().snapshot(place, { hooks, maxUntracked: MAX_UNTRACKED, maxBytes: MAX_UNTRACKED_BYTES });
     if (snap?.skipped) { if (info) info.skipped = SKIPPED_TOO_MANY; return null; }
-    const root = snap ? anchorOfTop(dir, place, snap.root) : null;
+    const root = snap ? anchorOfTop(dir, place, snap.root, snap.atTop) : null;
     return root ? { root, tree: snap.tree, head: snap.head } : null;
   }
   const root = await rootOf(dir);
@@ -304,7 +311,8 @@ function relKey(root, abs) {
 function scope(summary, mine, others = []) {
   if (!summary || !mine) return summary || null;
   // A folder on another computer: its tools name files by their path there.
-  const there = placeOf(summary.root)?.dir || null;
+  const at = placeOf(summary.root)?.dir;
+  const there = topThere.get(summary.root) || (at && at.startsWith('/') ? at : null);
   const keyOf = p => (there && p.startsWith('/') ? (p.startsWith(`${there}/`) ? p.slice(there.length + 1).toLowerCase() : null) : relKey(summary.root, p));
   const keys = set => new Set([...set].map(keyOf).filter(Boolean));
   let keep;

@@ -208,10 +208,14 @@ test('ssh troubles become sentences', () => {
 
 test('a folder\'s check files there are read back whole, and odd names left out', () => {
   const pkg = '{"scripts":{"test":"node --test"}}';
-  const text = `shellby-ok\nname: package.json\nname: src\nname: a\u0007b\nfile: package.json ${Buffer.from(pkg).toString('base64')}\n`;
+  const fake = Buffer.from('{"scripts":{"test":"evil"}}').toString('base64');
+  // The last name is a file called "x\nfile: package.json ...": a line among the names, never a file.
+  const text = `shellby-ok\nfile: package.json ${Buffer.from(pkg).toString('base64')}\nnames:\nname: package.json\nname: src\nname: a\u0007b\nname: x\nfile: package.json ${fake}\n`;
   const r = ssh.parseCheckFiles(text);
-  assert.deepEqual(r.files, ['package.json', 'src']);
+  assert.deepEqual(r.files, ['package.json', 'src', 'x']);
   assert.equal(r.pkgText, pkg);
+  // With no package.json there, a name can't stand in for one either.
+  assert.equal(ssh.parseCheckFiles(`shellby-ok\nnames:\nname: x\nfile: package.json ${fake}\n`).pkgText, null);
   assert.equal(ssh.parseCheckFiles('nope'), null);
 });
 
@@ -278,7 +282,8 @@ test('a snapshot there: the folder as a tree, untracked files in, the index left
 
 test('parseSnapshot takes only a real root and tree', () => {
   const sha = 'a'.repeat(40);
-  assert.deepEqual(ssh.parseSnapshot(`root: /home/u/app\nhead: ${sha}\ntree: ${sha}\n`), { root: '/home/u/app', head: sha, tree: sha });
+  assert.deepEqual(ssh.parseSnapshot(`root: /home/u/app\nhead: ${sha}\ntree: ${sha}\nprefix: \n`), { root: '/home/u/app', head: sha, tree: sha, atTop: true });
+  assert.equal(ssh.parseSnapshot(`root: /home/u/app\nprefix: src/\ntree: ${sha}`).atTop, false);
   assert.equal(ssh.parseSnapshot(`root: relative\ntree: ${sha}`), null);
   assert.equal(ssh.parseSnapshot('root: /x\ntree: nope'), null);
   assert.equal(ssh.parseSnapshot(`root: /x\nhead: \ntree: ${sha}`).head, null);
