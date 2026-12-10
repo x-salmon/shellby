@@ -85,6 +85,8 @@ interface Window {
 interface ShellbyPanelExtras {
   // a11y.js
   rove: any;
+  // agent-menu.js
+  openAgentMenu: any;
   // automate-tide.js
   renderTide: any;
   // backlog.js
@@ -691,6 +693,9 @@ interface ShellbyPanelExtras {
   tankView: any;
   // taskboard.js
   taskBoard: any;
+  // team-up.js
+  renderTeamChip: any;
+  teamUpUsed: any;
   // tide.js
   tide: any;
   // time-day.js

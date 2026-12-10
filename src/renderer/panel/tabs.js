@@ -70,6 +70,7 @@
       safeMode: summary.safeMode !== undefined ? !!summary.safeMode : !!tab.safeMode,
       engineer: summary.engineer !== undefined ? !!summary.engineer : !!tab.engineer, // Engineer mode's chip (engineer.js)
       agent: summary.agent !== undefined ? summary.agent : tab.agent || null,
+      harness: summary.harness !== undefined ? summary.harness : tab.harness || 'claude', // the CLI that runs it (main's harness/)
       // The computer it runs on, once started (main's session.remoteHost): whose plan the usage meter shows.
       remoteHost: summary.remoteHost !== undefined ? summary.remoteHost : tab.remoteHost || null,
     });
@@ -213,7 +214,8 @@
   SB.newTabOn = async (/** @type {{ id: string, name: string }} */ harness) => {
     const r = await api.newTab({ harness: harness.id });
     if (!r.ok) return SB.toast(r.error, r.install ? { action: 'Copy command', onAction: () => api.copyText(r.install) } : {});
-    const tab = SB.ensureTab({ id: r.tabId, title: 'New task', cwd: state.cwd });
+    // Its agent is known now, before main's summary says so: Claude-only chips stay away (team-up.js).
+    const tab = SB.ensureTab({ id: r.tabId, title: 'New task', cwd: state.cwd, harness: harness.id });
     SB.setView('chat');
     SB.activate(r.tabId);
     tab.render({ kind: 'harness', name: harness.name });

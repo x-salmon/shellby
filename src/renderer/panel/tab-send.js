@@ -41,6 +41,7 @@
     SB.renderJobs?.(tab);
     SB.renderUltraChip?.(tab); // whether Ultracode is on here (ultracode.js)
     SB.renderEngineerChip?.(tab); // and Engineer mode (engineer.js)
+    SB.renderTeamChip?.(tab); // and Team up, for the next message (team-up.js)
     tickClock();
     renderQueue();
   }
@@ -89,13 +90,16 @@
   // Send to any tab: the active one, or a background tab draining its queue. opts: the file picked
   // in All files when you typed it (files-select.js); a message Shellby composed carries none.
   // opts.fromQueue: the queue sending it by itself, which isn't you back at the PC (Keep warm).
+  // opts.teamUp: Team up was on when you pressed Enter (SB.send); only ever set from the box.
   async function sendNow(tab, text, attachments, opts) {
     // What you changed in the Plan beside the chat goes along once, unseen in the chat (plan-dock.js).
     // Not with a command (/…) or a shell line (!…), which Claude never reads as a message.
     const toClaude = !text.startsWith('/') && (!text.startsWith('!') || text.startsWith('!!'));
     const steer = toClaude ? SB.planSteer?.(tab) : null;
-    const r = await api.sendTask(tab.id, text, attachments, steer ? { ...opts, planNote: steer.text } : opts);
+    const team = toClaude && opts?.teamUp === true;
+    const r = await api.sendTask(tab.id, text, attachments, { ...opts, teamUp: team || undefined, ...(steer ? { planNote: steer.text } : {}) });
     if (r.ok && steer) SB.planTold?.(tab, steer.told);
+    if (r.ok && team) SB.teamUpUsed?.(tab);
     if (!r.ok) {
       // Out in a terminal: the way back is one click from the refusal. Not set
       // up (or signed out): the toast takes you to the fix.
@@ -186,11 +190,19 @@
       if (words === null) return false;
       text = words;
     }
+    // Team up (team-up.js): only a message you typed, going at once into an idle tab.
+    // Queued, merged or steered into a turn, its note would reach Claude late or not
+    // at all, so it waits in the box; and it skips the cards and the hold below.
+    const team = typed && !solo && !!tab.teamUp;
+    if (team && (tab.busy || tab.draining || SB.isMerging?.(tab))) {
+      SB.toast('Team up waits until he\'s finished. Send it then.');
+      return false;
+    }
     // Before it goes, two things worth a card in the feed, one at a time (savers.js):
     // a fresh tab for a new topic in a well-filled conversation (handoff.js), else a
     // cheaper model for a small message. Only a message you typed, into an idle tab,
     // on its own: the gate clears the box itself once it has the message.
-    if (typed && !solo && SB.saverGate) {
+    if (typed && !solo && !team && SB.saverGate) {
       // A second Enter while main looks would take it twice.
       if (tab.gating) return false;
       tab.gating = true;
@@ -204,7 +216,7 @@
     }
     // "Hold big tasks for the reset" (Settings): one that usually takes more than
     // the window has left waits for the reset instead (outlook.js).
-    if (!force && state.settings.holdBigTasks) {
+    if (!force && !team && state.settings.holdBigTasks) {
       // A second Enter while main looks it up would send (or hold) it twice.
       if (tab.holdChecking) return false;
       tab.holdChecking = true;
@@ -229,7 +241,7 @@
     // waits sends what's waiting now and goes after it, in a turn of its own.
     const Q = window.ShellbyQueueTurns;
     const waiting = SB.isMerging?.(tab);
-    if (typed && (Q.canMerge(item, { on: state.settings.mergeSends !== false, paused: !!tab.queuePaused }) || waiting)) {
+    if (typed && !team && (Q.canMerge(item, { on: state.settings.mergeSends !== false, paused: !!tab.queuePaused }) || waiting)) {
       tab.queue.push(item);
       clearIfTyped();
       SB.setView('chat');
@@ -243,7 +255,7 @@
     if (tab.sending) return false;
     tab.sending = true;
     let ok;
-    try { ok = await sendNow(tab, text, attachments, picked); } finally { tab.sending = false; }
+    try { ok = await sendNow(tab, text, attachments, team ? { ...picked, teamUp: true } : picked); } finally { tab.sending = false; }
     if (!ok) return false;
     clearIfTyped();
     SB.setView('chat');

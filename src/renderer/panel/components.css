@@ -215,6 +215,12 @@ body.resizing-panes .feed { pointer-events: none; }
 .tab-add svg, .tab-files svg, .tab-warm svg { width: 15px; height: 15px; }
 .tab-add:hover, .tab-files:hover, .tab-warm:hover { background: var(--reef-2); color: var(--sand); }
 .tab-files[hidden] { display: none; }
+/* New conversation with another agent (agent-menu.js): a slim ▾ tucked against the +. */
+.tab-agent { width: 16px; margin-left: -4px; }
+.tab-agent svg { width: 12px; height: 12px; }
+.tab-agent[aria-expanded="true"] { background: var(--reef-2); color: var(--sand); }
+.agent-menu .agent-missing .mi-title { color: var(--sand-dim); }
+.agent-menu .agent-missing .mi-sub { font-family: var(--font-mono); }
 /* Keep warm (keepwarm.js): the mug, lit with the time left while it's on. It grows past the square to hold the countdown. */
 .tab-warm { width: auto; min-width: 28px; padding: 0 6px; display: flex; gap: 5px; font-size: var(--fs-12); white-space: nowrap; }
 .tab-warm.on { color: var(--amber); }

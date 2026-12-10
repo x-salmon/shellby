@@ -1,4 +1,4 @@
-// ci: other agents' CLIs: Gemini CLI from the palette, its note, a streamed reply, a permission card, Claude-only chips refused
+// ci: other agents' CLIs: Gemini CLI from the palette and the ▾ menu, its note, a streamed reply, a permission card, Claude-only chips refused, Team up for one message
 // End-to-end check of a conversation on another agent's CLI (harness/), against
 // the dev app over CDP with the fake ACP agent (test/fixtures/fake-acp.js)
 // standing in for Gemini CLI, OpenCode and Codex:
@@ -7,6 +7,8 @@
 //   3. a message gets that agent's reply, written as it comes
 //   4. its permission prompt is a card here, and Allow reaches the agent
 //   5. Claude Code's own model chip is refused for it, in plain words
+//   6. the ▾ beside + offers Claude Code and each agent, and opens one
+//   7. Team up is offered only on Claude: its note reaches Claude with one message, then it's off
 //   node scripts/e2e-harness.js [screenshotDir]
 const { spawn } = require('child_process');
 const fs = require('fs');
@@ -97,6 +99,43 @@ async function connect(url) {
     // ---- 5. Claude Code's model chip is refused for it
     const err = await ev("shellby.setTabModel(SB.state.activeTab, 'claude-opus-5-5').then(r => r?.error || '', e => String(e?.message || e))");
     await check(/only works in a Claude Code conversation/.test(String(err)), `picking a Claude model is refused for it (${String(err).slice(0, 80)})`);
+    await check(await ev("document.getElementById('teamChip').hidden"), 'Team up is not offered on another agent');
+
+    // ---- 6. the ▾ beside +
+    await ev("document.getElementById('newAgentBtn').click()");
+    await check(await until("!document.getElementById('agentMenu').hidden", 3000), 'the ▾ beside + opens the agent menu');
+    const names = await ev("[...document.querySelectorAll('#agentMenu .mi-title')].map(e => e.textContent)");
+    await check(JSON.stringify(names) === JSON.stringify(['Claude Code', 'Gemini CLI', 'OpenCode', 'Codex CLI']), `it lists Claude Code and each agent (${JSON.stringify(names)})`);
+    await panel.shot('6-agent-menu');
+    const before = await ev('SB.state.tabs.size');
+    await ev("[...document.querySelectorAll('#agentMenu .menu-item')].find(b => /OpenCode/.test(b.textContent)).click()");
+    await check(await until(`SB.state.tabs.size === ${before} + 1 && /OpenCode.*runs this conversation/.test(SB.activeTab().el.textContent)`, 4000), 'picking OpenCode opens a conversation on it');
+    await check(await ev("document.getElementById('agentMenu').hidden"), 'and the menu closes');
+
+    // ---- 7. Team up, on Claude, for one message
+    await ev('SB.newTab()');
+    await check(await until("!document.getElementById('teamChip').hidden && SB.activeTab().harness === 'claude'", 4000), 'Team up is offered on a Claude conversation');
+    await ev("document.getElementById('teamChip').click()");
+    await check(await ev("document.getElementById('teamChip').getAttribute('aria-pressed') === 'true' && !document.getElementById('teamNote').hidden"), 'pressing it turns it on and says what it does');
+    await panel.shot('7-team-up');
+    // What you type in the box, as Enter sends it (a string from code is Shellby's own, which never teams up).
+    const typeAndSend = t => ev(`(() => { const i = document.getElementById('input'); i.value = ${JSON.stringify(t)}; i.dispatchEvent(new Event('input', { bubbles: true })); return SB.send(undefined, { now: true }); })()`);
+    const replies = () => ev("[...SB.activeTab().el.querySelectorAll('.msg.assistant')].map(m => m.textContent)");
+    // Busy: it waits in the box, chip still on, rather than reach Claude late
+    await ev("SB.send('wait 2500')");
+    await until('SB.activeTab().busy', 3000);
+    await check((await typeAndSend('build the thing')) === false && await ev("document.getElementById('input').value === 'build the thing'"), 'while he works, a Team up message waits in the box');
+    await check(await ev("document.getElementById('teamChip').getAttribute('aria-pressed') === 'true'"), 'with Team up still on');
+    await until('!SB.activeTab().busy', 6000);
+    // Idle: it goes, with the note
+    await typeAndSend('build the thing');
+    await check(await until("[...SB.activeTab().el.querySelectorAll('.msg.assistant')].some(m => m.textContent.includes('the user pressed Team up'))", 8000), "Team up's note reaches Claude with the message");
+    await check(await ev("![...SB.activeTab().el.querySelectorAll('.msg.user')].some(m => m.textContent.includes('Shellby:'))"), 'unseen in your own message');
+    await check(await until("document.getElementById('teamChip').getAttribute('aria-pressed') === 'false' && document.getElementById('teamNote').hidden", 3000), 'and it turns itself off');
+    await until('!SB.activeTab().busy', 5000);
+    await typeAndSend('and the next one');
+    await check(await until("[...SB.activeTab().el.querySelectorAll('.msg.assistant')].some(m => m.textContent.includes('echo: and the next one'))", 8000), 'the next message goes');
+    await check((await replies()).filter(t => t.includes('pressed Team up')).length === 1, 'without the note');
   } catch (e) {
     await check(false, `the run itself: ${e.message}`);
   } finally {
