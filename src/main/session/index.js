@@ -29,7 +29,7 @@ const jobs = require('../jobs');
 const ultracode = require('../ultracode');
 const { memoryOf } = require('../automemory');
 const { unknownType } = require('../cli-contract');
-const { args, EFFORTS, OPTIONAL_FLAGS, WORK_HOOK, STEER_HOOK, writeConfig, removeFile, initHooks, isOwnHook } = require('./args');
+const { args, EFFORTS, OPTIONAL_FLAGS, WORK_HOOK, STEER_HOOK, sessionEnv, writeConfig, removeFile, initHooks, isOwnHook } = require('./args');
 const { control, DENY_MESSAGE } = require('./control');
 const { placeEdit } = require('./place');
 const { accounting } = require('./accounting');
@@ -246,9 +246,9 @@ class ClaudeSession extends Base {
     // Fail closed: no file, no gateway, so its key never falls back onto the command line (args.js).
     if (!configFile) this.extraServers = null;
     this.mcpConfigFile = remote && this.mcpConfig ? remoteSsh.MCP_FILE : configFile;
-    // SHELLBY_CRAB_TOOLS: the crab's tools are served from here, so the plugin's
-    // MCP server leaves its copies of them out of every request.
-    const crabEnv = this.mcp ? { SHELLBY_CRAB_TOOLS: '1' } : {};
+    // The crab's tools and Claude's to-do list (session/args.js sessionEnv). On another
+    // computer its own environment isn't known here, so the to-do tools are asked for.
+    const crabEnv = sessionEnv(remote ? {} : process.env, { crabTools: !!this.mcp });
     // None: opened on another computer that's since been removed, with no Claude Code here.
     const exe = this.exePath() || NO_CLAUDE;
     const proc = remote
