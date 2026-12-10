@@ -229,6 +229,19 @@
 /* What runs like this took before (outlook.js renderUltraNote): on the right while there's room. */
 .ultra-note-est { margin-left: auto; font-size: var(--fs-11-5); color: var(--sand-faint); }
 .ultra-note-est[hidden] { display: none; }
+/* Team up (team-up.js): coral, the helper crabs' own colour. It sits after Ultracode,
+   which gives up its push to the right edge to it. */
+.ultra-chip:has(+ .team-chip:not([hidden])) { margin-right: 8px; }
+.team-chip[hidden] { display: none; }
+.team-chip svg { width: 12px; height: 10px; }
+.team-chip.on { --px: var(--coral); --px-bevel: var(--coral-deep); }
+.team-note { border-left-color: var(--coral); }
+/* A narrow box with all three chips: icons only, so the hints beside them keep a line
+   or two. Each chip keeps its name (aria-label) and says what it does on hover. */
+@container (max-width: 600px) {
+  .input-hint:has(.team-chip:not([hidden])) .ultra-chip .chip-label { display: none; }
+  .input-hint:has(.team-chip:not([hidden])) .ultra-chip { padding: 0 6px 1px; }
+}
 .ultra-card { margin: 6px 0 14px 16px; padding: 8px 11px 9px; border: 1px solid var(--line-soft); border-left: 2px solid var(--amber); border-radius: var(--r-sm); background: var(--ink); font-size: var(--fs-12); color: var(--sand-dim); }
 .ultra-card.status-completed { border-left-color: var(--glass); }
 .ultra-card.status-failed { border-left-color: var(--coral); }

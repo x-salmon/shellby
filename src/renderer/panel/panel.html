@@ -112,6 +112,9 @@
     <button type="button" class="tab-add" id="newTabBtn" title="New conversation (Ctrl+T)" aria-label="New conversation">
       <svg viewBox="0 0 16 16"><path d="M8 3.5v9M3.5 8h9" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
     </button>
+    <button type="button" class="tab-add tab-agent" id="newAgentBtn" title="New conversation with another agent: Codex, Gemini CLI or OpenCode" aria-label="New conversation with another agent" aria-haspopup="menu" aria-expanded="false" aria-controls="agentMenu">
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 6.5 8 10l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
     <button type="button" class="tab-files" id="filesBtn" title="Browse this conversation's files" aria-label="Browse files" hidden>
       <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.8 4.2c0-.7.5-1.2 1.2-1.2h3l1.4 1.5H13c.7 0 1.2.5 1.2 1.2v6.1c0 .7-.5 1.2-1.2 1.2H3c-.7 0-1.2-.5-1.2-1.2z" fill="none" stroke="currentColor" stroke-width="1.3"/></svg>
     </button>
@@ -180,6 +183,7 @@
   <div class="popover" id="modelMenu" role="menu" hidden></div>
   <div class="popover rewind-menu" id="rewindMenu" role="menu" hidden></div>
   <div class="popover" id="tabMenu" role="menu" hidden></div>
+  <div class="popover agent-menu" id="agentMenu" role="menu" aria-label="New conversation with" hidden></div>
   <div class="popover tab-list" id="tabList" role="dialog" aria-label="Open conversations" hidden></div>
   <div class="popover review-list" id="reviewList" role="dialog" aria-label="Ready to review" hidden></div>
   <div class="popover wf-menu" id="wfMenu" role="menu" hidden></div>
@@ -268,6 +272,8 @@
         <!-- A fresh tab for a new topic in a well-filled conversation is a dashed line in the feed itself (handoff.js, feed-savers.js) -->
         <!-- Ultracode on for this conversation: what it means, in a line (ultracode.js) -->
         <div class="ultra-note" id="ultraNote" role="status" hidden><span class="ultra-note-text"><b>Ultracode is on.</b> Claude may send out many agents, and they use a lot of tokens.</span><span class="ultra-note-est" id="ultraEst" hidden></span></div>
+        <!-- Team up on for the next message (team-up.js) -->
+        <div class="ultra-note team-note" id="teamNote" role="status" hidden><span class="ultra-note-text"><b>Team up is on for your next message.</b> Claude suggests parts for helper conversations to do at the same time, and starts them only once you agree. Each helper uses your plan.</span></div>
         <!-- Engineer mode on for this conversation (engineer.js) -->
         <div class="ultra-note eng-note" id="engNote" hidden>
           <span class="ultra-note-text"><b>Engineer mode is on.</b> Claude puts its decision on a card before it changes anything, builds only once you approve it, and keeps to the files it named.</span>
@@ -304,7 +310,7 @@
       </form>
       <div class="slash-menu" id="slashMenu" role="listbox" hidden></div>
       <div class="slash-menu pick-menu" id="pickMenu" role="listbox" hidden></div>
-      <div class="input-hint"><button type="button" class="ultra-chip eng-chip" id="engChip" aria-pressed="false" title="Engineer mode: Claude weighs the options and puts its decision on a card for you to approve before it builds anything"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M1 11 11 1M1 11h10M3 11V8.5M5.5 11V9.5M8 11V8.5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>Engineer</button><button type="button" class="ultra-chip" id="ultraChip" aria-pressed="false" title="Ultracode: adds the word “ultracode” to what you send here, so Claude can run a crew of agents in the background"><svg viewBox="0 0 10 14" aria-hidden="true"><path d="M6 1 1.5 8H5l-1 5 4.5-7H5l1-5Z" fill="currentColor"/></svg>Ultracode</button><span id="modeHint"></span><span id="costHint" class="cost-hint" hidden></span><span id="sendHint">Enter to send · Shift+Enter new line</span></div>
+      <div class="input-hint"><button type="button" class="ultra-chip eng-chip" id="engChip" aria-label="Engineer" aria-pressed="false" title="Engineer mode: Claude weighs the options and puts its decision on a card for you to approve before it builds anything"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M1 11 11 1M1 11h10M3 11V8.5M5.5 11V9.5M8 11V8.5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg><span class="chip-label">Engineer</span></button><button type="button" class="ultra-chip" id="ultraChip" aria-label="Ultracode" aria-pressed="false" title="Ultracode: adds the word “ultracode” to what you send here, so Claude can run a crew of agents in the background"><svg viewBox="0 0 10 14" aria-hidden="true"><path d="M6 1 1.5 8H5l-1 5 4.5-7H5l1-5Z" fill="currentColor"/></svg><span class="chip-label">Ultracode</span></button><button type="button" class="ultra-chip team-chip" id="teamChip" aria-label="Team up" aria-pressed="false" title="Team up: Claude splits your next message into parts that helper conversations do at the same time, and starts them once you agree" hidden><svg viewBox="0 0 14 12" aria-hidden="true"><circle cx="4" cy="3.5" r="2" fill="currentColor"/><circle cx="10" cy="3.5" r="2" fill="currentColor"/><path d="M0.5 11c0-2.2 1.6-3.8 3.5-3.8S7.5 8.8 7.5 11M6.5 11c0-2.2 1.6-3.8 3.5-3.8s3.5 1.6 3.5 3.8" fill="currentColor"/></svg><span class="chip-label">Team up</span></button><span id="modeHint"></span><span id="costHint" class="cost-hint" hidden></span><span id="sendHint">Enter to send · Shift+Enter new line</span></div>
     </footer>
   </main>
 
@@ -3465,6 +3471,7 @@
 <script src="tab-logic.js"></script>
 <script src="queue-turns.js"></script>
 <script src="tabs.js"></script>
+<script src="agent-menu.js"></script>
 <script src="tab-strip.js"></script>
 <script src="pane-head.js"></script>
 <script src="tab-panes.js"></script>
@@ -3509,6 +3516,7 @@
 <script src="engineer-card.js"></script>
 <script src="engineer.js"></script>
 <script src="ultracode.js"></script>
+<script src="team-up.js"></script>
 <script src="toolbox-setup.js"></script>
 <script src="toolbox-automemory.js"></script>
 <script src="toolbox-hooks.js"></script>

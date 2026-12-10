@@ -19,6 +19,7 @@ const { isModel } = require('../models');
 const localTab = require('../local/tab');
 const { findSession } = require('../worktrees/claude-session');
 const { CLASS_WORDS } = require('../model-pick');
+const teamUp = require('../taskboard/team-up');
 
 // The most queued messages that go in at once, and files across all of them (as one task:send).
 const MAX_STEERS = 20;
@@ -192,7 +193,7 @@ function registerTabsIpc(ipcMain, d) {
   // fromQueue: the panel's queue sending what you left behind a turn, by itself.
   // model: this one turn on a cheaper model, as you picked on the card (model-pick.js) or as
   // "always" for its kind of message (modelBy 'always', modelCls); never any other way.
-  ipcMain.handle('task:send', async (_e, { tabId, text, attachments, selected, fromQueue, model, modelBy, modelCls, planNote } = {}) => {
+  ipcMain.handle('task:send', async (_e, { tabId, text, attachments, selected, fromQueue, model, modelBy, modelCls, planNote, teamUp: teamAsked } = {}) => {
     text = String(text || '').trim().slice(0, d.PANEL_MAX_TEXT);
     const turnModel = typeof model === 'string' && model && isModel(model) ? model : null;
     const by = modelBy === 'always' ? 'always' : 'you';
@@ -216,11 +217,27 @@ function registerTabsIpc(ipcMain, d) {
     // What you changed in the Plan beside the chat (plan-dock.js) goes after it, the same way.
     // Nothing in it Claude reads that you can't see (the renderer strips these too: shared/plan-dock.js).
     const plan = d.isStr(planNote) ? planNote.replace(PLAN_UNSEEN, '').trim() || null : null;
-    const note = [picked, plan].filter(Boolean).join('\n\n') || null;
+    // Team up (taskboard/team-up.js): this one message's work goes out to helper
+    // conversations, once you agree to the parts. Refused before anything is sent.
+    /** @type {string | null} */
+    let team = null;
+    if (teamAsked === true && !text.startsWith('/')) {
+      const tab = d.manager.tabs.get(tabId);
+      const refusal = teamUp.teamUpRefusal({
+        boardOn: d.config.get('taskBoard') !== false && !d.config.get('crabOnly'),
+        selfAware: d.config.get('selfAware') !== false,
+        harness: tab?.harness, local: !!tab?.localTarget,
+        // Fixed when the tab opened (sessions.js getSelfAware): turning the board on since doesn't add them.
+        boardTools: !!tab?.session?.mcp?.tools?.some(/** @param {{ name: string }} t */ t => t.name === 'post_task'),
+      });
+      if (refusal) return { ok: false, error: refusal };
+      team = teamUp.teamUpNote();
+    }
+    const note = [picked, plan, team].filter(Boolean).join('\n\n') || null;
     const r = d.sendToTab(tabId, text, files, { note, model: turnModel, modelBy: by, modelCls: cls });
     if (r.ok) d.firstRunStep?.('message'); // First steps (first-run.js)
     return r.ok ? { ok: true, tabId: r.tabId, turnId: r.turnId } : r;
-  }, [obj({ tabId: opt(ID), text: opt(text(MAX_SENT_TEXT)), attachments: opt(list(PATH, 100)), selected: opt(PATH), fromQueue: opt(bool), model: opt(text(100)), modelBy: opt(text(20)), modelCls: opt(text(40)), planNote: opt(text(MAX_PLAN_NOTE)) })]);
+  }, [obj({ tabId: opt(ID), text: opt(text(MAX_SENT_TEXT)), attachments: opt(list(PATH, 100)), selected: opt(PATH), fromQueue: opt(bool), model: opt(text(100)), modelBy: opt(text(20)), modelCls: opt(text(40)), planNote: opt(text(MAX_PLAN_NOTE)), teamUp: opt(bool) })]);
   // A cheaper model for a small message, asked before it goes (model-pick.js): whether to ask, what the
   // message usually takes on the tab's model and on Haiku, and the card's words. files: how many are attached.
   ipcMain.handle('tab:model-suggest', (_e, { tabId, text: typed, files, ultracode }) => d.usagePlan.suggestModel(tabId, typed, { files: Number.isInteger(files) ? files : 0, ultracode: ultracode === true }),
