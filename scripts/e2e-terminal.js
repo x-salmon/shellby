@@ -93,7 +93,8 @@ function cli(cwd, ...args) {
   const name = path.basename(repo);
 
   const app = spawn(require('electron') /* its binary, on any platform */, [ROOT, `--remote-debugging-port=${PORT}`],
-    { stdio: 'ignore', env: { ...process.env, SHELLBY_USER_DATA: profile, SHELLBY_HOOK_PORT: String(HOOK_PORT) } });
+    // The fake CLI: with no Claude Code on the runner (macOS), the panel would open on the welcome screen.
+    { stdio: 'ignore', env: { ...process.env, SHELLBY_USER_DATA: profile, SHELLBY_HOOK_PORT: String(HOOK_PORT), SHELLBY_FAKE_CLAUDE: path.join(ROOT, 'test', 'fixtures', 'fake-claude.js') } });
   let fails = 0;
   const check = (ok, label, detail = '') => { console.log(`${ok ? 'PASS' : 'FAIL'}  ${label}${!ok && detail ? `\n      ${String(detail).replace(/\n/g, '\n      ')}` : ''}`); if (!ok) fails++; };
   let panel = null;

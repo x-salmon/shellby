@@ -170,11 +170,15 @@ const targets = async () => { try { return await (await fetch(`http://127.0.0.1:
 
     // 5. Closed and brought back.
     const tabId = await ev('SB.activeTab().id');
-    await wait(500); // History writes what it holds every moment or so
+    // History lists it once its turn has ended; closed before then, there's nothing to bring back.
+    await until(`(SB.state.sessions || []).some(s => s.id === ${JSON.stringify(tabId)})`);
     await ev(`SB.closeTab(${JSON.stringify(tabId)}, { quiet: true })`);
-    await wait(800);
+    await until(`!SB.state.tabs.has(${JSON.stringify(tabId)}) && SB.hasClosed()`);
     await ev('SB.reopenClosed()');
-    check(await until(`SB.activeTab()?.id === ${JSON.stringify(tabId)} && SB.activeTab().el.querySelectorAll('.ultra-card').length === 2`), 'brought back, both cards are there');
+    const back = await until(`SB.activeTab()?.id === ${JSON.stringify(tabId)} && SB.activeTab().el.querySelectorAll('.ultra-card').length === 2`);
+    // What came back instead, so a failure on a runner says why.
+    const seen = back ? '' : await ev(`JSON.stringify({ active: SB.activeTab()?.id === ${JSON.stringify(tabId)}, open: SB.state.tabs.has(${JSON.stringify(tabId)}), listed: (SB.state.sessions || []).some(s => s.id === ${JSON.stringify(tabId)}), cards: [...(SB.activeTab()?.el.querySelectorAll('.ultra-card') || [])].map(c => c.className), toast: document.getElementById('toast')?.textContent || null })`);
+    check(back, `brought back, both cards are there${seen ? ` (${seen})` : ''}`);
     check(await ev("[...SB.activeTab().el.querySelectorAll('.ultra-card')].map(c => c.className.match(/status-\\w+/)[0]).join() === 'status-completed,status-stopped'"), 'each as it ended');
     check(await ev("SB.$('ultraChip').getAttribute('aria-pressed') === 'false'"), 'and Ultracode starts off again');
     panel.close();
