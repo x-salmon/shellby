@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.107.0: Conversations on your other computers, and Team up
+
+### New
+- **A Plan button in the chat's header**, beside the file manager, opens the Plan straight away. Before, the only ways in were Ctrl+Shift+L or the file manager's third tab.
+- **Conversations on your other computers do what they do here.** In a folder on another computer, each turn now gets its diff, Undo and step checkpoints. The branch chip, Push and the secret scan before a push all work there, and your tests and checks run on that computer (asked once per project, like here).
+- **Connectors reach your other computers too, with the key kept here.** A conversation over there reaches your connectors gateway through ssh, back to this PC, which adds the gateway's key on the way. The key never leaves this PC.
+- **Safe mode and Claude Code's newer options over there.** Shellby asks the Claude Code on each computer what it supports, and uses the newer options (safe mode, a fallback model, live replies) where it can.
+- **Your other computers' repositories on Projects, Sprint and Pages.** Their branches, pull requests and to-do progress show up beside this PC's. A computer that's off keeps showing what it had last time instead of holding up the list.
+- **Team up.** A new chip under the box, beside Engineer and Ultracode. Press it and Claude splits your next message into parts that helper conversations do at the same time, each in its own copy. It shows you the parts first and starts nothing until you pick Start them, then waits for the helpers, brings their work back together and tells you what each one did. It's for one message, then it turns itself off.
+- **Codex, Gemini CLI and OpenCode beside the + for a new tab.** The ▾ next to + (or a right-click on +) opens a new conversation on Claude Code or on any of them. One that isn't installed says so, and pressing it copies its install command, with how to sign in after. Before, the only way in was Ctrl+K.
+
+### Fixed
+- Removing an MCP server no longer fails with "Unknown server." The Lean list only offers Remove on servers you added, and a plugin's server or a claude.ai connector says where to remove it instead.
+- A page's Ask Claude no longer starts in a folder on another computer when that's the project you had open: a page with no project of its own runs on this PC, where its data and your repos are.
+- Long page asks, like Let Claude build my sprint with several projects, are no longer cut off partway through.
+- The Sprint page no longer shows up as a greyed-out tile on your phone's Pages shelf.
+- **The Plan beside the chat fills in again.** Claude Code stopped giving newer models their to-do list unless asked, so the steps never appeared. Shellby now asks for it in every conversation, unless you've set `CLAUDE_CODE_ENABLE_TODO_TOOLS` yourself.
+
+### Changed
+- When a page asks Claude for something, its card shows the prompt in a box you can edit before pressing Ask Claude, so you decide exactly what's sent.
+- **In a narrow panel, the chips under the box are icons only**, so the hints beside them fit on a line or two. Hover over one for what it does.
+
 ## 0.106.0: Your whole day, on every computer
 
 ### New
