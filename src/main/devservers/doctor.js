@@ -103,7 +103,10 @@ function lsofListeners(lsofText) {
 const NEVER_STOP = new Set([
   'system', 'system idle process', 'svchost.exe', 'lsass.exe', 'services.exe', 'wininit.exe', 'winlogon.exe', 'csrss.exe',
   'smss.exe', 'explorer.exe', 'dwm.exe', 'spoolsv.exe', 'searchindexer.exe', 'msmpeng.exe', 'shellby.exe', 'electron.exe',
-  'launchd', 'kernel_task', 'windowserver', 'controlcenter', 'rapportd', 'sharingd', 'mdnsresponder', 'shellby', 'electron',
+  // A Mac's and Linux's own, should one hold a port: the system, the session, the desktop, Shellby
+  'launchd', 'kernel_task', 'windowserver', 'controlcenter', 'rapportd', 'sharingd', 'mdnsresponder',
+  'systemd', 'init', 'systemd-resolved', 'sshd', 'cupsd', 'avahi-daemon', 'dbus-daemon', 'gnome-shell',
+  'kwin_x11', 'kwin_wayland', 'xorg', 'xwayland', 'pipewire', 'shellby', 'electron',
 ]);
 
 /** May "Stop it" be offered for this program? name: its lower-case exe ("node.exe"). */

@@ -1,19 +1,25 @@
 # Shellby on Linux
 
-Shellby is being ported to Linux (x64 and arm64), from the same code as the Windows
-and Mac apps. It isn't released for Linux yet. This page says how each piece works
-there, what's done, and what's left. [MAC.md](MAC.md) is the same page for the Mac.
+Shellby runs on Linux (x64 and arm64), from the same code as the Windows and Mac
+apps. This page covers what's different on Linux, how each Windows-only piece was
+carried over, and what's still left. [MAC.md](MAC.md) is the same page for the Mac.
 
-## Two decisions
+## Three decisions
 
 - **Shellby is an X11 app on Linux.** The crab's windows move themselves, sit under
   or over other apps, and let clicks through around him. Wayland lets an app do none
   of that, so on a Wayland desktop Shellby runs under XWayland
-  (`--ozone-platform=x11`). The packaged launcher passes the switch. A run started
-  any other way restarts itself once with it (`src/main/linux-display.js`) before it
-  takes the single-instance lock.
-- **It ships as an AppImage** (x64 and arm64), the Linux format electron-updater
-  updates by itself. deb, rpm and tar.gz may follow.
+  (`--ozone-platform=x11`). The launcher, the .desktop files and the autostart entry
+  pass the switch. A run started any other way restarts itself once with it
+  (`src/main/linux-display.js`), before it takes the single-instance lock.
+- **It ships as a .deb and an AppImage.** The .deb installs electron-builder's
+  AppArmor profile, which Ubuntu 24.04+ needs before Chromium's sandbox can start.
+  The AppImage runs anywhere and updates itself, but can't carry that profile, so on
+  such a kernel its runtime starts it with `--no-sandbox` (Settings, the log and
+  Report a problem say so, and why). It uses electron-builder's static AppImage
+  runtime (`toolsets.appimage`), which needs no libfuse2.
+- **Linux is its own third case.** "Not Windows" isn't "a Mac": code that differs by
+  OS says which of the three it means (`src/main/platform.js`).
 
 ## What XWayland can't do
 
@@ -22,30 +28,31 @@ default on Ubuntu and Fedora) the crab walks, climbs, sits on the desktop and ca
 picked up, but perching and noticing a game mostly miss native Wayland apps, which
 include most GNOME apps and browsers. On an X11 desktop everything works.
 
-## Where the port is
+## How each part works on Linux
 
-| Area | Linux | Status |
+| Area | Windows | Linux |
 |---|---|---|
-| Which OS | `src/main/platform.js`: `IS_WIN`, `IS_MAC`, `IS_LINUX`, `osName()`. A branch whose else is Windows or Mac code is a bug on Linux | Done |
-| X11, always | `linux-display.js` restarts a Wayland run under XWayland | Done |
-| The native layer | `desktop/native-linux.js`, behind native-windows' names (the facade picks it). Windows in `x11-windows.js`, over `xcb.js` (libxcb through koffi: a failed request is a null answer, where Xlib's default error handler would end the process) | Done; checked on Xvfb, not yet under a window manager |
-| Processes | `/proc/<pid>/stat` for start times, `/proc/<pid>/exe` for names (dev servers left running from before are found again) | Done |
-| Lock the screen | `loginctl lock-session`, then `xdg-screensaver lock` | Done |
-| Open in VS Code | `code`, `code-insiders`, `cursor`, `codium` on PATH, then snap and flatpak installs, started directly | Done |
-| Folders in another case | Linux disks care about case, so `/A` and `/a` are two folders. Tests ask the disk (`test/helpers/case-blind.js`), not the OS | Done |
-| Click-through | Electron's `forward` doesn't exist on Linux, so `desktop/mouse-through.js` polls the cursor while a window ignores the mouse and hands the page the moves it would have had | Done; checked on Xvfb |
-| Desktop layer, perching, on top | His windows are `focusable: false`, which Electron makes override-redirect on X11: the window manager never manages them and ignores requests about them. So they're stacked directly (`ConfigureWindow`) against each app's frame: just above the desktop's icons (or the very bottom), just above the frame he's perched on, or over every app. A light watch puts him back when the window manager raises something over him, and leaves other apps' menus and tooltips alone | Done; checked under Openbox. GNOME (Mutter, XWayland) and KDE still to try |
-| Units | X reports physical pixels; `desktop/units.js` divides by the one scale factor | Done |
-| Tray | Linux trays (StatusNotifierItem) don't say they were clicked: the menu is set beforehand, "Show Shellby" first, and rebuilt every 15 s. Stock GNOME shows none without the AppIndicator extension | Done |
-| Open at login | `~/.config/autostart/shellby.desktop`, pointing at the AppImage | Done |
-| `shellby://`, the app menu | An AppImage writes its own `~/.local/share/applications/shellby.desktop` (and icon), rewritten when it moves, and claims the link with `xdg-mime` | Done |
-| Screen locked, session ending | Electron says neither on Linux: `linux-session.js` listens to logind (`gdbus monitor`) and says `lock-screen` / `unlock-screen` on powerMonitor, and marks a shutdown as no crash | Done; parsing checked against real gdbus output |
-| Secrets | `safeStorage` uses the keyring (libsecret, KWallet). With none, Electron 45 says encryption isn't available, so nothing is saved in plain text and the panel says why | Checked: no code needed |
-| Notifications | Plain ones: the themed look is Windows' toast XML | Done |
-| Terminal, ssh, the `shellby` command, Health | Linux paths and tools in place of the Windows ones | To do |
-| Panel wording and Windows-only controls | `body.os-linux`, a Linux word table | To do |
-| Packaging, updates, releases | AppImage, `latest-linux*.yml`, release-guard | To do |
-| CI | `linux`: the unit tests. Packaging and `e2e-linux` (under Xvfb) to come | Started |
+| The native layer | `native-windows.js` (user32 through koffi) | `native-linux.js` behind the same names: processes from `/proc`; windows in `x11-windows.js` over `xcb.js`, a small libxcb client. XCB, not Xlib: a failed request is a null answer, where Xlib's default error handler ends the process |
+| His windows | Owned by the desktop's window | `focusable: false` makes them override-redirect, so the window manager never manages them and ignores requests about them. They're stacked directly (`ConfigureWindow`) against each app's frame: just above the desktop's icons (or the bottom), just above the frame he's on, or over every app, with a light watch that puts him back and leaves other apps' menus alone |
+| Click-through | Electron's `forward` | Linux has no `forward`, so a click-through window heard nothing and he couldn't be picked up again. `desktop/mouse-through.js` polls the cursor while a window ignores the mouse and hands the page the moves it would have had |
+| Perching | Win32 window list | `_NET_CLIENT_LIST_STACKING`, frames from `_NET_FRAME_EXTENTS` (less a GTK app's shadow), state from `_NET_WM_STATE`, workspaces from `_NET_WM_DESKTOP` |
+| Pixels | Physical, converted by Electron | Physical, divided by the screen's one scale factor (`desktop/units.js`) |
+| Tray | Click and right-click | A StatusNotifierItem says neither: the menu is set beforehand, "Show Shellby" first, and rebuilt every 15 s. Stock GNOME needs the AppIndicator extension |
+| Open at login, links, app menu | The registry | `.desktop` files Shellby writes (`linux-desktop.js`): XDG autostart, and for an AppImage its own launcher, icon and `shellby://` handler, rewritten when it moves |
+| Screen locked, session ending | Electron's events | logind's, through `gdbus monitor` (`linux-session.js`), said as powerMonitor's `lock-screen` / `unlock-screen`; a shutdown is marked as no crash |
+| Lock the screen | `LockWorkStation` | `loginctl lock-session`, then `xdg-screensaver lock` |
+| Secrets | Windows' data protection | The keyring (libsecret, KWallet). With none, Electron says it can't encrypt, so nothing is saved in plain text |
+| Temp files | A temp folder per user | `/tmp` is everyone's: files shared with Claude Code (status line, hooks marker) go in `$XDG_RUNTIME_DIR` (`platform.sharedTmp()`), terminal scripts in a private folder that's checked before use |
+| Continue in terminal | Windows Terminal | The Mac's self-deleting script, opened in your terminal: `$TERMINAL`, `xdg-terminal-exec`, Ptyxis, GNOME Terminal, Konsole and more in turn |
+| ssh | Windows' OpenSSH and its service | `/usr/bin/ssh` and the session's agent (`SSH_AUTH_SOCK`). Passphrases are asked in the panel through a bash helper (its own `/dev/tcp`, no curl), as on a Mac |
+| The `shellby` command | User PATH in the registry | `~/.local/share/Shellby/bin`, on PATH through a marked line in `~/.profile` |
+| PATH | The user's | A menu launch adopts your login shell's (nvm, `~/.local/bin`), as on a Mac |
+| Open in VS Code | `code.cmd` | `code`, `code-insiders`, `cursor`, `codium` on PATH, then snap and flatpak installs |
+| Health | PowerShell, LHM | Processes from `ps` (Linux's session processes protected), the system disk and `/home`, nvidia-smi from PATH |
+| Ending a task | Job objects | `posix-job.js`, as on a Mac. Your browser or editor is kept when it's installed for the system; a test's headless browser under `~/.cache` or `node_modules` is still ended |
+| Dev servers | netstat, PowerShell | `/proc/net/tcp` and each socket's owner in `/proc/<pid>/fd` (`devservers/proc-ports.js`) |
+| Updates | NSIS | The AppImage updates itself (staged, like Windows); a .deb or any other copy doesn't, and the panel says so |
+| Words | "this PC", "Windows" | "this computer", "Linux", "your keyring", "your terminal", in the panel's and the tray's own text |
 
 ## Not on Linux (yet)
 
@@ -54,8 +61,23 @@ Hidden rather than shown broken (`.win-only`, hidden by `body.os-linux`):
 - **Holding up a shutdown** while work is at risk. Linux asks for an inhibitor
   *before* a shutdown (logind), where Windows asks each app at the time.
 - **Temperatures and fans, startup apps** in Health, **OpenRGB**, **Developer clutter**.
+  Temperatures are readable on Linux (`/sys/class/hwmon`), unlike a Mac: a good next step.
 - **Push-to-talk** dictation (no system recognizer), **Typing along**.
-- **Who has the microphone**: Windows' registry list; PipeWire could say.
+- **Who has the microphone** (Windows' registry list; PipeWire could say).
+- **Now playing** (MPRIS could say).
+
+## Building
+
+```bash
+npm ci
+npm run dist:linux        # AppImage and .deb for x64 and arm64 (the arm64 build needs koffi's arm64 part beside it, as release.yml adds)
+npx electron-builder --linux AppImage --x64    # just the one
+node scripts/smoke.js dist/Shellby-x.y.z-x86_64.AppImage   # does it start (in a temp home)
+```
+
+Never start a packaged build by hand to try it: it ignores `SHELLBY_USER_DATA`, so
+it's a real install, with your real profile and, for an AppImage, your app menu and
+`shellby://` handler. `scripts/smoke.js` gives it a home of its own.
 
 ## Developing on Linux
 
@@ -66,24 +88,25 @@ npm test
 npm run dev:crab
 ```
 
-`npm run setup` warns when Electron's sandbox can't start: Ubuntu 24.04 and later
-block the user namespaces it needs, so the dev copy's `chrome-sandbox` needs to be
-setuid root (setup prints the two commands). It also warns when there's no X display.
-Transparent windows need a compositing window manager: on a bare one (i3, Openbox
-without picom) the crab draws on a black box, and the log says so.
+- `npm run setup` warns when Electron's sandbox can't start (Ubuntu 24.04+ blocks the
+  user namespaces it needs, so the dev copy's `chrome-sandbox` needs to be setuid
+  root: setup prints the two commands), and when there's no X display.
+- Transparent windows need a compositor: on a bare window manager (i3, Openbox
+  without picom) the crab sits on a black box, and the log says so.
+- Unit tests never touch your desktop: `npm test` drops `DISPLAY`. The X11 tests run
+  on a display you name: `Xvfb :77 & SHELLBY_TEST_DISPLAY=:77 npm test -- test/xcb.test.js`.
+- The e2e checks run under Xvfb with no window manager: `xvfb-run -a npm run e2e:ci`.
+- Inside Electron, memory libxcb hands out belongs to Chromium's allocator, so it's
+  freed with the process's own `free` (`koffi.load(null)`), never glibc's by name:
+  that aborts at once. Plain node can't show the difference: only the real app does.
 
-Override-redirect also means the window manager never moves, constrains or
-focuses his windows, keeps them off the taskbar and on every workspace, and his
-frame-by-frame moves go straight to the X server.
+## CI
 
-Unit tests never touch your desktop: `npm test` drops `DISPLAY`. The X11 tests run
-on a display you name, an Xvfb of their own:
-
-```bash
-Xvfb :77 & SHELLBY_TEST_DISPLAY=:77 npm test -- test/xcb.test.js
-```
-
-Inside Electron, memory libxcb hands out belongs to Chromium's allocator, so it's
-freed with the process's own `free` (`koffi.load(null)`), never glibc's by name:
-that aborts at once with "free(): invalid size". Plain node can't show the
-difference, so only a run of the real app catches it.
+- **linux:** the unit tests, the X11 layer against Xvfb, and the AppImage built and
+  started (`scripts/smoke.js`).
+- **e2e-linux:** the UI suite under Xvfb, in three shards, report-only
+  (`continue-on-error`) until it's green there, as e2e-mac is.
+- **Release:** the `linux` job builds both packages for both architectures onto the
+  draft, starts their rollout, and uploads `SHA256SUMS-linux.txt` and provenance;
+  `release-guard.js` won't publish without them (`LINUX_BUILT`). See
+  [SIGNING.md](SIGNING.md#linux).

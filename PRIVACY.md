@@ -4,6 +4,11 @@
 
 Shellby is a desktop app that runs on your PC. It has **no servers, no accounts of its own, no telemetry and no analytics**. Nobody behind Shellby, including its author, receives anything about you or how you use it, except a crash report you choose to send, and, if you publicly sponsor Shellby on GitHub, your GitHub username, to sign your 🏮 Patron proof (both below).
 
+> **On a Mac and Linux.** This page was written for Windows. Where it says *encrypted
+> by Windows*, a Mac uses its Keychain, and Linux your desktop's keyring (GNOME Keyring,
+> KWallet). With no keyring running, Shellby doesn't save secrets at all rather than keep
+> them in plain text, and says so where you'd enter one.
+
 What Shellby does do is talk to a few services on your behalf: GitHub to check for updates, and others only when you use a feature that needs them. This page lists every one, what goes to it, and how to turn it off.
 
 ## Automatic, for everyone

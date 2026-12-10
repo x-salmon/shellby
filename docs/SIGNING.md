@@ -149,3 +149,18 @@ membership ($99 a year). The certificate lasts five years. The hardened
 runtime's exceptions are in `packaging/mac/entitlements.plist`, and the reasons
 macOS shows when it asks for the microphone, speech recognition and Music are in
 `package.json` (`build.mac.extendInfo`).
+
+## Linux
+
+Linux has no OS code signing for an AppImage or a .deb, so nothing warns or blocks
+on first run, and there's nothing to set up. A download is checked two ways instead:
+
+- **Checksums.** The release's `SHA256SUMS-linux.txt` lists every AppImage and .deb:
+  `sha256sum -c --ignore-missing SHA256SUMS-linux.txt`.
+- **Build provenance.** The linux job attests them with this run's identity
+  (`Shellby-x.y.z-linux.intoto.jsonl` on the release):
+  `gh attestation verify Shellby-x.y.z-x86_64.AppImage -R x-salmon/shellby`.
+
+An APT repository with a signed key (so `apt upgrade` updates the .deb) would be
+the next step; until then a .deb updates from a new download, and the AppImage
+updates itself.

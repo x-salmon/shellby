@@ -147,6 +147,9 @@ function checkCiRuns(runs, sha, jobs = []) {
 const RED = new Set(['failure', 'timed_out']);
 // A job that passed, or that its `if:` skipped.
 const PASSED = new Set(['success', 'skipped']);
+// Jobs that only report (continue-on-error in ci.yml): Linux's UI checks, until
+// they're green there. Their red never decides a release.
+const REPORT_ONLY = /^e2e on Linux /;
 
 /**
  * Whether every job has passed, the run's own result aside (it can still be
@@ -154,7 +157,7 @@ const PASSED = new Set(['success', 'skipped']);
  * jobs at all proves nothing.
  */
 function gatingJobsPassed(jobs) {
-  const gating = (jobs || []).filter(Boolean);
+  const gating = (jobs || []).filter(j => j && !REPORT_ONLY.test(j.name || ''));
   return gating.length > 0 && gating.every(j => j.status === 'completed' && PASSED.has(j.conclusion));
 }
 

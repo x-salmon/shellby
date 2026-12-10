@@ -1,6 +1,6 @@
 # Shellby
 
-A Windows and macOS desktop app for Claude Code, with a pixel hermit crab who does the work:
+A Windows, macOS and Linux desktop app for Claude Code, with a pixel hermit crab who does the work:
 Electron, plain JS, no renderer framework. The rules for contributors are in
 [CONTRIBUTING.md](CONTRIBUTING.md). Every script, the e2e checks and a map of the
 code are in [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md). Read those before working
@@ -16,7 +16,7 @@ npm test -- test/x.test.js   # one file: not `node --test`, which leaves its tem
 npm run e2e:ci      # the real app over CDP; `npm run e2e:ci -- queue voice` runs only those
 ```
 
-CI runs all four on `windows-latest`, and on `macos-latest`: the unit tests, the packaged app starting (`mac`) and the UI checks (`e2e-mac`), which gate merges and releases as on Windows. How each Windows piece works on a Mac is in [docs/MAC.md](docs/MAC.md); Windows-only code goes behind `process.platform`, and a unit test of Windows-only behaviour skips elsewhere. `npm test` needs no Electron binary, but the
+CI runs all four on `windows-latest`, and on `macos-latest` and `ubuntu-latest`: the unit tests, the packaged app starting (`mac`, `linux`) and the UI checks (`e2e-mac`, `e2e-linux`). The Mac's gate merges and releases as on Windows; Linux's only report for now. How each Windows piece works on a Mac and on Linux is in [docs/MAC.md](docs/MAC.md) and [docs/LINUX.md](docs/LINUX.md); OS-specific code says which of the three it means (`src/main/platform.js`: "not Windows" isn't "a Mac"), and a unit test of one OS's behaviour skips elsewhere or names its platform. `npm test` needs no Electron binary, but the
 e2e scripts do: run `node node_modules/electron/install.js` first.
 
 ## Project skills
@@ -96,6 +96,18 @@ one lands under "Changed" word for word.
 - **The mic reads as a call** on a dev PC with Discord or a game open, and he goes
   silent. e2e that expects speech or sound pins it off:
   `shellby.dev.life({ what: 'call', on: false })` (needs `SHELLBY_MOTION_TEST=1`).
+- **A packaged build ignores `SHELLBY_USER_DATA`.** Started by hand it's a real install:
+  it writes your real profile and, on Linux, your app-menu entry and `shellby://`
+  handler. Check one with `scripts/smoke.js`, which gives it a temp `HOME` (and XDG
+  folders), never by running it directly.
+- **Linux's `/tmp` is everyone's.** A fixed name of Shellby's there can be taken first
+  by another user (a planted link, a folder of theirs). Files shared with Claude
+  Code go in `platform.sharedTmp()` (the session's `$XDG_RUNTIME_DIR`); anything
+  else in a `mkdtemp` folder.
+- **Electron's allocator isn't glibc's.** Inside Electron, memory a C library hands
+  out belongs to Chromium's allocator: free it with the process's own `free`
+  (`koffi.load(null)`), never `libc.so.6`'s, which aborts. Plain node can't show
+  the difference: only the real app does.
 - **Electron 44's clipboard is async and W3C-style.** `readImage`, `writeImage` and
   `availableFormats` are gone, and `writeText` returns a promise. Check
   `node_modules/electron/electron.d.ts` before using an Electron API from memory.

@@ -10,6 +10,13 @@
 
 </div>
 
+> **On a Mac and Linux.** These pages were written for Windows. Where they say *encrypted
+> by Windows*, a Mac uses its Keychain, and Linux your desktop's keyring (GNOME Keyring,
+> KWallet). With no keyring running, Shellby doesn't save secrets at all rather than keep
+> them in plain text, and says so where you'd enter one. On Linux the AppImage on Ubuntu
+> 24.04+ runs without Chromium's renderer sandbox (Settings says so); the .deb keeps it.
+
+
 > [!IMPORTANT]
 > **Found a security problem? Please don't open a public issue.**
 > Use GitHub's private reporting: **[Report a vulnerability →](https://github.com/x-salmon/shellby/security/advisories/new)**. You'll get a reply within a week.

@@ -58,7 +58,7 @@ npm run dist:mac                      # both, then a DMG and zip for each archit
 ## CI
 
 - **mac** (in CI): the unit tests on macOS, the dictation helper compiled, the app
-  packaged, and `scripts/mac-smoke.js` checking the packaged app starts.
+  packaged, and `scripts/smoke.js` checking the packaged app starts.
 - **e2e-mac**: the whole UI suite on macOS, in three shards. A red shard blocks
   a merge and a release, as on Windows.
 - **Release**: the `mac` job builds and uploads the DMGs, zips and
