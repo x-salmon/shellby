@@ -183,3 +183,21 @@ test('a clean repo is not scanned at all, and a scan that throws is shrugged off
     assert.equal(q.secrets, undefined);
   } finally { r.done(); }
 });
+
+test('a folder on another computer is scanned by git over there', async () => {
+  const wt = require('../src/main/worktrees/git');
+  const anchor = path.join(os.tmpdir(), 'shellby-anchor-not-a-repo');
+  const calls = [];
+  const key = 'AKIA' + 'ABCDEFGHIJKLMNOP';
+  wt.setRemote({
+    placeOf: dir => (dir === anchor ? { host: 'box', dir: '~/app' } : null),
+    git: async (place, args) => { calls.push({ place, args }); return { ok: true, out: `diff --git a/k.js b/k.js\n+++ b/k.js\n@@ -0,0 +1 @@\n+const k = '${key}';\n` }; },
+  });
+  try {
+    const r = await scan.outgoing(anchor);
+    assert.equal(r.ok, true);
+    assert.equal(r.findings.length, 1);
+    assert.equal(calls[0].place.host, 'box');
+    assert.ok(calls[0].args.includes('log') && calls[0].args.includes('--no-ext-diff'));
+  } finally { wt.setRemote(null); }
+});

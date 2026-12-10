@@ -17,6 +17,7 @@ const track = require('../pages/sprint-track');
 const branches = require('../projects/branches');
 const { git } = require('../leaving');
 const { headBranch } = require('../gitinfo');
+const worktrees = require('../worktrees');
 const crabtools = require('../crabtools');
 const { parseSchedule } = require('../selfaware');
 
@@ -174,9 +175,11 @@ function wireSprint(d) {
     soon = setTimeout(run, ms);
   }
 
-  function onTodos(_tabId, s, tab) {
+  async function onTodos(_tabId, s, tab) {
     const cwd = tab?.session?.cwd;
-    const b = cwd ? headBranch(cwd) : null;
+    // On another computer, git there says which branch (worktrees/git.js, over ssh).
+    const there = cwd && worktrees.placeOf(cwd);
+    const b = !cwd ? null : there ? tab.worktree?.branch || await worktrees.branchOf(cwd) : headBranch(cwd);
     if (!b || !s || !(s.total > 0)) return;
     todos.delete(b.toLowerCase());
     todos.set(b.toLowerCase(), { done: Number(s.done) || 0, total: Number(s.total) || 0, at: Date.now() });

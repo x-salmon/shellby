@@ -102,6 +102,9 @@ function registerViewerIpc(ipcMain, d) {
     return f.error ? { inside: false } : locate(f.cwd, target);
   }, [ID, PATH]);
   ipcMain.handle('viewer:branch', async (_e, tabId) => {
+    // A folder on another computer: git there says (worktrees/git.js goes over ssh).
+    const cwd = d.isStr(tabId) ? d.manager.tabs.get(tabId)?.session?.cwd : null;
+    if (cwd && d.remoteService?.placeOf(cwd)) return { branch: await require('../worktrees').branchOf(cwd) };
     const f = folderOf(tabId);
     return { branch: f.error ? null : await branchOf(f.cwd) };
   }, [ID]);

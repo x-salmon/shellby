@@ -222,7 +222,11 @@ function registerRepoIpc(ipcMain, d) {
   const repoOf = async tabId => {
     const tab = d.isStr(tabId) ? d.manager.tabs.get(tabId) : null;
     if (tab?.worktree) return worktreeOf(tabId)?.root || null;
-    const root = await changes.rootOf(tab?.session?.cwd || d.config.get('cwd'));
+    const cwd = tab?.session?.cwd || d.config.get('cwd');
+    // A folder on another computer: its stand-in, when git there says it's in a repository
+    // (every git call on it goes over ssh, worktrees/git.js).
+    if (worktrees.placeOf(cwd)) return (await worktrees.git(cwd, ['rev-parse', '--is-inside-work-tree'], { timeout: 15000 })).ok ? cwd : null;
+    const root = await changes.rootOf(cwd);
     const home = path.resolve(d.worktreeHome()).toLowerCase() + path.sep;
     return root && !(path.resolve(root) + path.sep).toLowerCase().startsWith(home) ? root : null;
   };
@@ -297,7 +301,8 @@ ${r.detail}` });
       Promise.all(copiesOf(root).map(async c => ({ ...c, s: await worktrees.status(c.w) }))),
     ]);
     const waiting = copies.filter(c => c.s.ok && (c.s.ahead || c.s.uncommitted));
-    return { ...s, root, name: path.basename(root), copies: waiting.length, copiesBusy: waiting.filter(c => c.busy).length };
+    const place = worktrees.placeOf(root);
+    return { ...s, root, name: place ? path.posix.basename(place.dir) : path.basename(root), copies: waiting.length, copiesBusy: waiting.filter(c => c.busy).length };
   }, [opt(ID), opt(obj())]); // no tab: the folder Shellby is working in
   ipcMain.handle('repo:push', async (_e, tabId) => {
     const root = await repoOf(tabId);
