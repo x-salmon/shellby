@@ -52,6 +52,7 @@ class TimeTracker {
    *   known() -> [{ key, name }]                 projects Shellby has seen (streaks, stickers)
    *   claudeAt() -> { dirs: [dir], names: [folder name] }  where Claude is working right now
    *   resolve(dir) -> Promise<{ root, name } | null>        the project a folder belongs to
+   *   commits?(key, fromMs, toMs) -> Promise<[{ at, subject, body? }]> | null  a project's commits read elsewhere (another computer's, timetrack/remote.js); null reads them here
    *   device?() -> this PC's id (progression/xp.js), so its own share of the synced hours isn't counted twice
    *   conversations?(day) -> [{ id, title, home, asks: [{ at, text }], until }]  what you asked Claude that day, and where
    *   draft?() -> runClaudeOnce-shaped runner for daywrite.js, or null when nothing can write
@@ -163,7 +164,13 @@ class TimeTracker {
 
   // The name a project goes by until you rename it: its known name, else its folder.
   nameOf(key) {
-    return tt.projectOf(this.state, key)?.name || this.deps.known().find(p => p.key === key)?.name || folderName(key);
+    return tt.projectOf(this.state, key)?.name || this.deps.known().find(p => p.key === key)?.name || this.resolvedName(key) || folderName(key);
+  }
+
+  // The name resolve() gave a project, "app (host)" for one on another computer: its stand-in folder's name says nothing.
+  resolvedName(key) {
+    for (const r of this.resolved.values()) if (r.key === key && r.name) return r.name;
+    return null;
   }
 
   rank() {
@@ -298,7 +305,8 @@ class TimeTracker {
         const id = `${key}|${range.from}|${range.to}`;
         const hit = this.commitCache.get(id);
         if (hit && this.now() - hit.at < COMMITS_TTL_MS) { out[key] = hit.list; continue; }
-        const list = await gitinfo.commitsBetween(key, fromMs, toMs).catch(() => []);
+        // A folder on another computer is read over ssh (timetrack/remote.js); the rest here.
+        const list = await Promise.resolve(this.deps.commits?.(key, fromMs, toMs) || gitinfo.commitsBetween(key, fromMs, toMs)).catch(() => []);
         if (this.commitCache.size > 200) this.commitCache.clear();
         this.commitCache.set(id, { at: this.now(), list });
         out[key] = list;
@@ -475,7 +483,7 @@ class TimeTracker {
         const base = `g:${c.at}`;
         const n = (seen.get(base) || 0) + 1;
         seen.set(base, n);
-        return { id: n > 1 ? `${base}-${n}` : base, at: c.at, subject: c.subject };
+        return { id: n > 1 ? `${base}-${n}` : base, at: c.at, subject: c.subject, ...(c.body ? { body: c.body } : {}) };
       });
       const draft = Object.prototype.hasOwnProperty.call(drafts, p.key) ? drafts[p.key] : null;
       return {

@@ -9,6 +9,8 @@
   const { dur } = F;
   const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
   const ADD_MINUTES = [15, 30, 45, 60, 90, 120, 180, 240, 300, 360, 480];
+  const NOTE_MAX = 2000;     // timetrack/index.js NOTE_MAX
+  const NOTE_ROWS_MAX = 14;  // past this a line's box scrolls
 
   const longDay = day => F.dateOf(day).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
   // A project's mark: one of five colours for the month's busiest, else a quiet one. Always beside its name.
@@ -88,6 +90,7 @@
           type: 'button', class: 'btn ghost slim-btn', text: 'Edit', 'aria-label': `Edit the draft for ${l.name}`,
           onclick: () => {
             note.value = l.draft.text;
+            note.dispatchEvent(new Event('input')); // grows to fit the draft
             box.replaceWith(note);
             note.focus();
             // Left as it was, it's still Shellby's draft (only a change makes it yours): the box comes back.
@@ -99,11 +102,15 @@
   }
 
   function line(l, { colours, act }) {
-    const note = h('input', {
-      class: 'field tm-note', value: l.note, maxlength: '200',
+    // A line a thing done: as tall as what's in it, up to NOTE_ROWS_MAX.
+    const note = /** @type {HTMLTextAreaElement} */ (h('textarea', {
+      class: 'field tm-note', text: l.note || '', maxlength: String(NOTE_MAX), rows: '1', spellcheck: 'true',
       placeholder: l.commits.length ? l.commits.map(c => c.subject).slice(0, 3).join('; ') : 'What it was for',
       'aria-label': `What the time on ${l.name} was for`, dataset: { focus: `note:${l.key}` },
-    });
+    }));
+    const fit = () => { note.rows = Math.min(NOTE_ROWS_MAX, Math.max(1, note.value.split('\n').length)); };
+    fit();
+    note.addEventListener('input', fit);
     note.addEventListener('change', () => act.note(l.key, note.value.trim()));
     const drafted = !l.note && !!l.draft;
     const guess = !l.tracked && !l.manual && l.estimate ? l.estimate : 0;

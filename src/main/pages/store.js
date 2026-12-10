@@ -35,7 +35,7 @@ const MAX_GONE = 200;
 const ok = extra => ({ ok: true, ...extra });
 const no = error => ({ ok: false, error });
 const { whoOf } = format;
-const { stateOf, WHERE, DATA_WHERE, num } = require('./state-of');
+const { stateOf, WHERE, DATA_WHERE, num } = require('./page-state');
 
 function readJson(file, fallback) {
   try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return fallback; }

@@ -68,6 +68,9 @@ async function pullsOf(gh, remote) {
     const list = await gh.get(`/repos/${remote}/pulls?state=all&sort=updated&direction=desc&per_page=50`);
     const map = new Map();
     for (const p of Array.isArray(list) ? list : []) {
+      // Only the repo's own branches: anyone can open a PR from a fork's branch
+      // named like yours, and it mustn't move your items or mark them merged.
+      if (String(p?.head?.repo?.full_name || '').toLowerCase() !== remote.toLowerCase()) continue;
       const pr = track.prOf(p);
       if (pr?.branch && !map.has(pr.branch.toLowerCase())) map.set(pr.branch.toLowerCase(), pr);
     }

@@ -89,7 +89,7 @@ const pngFile = (w, h) => `await new Promise(r => { const c = document.createEle
     check((await attached()).length === 1, 'a pathless non-picture is ignored');
 
     // 6. A screenshot on its own: a prompt and a tab title of its own.
-    await ev("SB.send('')");
+    await ev("(t => { const i = SB.$('input'); i.value = t; i.dispatchEvent(new Event('input')); return SB.send(undefined, { now: true }); })(\"\")");
     check(await until("[...SB.activeTab().el.querySelectorAll('.msg')].some(e => e.textContent.includes('Take a look at the attached screenshot.'))"), 'a screenshot alone gets its own prompt');
     check(await ev('SB.activeTab().title') === 'Screenshot', `the tab is titled "Screenshot" (${await ev('SB.activeTab().title')})`);
     await until('!SB.activeTab().busy');
@@ -107,7 +107,7 @@ const pngFile = (w, h) => `await new Promise(r => { const c = document.createEle
     // 9. A screenshot a tool hands Claude shows under that step, saved apart from the history.
     await ev('SB.newTab()');
     await wait(500);
-    await ev("SB.send('snapshot')");
+    await ev("(t => { const i = SB.$('input'); i.value = t; i.dispatchEvent(new Event('input')); return SB.send(undefined, { now: true }); })(\"snapshot\")");
     check(await until("(SB.activeTab().el.querySelector('.tool + .tool-pics .tool-pic img')?.src || '').startsWith('data:image/png')"), 'a tool\'s screenshot shows under its step');
     check(await ev("!(SB.activeTab().el.querySelector('.tool .t-result')?.textContent || '').includes('[image]')"), '...in place of the "[image]" in its text');
     const tabDirs = (() => { try { return fs.readdirSync(path.join(userData, 'tool-pictures')); } catch { return []; } })();
@@ -121,7 +121,7 @@ const pngFile = (w, h) => `await new Promise(r => { const c = document.createEle
     fs.writeFileSync(`${drawn}.src`, fs.readFileSync(shot));
     await ev('SB.newTab()');
     await wait(500);
-    await ev(`SB.send(${JSON.stringify(`drawpic ${drawn}`)})`);
+    await ev(`(t => { const i = SB.$('input'); i.value = t; i.dispatchEvent(new Event('input')); return SB.send(undefined, { now: true }); })(${JSON.stringify(`drawpic ${drawn}`)})`);
     check(await until("(SB.activeTab().el.querySelector('.tool + .tool-pics .tool-pic img')?.src || '').startsWith('data:image/png')"), 'a picture Claude wrote shows on its step');
   } catch (e) {
     check(false, e.message);

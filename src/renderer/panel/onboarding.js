@@ -122,7 +122,7 @@
         signedIn
           ? (s.warning ? h('span', { class: 'warn', text: s.warning }) : signedInAs(s))
           : 'With your Claude account, in the browser, or with an Anthropic API key, which is billed per token. Shellby never sees your Claude sign-in.',
-        installed ? [h('button', { class: 'btn primary', type: 'button', onclick: async () => { await api.claudeLogin(); SB.toast('Finish signing in in the window that opened. Shellby notices when you’re done.', { ms: 6000 }); } }, 'Sign in'),
+        installed ? [h('button', { class: 'btn primary', type: 'button', onclick: async () => { const r = await api.claudeLogin(); if (r) SB.signInStarted(r.url); else SB.toast('Claude Code not found.'); } }, 'Sign in'),
           h('button', { class: 'btn ghost', type: 'button', id: 'onboardKeyBtn', 'aria-expanded': String(keyOpen), 'aria-controls': 'onboardKeyForm', onclick: toggleKeyForm }, 'Use an API key'),
           recheck()] : null),
     );

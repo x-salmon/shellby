@@ -135,7 +135,10 @@ function cli(cwd, ...args) {
     // ---- and on the project's page
     await ev("SB.setView('projects')");
     await until(`[...document.querySelectorAll('#pjProjects .pj-row-name b')].some(b => b.textContent === ${JSON.stringify(name)})`);
-    check(await until("[...document.querySelectorAll('#pjProjects .pj-chip')].some(c => c.textContent === '1 to do')"), 'the row shows "1 to do"');
+    const chipShown = await until("[...document.querySelectorAll('#pjProjects .pj-chip')].some(c => c.textContent === '1 to do')");
+    // What the page had instead, so a failure on a runner says why.
+    const pageState = chipShown ? '' : await ev("(async () => JSON.stringify({ view: SB.state.view, rows: [...document.querySelectorAll('#pjProjects .pj-row-name b')].map(b => b.textContent), chips: [...document.querySelectorAll('#pjProjects .pj-chip')].map(c => c.textContent), listed: ((await SB.api.listProjects().catch(e => ({ error: String(e) })))?.projects || []).map(p => ({ name: p.name, todos: p.todos ?? p.next ?? null, root: p.local?.[0]?.root })) }))()");
+    check(chipShown, `the row shows "1 to do"${pageState ? ` (${pageState})` : ''}`);
     const key = await ev('(async () => (await SB.api.listProjects()).projects.find(p => p.local[0]?.root.toLowerCase() === ' + JSON.stringify(repo.toLowerCase()) + ').key)()');
     // The key is a Windows path for a repo with no remote: quoted, never spliced in.
     await ev(`[...document.querySelectorAll('#pjProjects .pj-row')].find(b => b.dataset.keep === 'row:' + ${JSON.stringify(key)}).click()`);

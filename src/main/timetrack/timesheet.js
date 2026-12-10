@@ -18,7 +18,7 @@ function projectTable(p, currency) {
   const rows = p.days.filter(r => r.total).map(r => `
       <tr>
         <td class="date">${esc(longDate(r.day))}</td>
-        <td>${esc(lineText(r)) || '<span class="muted">Work on the project</span>'}${r.estimated ? ' <span class="tag">from commits</span>' : ''}</td>
+        <td class="line">${esc(lineText(r)) || '<span class="muted">Work on the project</span>'}${r.estimated ? ' <span class="tag">from commits</span>' : ''}</td>
         <td class="num">${hours(r.billed).toFixed(2)}</td>
       </tr>`).join('');
   const pay = p.billable && p.rate
@@ -67,6 +67,7 @@ function timesheetHtml(summary, { title = 'Timesheet', label = '', preparedBy = 
   tr { page-break-inside: avoid; }
   th { text-align: left; font-size: 8.5pt; text-transform: uppercase; letter-spacing: 0.06em; color: #4a5a6a; border-bottom: 1px solid #c9d2db; padding: 4px 6px; }
   td { padding: 5px 6px; border-bottom: 1px solid #edf1f4; vertical-align: top; }
+  .line { white-space: pre-line; }
   .date { width: 26%; white-space: nowrap; }
   .num { text-align: right; width: 16%; white-space: nowrap; font-variant-numeric: tabular-nums; }
   tfoot td { border-bottom: none; font-weight: 600; }

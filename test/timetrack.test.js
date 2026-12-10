@@ -25,7 +25,7 @@ test('anything read from disk comes back sane', () => {
     projects: { [SHELLBY.key]: { name: 'x'.repeat(100), rate: -5, client: 3, billable: undefined }, '': { name: 'nope' } },
     days: { nope: { a: 5 }, '2026-10-01': { [SHELLBY.key]: 90000, bad: -1, [RACK.key]: 'x' } },
     manual: { '2026-10-01': { [SHELLBY.key]: 0, [RACK.key]: -600 } },
-    notes: { '2026-10-01': { [SHELLBY.key]: 'Fixed\nthe build', [RACK.key]: '' } },
+    notes: { '2026-10-01': { [SHELLBY.key]: 'Fixed\r\nthe build\u0007 \n\n', [RACK.key]: '' } },
   });
   assert.equal(s.enabled, true);
   assert.equal(s.idleMinutes, tt.DEFAULTS.idleMinutes);
@@ -39,7 +39,7 @@ test('anything read from disk comes back sane', () => {
   assert.equal(s.projects[SHELLBY.key].billable, true);
   assert.deepEqual(s.days, { '2026-10-01': { [SHELLBY.key]: 24 * 3600 } });
   assert.deepEqual(s.manual, { '2026-10-01': { [RACK.key]: -600 } });
-  assert.deepEqual(s.notes, { '2026-10-01': { [SHELLBY.key]: 'Fixed the build' } });
+  assert.deepEqual(s.notes, { '2026-10-01': { [SHELLBY.key]: 'Fixed\nthe build' } }, 'a note keeps its lines (a bullet each), never blank ones or control characters');
   assert.deepEqual(tt.normalize(null).days, {});
   assert.equal(tt.normalize(null).enabled, false, 'off until you turn it on');
 });

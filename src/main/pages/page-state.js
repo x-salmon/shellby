@@ -1,6 +1,7 @@
-// A page's state.json, read back (pages/store.js writes it): every field checked
-// again, since a page's folder is as untrusted as what wrote it. Pure.
-'use strict';
+// A page's state.json, read back (pages/store.js): on or off, what you agreed
+// to, its versions' log, how it syncs and whether it just came from another PC.
+// Everything is checked again, since a page's folder is as untrusted as what
+// wrote it. Pure. test/pages-store.test.js, test/sync-pages.test.js.
 const { LIMITS } = require('./limits');
 const format = require('./format');
 
@@ -79,4 +80,4 @@ function stateOf(raw) {
   };
 }
 
-module.exports = { stateOf, versionOf, syncOf, arrivedOf, WHERE, DATA_WHERE, num };
+module.exports = { stateOf, WHERE, DATA_WHERE, num };

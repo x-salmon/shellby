@@ -226,7 +226,7 @@ function registerProgressIpc(ipcMain, d) {
   ipcMain.handle('time:remove', (_e, key) => d.timeTracker.removeProject(timeKey(key)), [opt(text(32_767))]);
   ipcMain.handle('time:add', (_e, entry) => {
     const e = entry && typeof entry === 'object' ? entry : {};
-    return d.timeTracker.addTime({ key: timeKey(e.key), day: DAY.test(e.day) ? e.day : null, minutes: Number(e.minutes) || 0, note: typeof e.note === 'string' ? e.note.slice(0, 400) : undefined });
+    return d.timeTracker.addTime({ key: timeKey(e.key), day: DAY.test(e.day) ? e.day : null, minutes: Number(e.minutes) || 0, note: typeof e.note === 'string' ? e.note.slice(0, 4000) : undefined });
   }, [opt(obj())]);
   ipcMain.handle('time:add-folder', async () => {
     const r = await dialog.showOpenDialog(fromWindow(d.panel), { title: 'Which project folder should Shellby keep time for?', defaultPath: d.currentCwd(), properties: ['openDirectory'] });

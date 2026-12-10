@@ -165,6 +165,17 @@ test('the ticket comes from the branch name with the pattern in settings', () =>
   assert.equal(ticketPattern('(['), null);
 });
 
+test('the ticket setting takes only a prefix, a separator and digits, never a regex of its own', () => {
+  assert.equal(ticketPattern('[A-Z]+-\\d+').exec('feat/abc-12-x')[0], 'abc-12');
+  assert.equal(ticketPattern('ENG-\\d+|OPS_\\d+').exec('ops_7-fix')[0], 'ops_7');
+  assert.equal(ticketPattern('ENG').exec('eng482-cache')[0], 'eng482');
+  assert.equal(ticketPattern('ENG-\\d+').exec('xeng-4'), null, 'not the end of a longer word');
+  for (const evil of ['(a+)+$', '(a|aa)+b', '.*.*.*x', 'ENG-\\d+(\\d+)+', 'a|b|c|d|e|f']) assert.equal(ticketPattern(evil), null, evil);
+  const t = Date.now();
+  ticketPattern('[A-Z]+-\\d+').exec(`${'a'.repeat(50000)}!`);
+  assert.ok(Date.now() - t < 200, 'a long branch name never stalls it');
+});
+
 test('a failing build shows on the item with when it started, and clears when done', () => {
   const r = plan({ features: [item({ status: 'review' })], facts: facts(fact({ ahead: 1, pr: { number: 2, state: 'open' }, ci: { state: 'failing' } })), today: TODAY, now: NOW });
   assert.equal(r.features[0].ci, 'failing');
@@ -185,4 +196,13 @@ test('the morning routine follows the working days and time, and read-only mode 
   assert.equal(morningSchedule({ workDays: [0, 1, 2, 3, 4], morningTime: '07:30' }), 'weekly sun,mon,tue,wed,thu 07:30');
   assert.equal(morningSchedule({}), 'weekly mon,tue,wed,thu,fri 08:45');
   assert.match(morningPrompt('read'), /don’t change any work items/);
+});
+
+test("a pull request from someone's fork never stands for your branch of the same name", async () => {
+  const { pullsOf } = require('../src/main/wiring/sprint');
+  const pr = (number, repo, merged) => ({ number, state: 'closed', merged_at: merged ? '2026-12-01T00:00:00Z' : null, html_url: `https://github.com/me/app/pull/${number}`, head: { ref: 'feat-cache', sha: 'a'.repeat(40), repo: repo ? { full_name: repo } : null } });
+  const gh = { get: async () => [pr(9, 'stranger/app', true), pr(4, 'Me/App', false)] };
+  const map = await pullsOf(gh, 'me/app');
+  assert.equal(map.get('feat-cache').number, 4, "the fork's merged PR is skipped");
+  assert.equal((await pullsOf({ get: async () => [pr(9, null, true)] }, 'me/app')).size, 0, 'a PR whose fork was deleted is skipped too');
 });
