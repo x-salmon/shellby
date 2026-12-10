@@ -127,6 +127,8 @@ function probeScript() {
     '  echo "claude: $c"',
     '  echo "version: $(claude --version 2>/dev/null | head -n 1)"',
     '  echo "auth: $(claude auth status --json 2>/dev/null | tr -d \'\\n\')"',
+    // Its options, so the newer ones go to it only when it takes them (session/args.js OPTIONAL_FLAGS).
+    '  echo "help: $(claude --help 2>/dev/null | tr \'\\n\' \' \')"',
     'else',
     '  echo "claude:"',
     'fi',
@@ -154,6 +156,8 @@ function parseProbe(text) {
     email: typeof auth?.email === 'string' ? auth.email : null,
     authMethod: typeof auth?.authMethod === 'string' ? auth.authMethod : null,
     subscriptionType: typeof auth?.subscriptionType === 'string' ? auth.subscriptionType : null,
+    // Like claude/cli.js helpFlags; null when it wasn't asked (an older Shellby's check).
+    flags: get('help') ? [...new Set(get('help').match(/(?<![\w-])--[a-z][\w-]*/g) || [])].sort() : null,
     git: !!get('git'),
     curl: !!get('curl'),
   };

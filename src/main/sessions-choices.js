@@ -22,7 +22,7 @@ const choices = {
     const tab = this.tabs.get(tabId);
     if (!tab) return { ok: false, error: 'That conversation is closed.' };
     if (tab.session.busy) return { ok: false, error: 'Let Claude finish this turn (or stop it) first.' };
-    if (!this.supports('--safe-mode') || tab.session.remote?.()) return { ok: false, error: "This Claude Code can't start in safe mode. Update it, then try again." };
+    if (!tab.session.supportsHere('--safe-mode')) return { ok: false, error: "This Claude Code can't start in safe mode. Update it, then try again." };
     if (tab.session.safeMode === !!on) return { ok: true };
     tab.session.safeMode = !!on;
     if (tab.saved) this.history.update(tab.id, { safeMode: !!on });

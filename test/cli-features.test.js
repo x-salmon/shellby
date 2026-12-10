@@ -138,11 +138,29 @@ test('a conversation name is one line, cut short, and never empty', () => {
   assert.ok(!new ClaudeSession({ exe: 'x', cwd: '.', mode: 'ask', name: () => '  \n ' }).buildArgs().includes('--name'));
 });
 
-test('on another computer the newer flags stay here', () => {
+test('on another computer the newer flags stay here when it was never asked what it takes', () => {
   const s = new ClaudeSession({ exe: 'x', cwd: '.', mode: 'ask', chrome: true });
   s.remoteHost = 'box';
+  s.remoteFlags = [];
   const args = s.buildArgs();
   for (const f of OPTIONAL_FLAGS) assert.ok(!args.includes(f), f);
+});
+
+test('on another computer the newer flags go when Claude Code there lists them, never --chrome', () => {
+  const s = new ClaudeSession({ exe: 'x', cwd: '.', mode: 'ask', chrome: true, safeMode: true, supports: () => false });
+  s.remoteHost = 'box';
+  s.remoteFlags = [...OPTIONAL_FLAGS];
+  const args = s.buildArgs();
+  assert.ok(args.includes('--include-partial-messages'));
+  assert.ok(args.includes('--safe-mode'));
+  assert.ok(!args.includes('--chrome'));
+});
+
+test('before it starts, a remote conversation asks what that computer listed', () => {
+  const s = new ClaudeSession({ exe: 'x', cwd: '.', mode: 'ask', supports: () => true, remote: () => ({ host: 'box', flags: ['--safe-mode'] }) });
+  assert.equal(s.supportsHere('--safe-mode'), true);
+  assert.equal(s.supportsHere('--agent'), false);
+  assert.equal(new ClaudeSession({ exe: 'x', cwd: '.', mode: 'ask', supports: () => true }).supportsHere('--agent'), true);
 });
 
 test('helpFlags reads the flags out of --help, and nothing that only looks like one', () => {

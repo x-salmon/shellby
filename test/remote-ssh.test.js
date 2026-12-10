@@ -120,6 +120,8 @@ test('the probe reads what the other computer has', { skip: !bash && 'needs sh' 
   assert.equal(p.reached, true);
   assert.ok(p.claude?.endsWith('claude'), r.out);
   assert.equal(ssh.parseProbe('').reached, false);
+  assert.deepEqual(ssh.parseProbe('shellby-ok\nhelp: Options: --safe-mode  Start clean (see --bare)  -n, --name <n>').flags, ['--bare', '--name', '--safe-mode']);
+  assert.equal(ssh.parseProbe('shellby-ok\nclaude:').flags, null);
   const signedIn = ssh.parseProbe('shellby-ok\nclaude: /home/u/.local/bin/claude\nversion: 2.1.4 (Claude Code)\nauth: {"loggedIn":true,"email":"u@example.com","authMethod":"claude.ai","subscriptionType":"max"}\ngit: /usr/bin/git\ncurl:\n');
   assert.deepEqual([signedIn.version, signedIn.loggedIn, signedIn.email, signedIn.subscriptionType, signedIn.git, signedIn.curl], ['2.1.4', true, 'u@example.com', 'max', true, false]);
   assert.equal(ssh.parseProbe('shellby-ok\nclaude:\nauth: not json').loggedIn, false);

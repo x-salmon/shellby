@@ -365,7 +365,9 @@ function createRemoteService(deps) {
    */
   function launch(place) {
     const extra = askEnv ? configArgs : [...configArgs, '-o', 'BatchMode=yes'];
-    return { exe: sshCommand.exe, argsPrefix: sshCommand.prefix, host: place.host, dir: place.dir, env: askEnv || {}, extra };
+    // The options Claude Code there listed when it was last checked (ssh.js probeScript).
+    const flags = computer(place.host)?.check?.flags;
+    return { exe: sshCommand.exe, argsPrefix: sshCommand.prefix, host: place.host, dir: place.dir, env: askEnv || {}, extra, flags: Array.isArray(flags) ? flags : [] };
   }
 
   /**

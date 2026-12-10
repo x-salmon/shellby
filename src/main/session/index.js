@@ -233,13 +233,26 @@ class ClaudeSession extends Base {
   /** The CLI's path as it is now (exe may be a function: see the constructor). */
   exePath() { return typeof this.exe === 'function' ? this.exe() : this.exe; }
 
+  /**
+   * Whether the Claude Code this conversation runs on takes one of OPTIONAL_FLAGS:
+   * this PC's, or, on another computer, what that one listed when it was last
+   * checked (remote/service.js launch). Never --chrome there: it drives this PC's Chrome.
+   * @param {string} flag
+   */
+  supportsHere(flag) {
+    const there = this.remoteHost ? { flags: this.remoteFlags } : this.remote?.() || null;
+    if (!there) return !!this.supports?.(flag);
+    return flag !== '--chrome' && Array.isArray(there.flags) && there.flags.includes(flag);
+  }
+
   start() {
     if (this.proc) return;
     // The servers' definitions can hold tokens, so they go in a file of the
     // process's own rather than on its command line, and the file goes with it.
     // On another computer the config goes over stdin instead (remote/ssh.js MCP_FILE).
     const remote = this.remote?.() || null;
-    this.remoteHost = remote?.host || null; // before buildArgs(): the newer flags stay here
+    this.remoteHost = remote?.host || null; // before buildArgs(), with what Claude Code there takes
+    this.remoteFlags = remote && Array.isArray(remote.flags) ? remote.flags : [];
     // Never over ssh: a gateway's key stays on this PC.
     this.extraServers = remote || this.mcpConfig ? null : this.extraMcp() || null;
     const configFile = (this.mcpConfig || this.extraServers) && !remote ? writeConfig(this.fullMcpConfig()) : null;
