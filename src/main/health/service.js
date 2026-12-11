@@ -343,7 +343,7 @@ class HealthService {
     // By the exe it runs, not the name: another Shellby build (com.someone.shellby)
     // is just another app here, and Start with Windows doesn't control it.
     const exe = (this.deps.selfExe || process.execPath).toLowerCase();
-    if (item.command.toLowerCase().includes(exe)) return "That's Shellby: use Start with Windows in Settings.";
+    if (item.command.toLowerCase().includes(exe) || (process.env.APPIMAGE && item.command.includes(process.env.APPIMAGE))) return "That's Shellby: use Start with Windows in Settings.";
     if (item.switch) return null;
     if (/everyone/.test(item.location)) return 'Entries for everyone need an administrator. Switch it in Task Manager → Startup apps.';
     return "Windows has no on/off switch for this one.";
@@ -380,7 +380,7 @@ class HealthService {
     this.deps.stat('health-asked');
     // Always in Ask mode: the prompt carries registry text any installer can
     // write, so whatever Claude wants to run still needs your OK.
-    return this.deps.startTask(startup.startupPrompt(items), 'Health: startup apps', { mode: 'ask' });
+    return this.deps.startTask(startup.startupPrompt(items, process.platform), 'Health: startup apps', { mode: 'ask' });
   }
 
   onChange(change) {

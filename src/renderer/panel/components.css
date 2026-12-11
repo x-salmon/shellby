@@ -963,3 +963,6 @@ button.rq-title:hover, button.rq-title:focus-visible { color: var(--glass); text
 
 /* What a Mac doesn't have (shared/mac-ui.js puts .mac on the body). */
 .mac .win-only, .os-linux .win-only { display: none !important; }
+/* Windows and Linux both have it; a Mac doesn't (yet). */
+.mac .not-mac { display: none !important; }
+body:not(.os-linux) .linux-only { display: none !important; }

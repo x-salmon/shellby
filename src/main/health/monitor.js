@@ -135,7 +135,7 @@ class HealthMonitor extends EventEmitter {
       if (disks !== undefined) { this.disks = disks; this.disksAt = at; }
       const sample = this.compose(at, nvidia, this.lhm.data, this.sensors.readCpuLoad(), this.sensors.readMemory(), this.disks);
       this.sources = {
-        nvidia: !!nvidia, lhm: this.lhm.state, app: this.app,
+        nvidia: !!nvidia, lhm: this.lhm.state, app: this.app, os: this.sensors.readHwmon ? 'linux' : null,
         cpuTemp: sample.cpu.temp != null, gpuTemp: sample.gpus.some(g => g.temp != null),
         storage: sample.storage.length > 0, fans: sample.fans.length > 0, battery: !!sample.battery,
       };
@@ -155,6 +155,11 @@ class HealthMonitor extends EventEmitter {
    * the same snapshot shape, so nothing downstream has to care which answered.
    */
   async readSensorApp() {
+    if (this.sensors.readHwmon) {
+      const k = await this.sensors.readHwmon();
+      this.app = k && !k.error ? 'hwmon' : null;
+      return k && !k.error ? k : null;
+    }
     const lhm = await this.sensors.readLhm();
     if (lhm && !lhm.error) { this.app = 'lhm'; return lhm; }
     const hw = await this.sensors.readHwinfo?.();

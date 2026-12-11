@@ -213,15 +213,19 @@
     const s = view?.sample;
     const src = view?.sources || {};
     const g = s?.gpus?.[0];
-    const app = src.app === 'hwinfo' ? 'HWiNFO' : 'LibreHardwareMonitor';
-    const lhmText = { ok: `reading from ${app}`, auth: 'LibreHardwareMonitor wants a password', off: 'needs LibreHardwareMonitor', unknown: 'checking…' }[src.lhm] || 'checking…';
+    const linux = src.os === 'linux';
+    const app = linux ? 'the kernel' : src.app === 'hwinfo' ? 'HWiNFO' : 'LibreHardwareMonitor';
+    const lhmText = linux
+      ? ({ ok: 'reading from the kernel (hwmon)', unknown: 'checking…' }[src.lhm] || 'the kernel reports none here')
+      : ({ ok: `reading from ${app}`, auth: 'LibreHardwareMonitor wants a password', off: 'needs LibreHardwareMonitor', unknown: 'checking…' }[src.lhm] || 'checking…');
     const rows = [
-      [!!src.gpuTemp, 'GPU', g ? `${g.name} · via ${g.vendor === 'nvidia' && src.nvidia ? 'nvidia-smi' : app}` : 'no NVIDIA GPU found (AMD and Intel GPUs need LibreHardwareMonitor)'],
+      [!!src.gpuTemp, 'GPU', g ? `${g.name} · via ${g.vendor === 'nvidia' && src.nvidia ? 'nvidia-smi' : app}` : linux ? 'no GPU sensor found' : 'no NVIDIA GPU found (AMD and Intel GPUs need LibreHardwareMonitor)'],
       [src.cpuTemp ? true : src.lhm === 'unknown' ? null : false, 'CPU temperature', s?.cpu?.temp != null ? `${s.cpu.name || 'CPU'} · ${lhmText}` : lhmText],
       [src.storage ? true : null, 'Drive temperatures and fans', src.storage || src.fans ? `${plural(s.storage.length, 'drive')}, ${plural(s.fans.length, 'fan')} · ${lhmText}` : `none reported · ${lhmText}`],
-      [true, 'Memory, CPU load and drives', 'built into Windows'],
+      [true, 'Memory, CPU load and drives', linux ? 'built into Linux' : 'built into Windows'],
     ];
-    const needsSetup = !!(view?.sample && !src.cpuTemp);
+    // Linux has nothing to set up: what the kernel doesn't report isn't there.
+    const needsSetup = !linux && !!(view?.sample && !src.cpuTemp);
     const summary = !view?.sample ? '' : needsSetup ? 'CPU temperature needs setting up' : `reading from ${app}${src.nvidia ? ' and nvidia-smi' : ''}`;
     return { rows, needsSetup, summary };
   }

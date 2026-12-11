@@ -120,7 +120,8 @@ function vmMemory(processes) {
 // ------------------------------------------------------------------ locations
 
 /** The package manager caches worth measuring, as absolute paths. */
-function cacheLocations(env = process.env, home = os.homedir()) {
+function cacheLocations(env = process.env, home = os.homedir(), platform = process.platform) {
+  if (platform === 'linux') return linuxCacheLocations(env, home);
   const local = env.LOCALAPPDATA || path.join(home, 'AppData', 'Local');
   const app = env.APPDATA || path.join(home, 'AppData', 'Roaming');
   const defs = [
@@ -138,6 +139,30 @@ function cacheLocations(env = process.env, home = os.homedir()) {
     ['Puppeteer', path.join(home, '.cache', 'puppeteer')],
     ['uv', path.join(local, 'uv', 'cache')],
     ['Nuget (v2)', path.join(app, 'NuGet', 'v3-cache')],
+  ];
+  return defs.map(([name, dir]) => ({ name, dir }));
+}
+
+/** The same caches where Linux keeps them: ~/.cache (XDG) and the tools' own dot folders. */
+function linuxCacheLocations(env = process.env, home = os.homedir()) {
+  const cache = env.XDG_CACHE_HOME && path.isAbsolute(env.XDG_CACHE_HOME) ? env.XDG_CACHE_HOME : path.join(home, '.cache');
+  const data = env.XDG_DATA_HOME && path.isAbsolute(env.XDG_DATA_HOME) ? env.XDG_DATA_HOME : path.join(home, '.local', 'share');
+  const defs = [
+    ['npm', path.join(home, '.npm', '_cacache')],
+    ['pnpm', path.join(data, 'pnpm', 'store')],
+    ['Yarn', path.join(cache, 'yarn')],
+    ['pip', path.join(cache, 'pip')],
+    ['Cargo', path.join(home, '.cargo', 'registry')],
+    ['Go modules', path.join(home, 'go', 'pkg', 'mod')],
+    ['NuGet', path.join(home, '.nuget', 'packages')],
+    ['Gradle', path.join(home, '.gradle', 'caches')],
+    ['Maven', path.join(home, '.m2', 'repository')],
+    ['Electron', path.join(cache, 'electron')],
+    ['electron-builder', path.join(cache, 'electron-builder')],
+    ['Playwright', path.join(cache, 'ms-playwright')],
+    ['Puppeteer', path.join(cache, 'puppeteer')],
+    ['uv', path.join(cache, 'uv')],
+    ['Hugging Face', path.join(cache, 'huggingface')],
   ];
   return defs.map(([name, dir]) => ({ name, dir }));
 }
@@ -259,7 +284,7 @@ function createSpaceProbe({ platform = process.platform, env = process.env, home
   }
 
   async function readCaches() {
-    const locs = cacheLocations(env, home);
+    const locs = cacheLocations(env, home, platform);
     const sizes = await Promise.all(locs.map(async loc => {
       try { if (!(await fs.promises.stat(loc.dir)).isDirectory()) return null; } catch { return null; }
       const { bytes, files, partial } = await dirSize(loc.dir, { now });
@@ -336,7 +361,7 @@ function topSources(snap, limit = 4) {
 function spacePrompt(snap) {
   if (!snap) return null;
   const gb = b => `${(b / GB).toFixed(1)} GB`;
-  const lines = [`On this PC, about ${gb(snap.reclaimable)} looks reclaimable from developer tooling.`, ''];
+  const lines = [`On this ${process.platform === 'linux' ? 'computer' : 'PC'}, about ${gb(snap.reclaimable)} looks reclaimable from developer tooling.`, ''];
   if (snap.docker) {
     lines.push(`Docker reports ${gb(snap.docker.size)} in use, ${gb(snap.docker.reclaimable)} of it reclaimable:`);
     for (const r of snap.docker.rows) lines.push(`- ${r.type}: ${r.count} items, ${gb(r.size)}, ${gb(r.reclaimable)} reclaimable`);

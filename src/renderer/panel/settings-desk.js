@@ -67,7 +67,7 @@
       done = true;
       renderRgb(v);
       if (v.noWinget) {
-        SB.toast("winget isn't on this PC, so here's OpenRGB's site to download it from.", { ms: 6000 });
+        SB.toast(document.body.classList.contains('os-linux') ? "Flatpak isn't on this computer, so here's OpenRGB's site: your distro may have it too." : "winget isn't on this PC, so here's OpenRGB's site to download it from.", { ms: 6000 });
         api.openExternal('https://openrgb.org/');
       }
     } catch {

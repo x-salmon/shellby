@@ -240,3 +240,14 @@ test('the space prompt lists everything found and asks for nothing to be run', (
   assert.match(p, /Don't run anything, prune anything or delete anything/);
   assert.equal(spacePrompt(null), null);
 });
+
+test('cacheLocations on Linux: ~/.cache (or XDG_CACHE_HOME) and the tools\' own dot folders', () => {
+  const { cacheLocations } = require('../src/main/health/space');
+  const locs = cacheLocations({ XDG_CACHE_HOME: '/c' }, '/h', 'linux');
+  const at = name => locs.find(l => l.name === name)?.dir;
+  assert.equal(at('npm'), '/h/.npm/_cacache');
+  assert.equal(at('pip'), '/c/pip');
+  assert.equal(at('Cargo'), '/h/.cargo/registry');
+  assert.ok(!locs.some(l => /AppData/.test(l.dir)));
+  assert.equal(cacheLocations({ XDG_CACHE_HOME: 'relative' }, '/h', 'linux').find(l => l.name === 'pip').dir, '/h/.cache/pip', 'a relative XDG path is ignored, as the spec says');
+});

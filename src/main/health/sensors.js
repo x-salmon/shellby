@@ -304,8 +304,12 @@ function createSensors({ platform = process.platform } = {}) {
     // HWiNFO, through Remote Sensor Monitor, for the people who run that
     // instead. Same snapshot shape, so the monitor can't tell them apart.
     async readHwinfo() {
+      if (platform !== 'win32') return null;
       return require('./hwinfo').read(hwinfoPort);
     },
+
+    // Linux: the kernel's own sensors (hwmon.js), no helper app needed.
+    readHwmon: platform === 'linux' ? async () => require('./hwmon').read() : null,
 
     setHwinfoPort(p) { hwinfoPort = p; },
     get hwinfoPort() { return hwinfoPort; },

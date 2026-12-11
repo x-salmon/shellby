@@ -107,17 +107,18 @@
       </div>
     </section>
 
-    <section class="hl-block win-only">
+    <section class="hl-block not-mac">
       <h3 class="hl-h">Starts with Windows</h3>
       <p class="hl-startup-sum" id="hlStartupSum">Reading the startup list…</p>
       <ul class="hl-startup" id="hlStartup"></ul>
       <div class="row wrap">
         <button type="button" class="btn" id="hlAskStartup" disabled>Ask Shellby which ones I need</button>
       </div>
-      <p class="hl-fine">Switching one off works like Task Manager: the app stays installed and you can switch it back on here. Entries for everyone need an administrator, so those stay locked. The task Shellby starts only reports back.</p>
+      <p class="hl-fine win-only">Switching one off works like Task Manager: the app stays installed and you can switch it back on here. Entries for everyone need an administrator, so those stay locked. The task Shellby starts only reports back.</p>
+      <p class="hl-fine linux-only">Switching one off writes a small file in your ~/.config/autostart, as your desktop's own startup settings do: the app stays installed, nothing in /etc changes, and you can switch it back on here. The task Shellby starts only reports back.</p>
     </section>
 
-    <details class="hl-block hl-fold win-only" id="hlSensorsFold">
+    <details class="hl-block hl-fold not-mac" id="hlSensorsFold">
       <summary><span class="hl-h">Sensors</span><span class="hl-fold-sum" id="hlSensorsSum"></span></summary>
       <ul class="hl-sources" id="hlSources"></ul>
       <div class="hl-setup" id="hlSetup" hidden>
