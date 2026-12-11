@@ -102,7 +102,7 @@ const out = s => process.stdout.write(`${s}\n`);
 const err = s => process.stderr.write(`${s}\n`);
 
 // Shellby's own folder for it (src/main/platform.js sharedTmp): on Linux the session's runtime folder.
-const tmpDir = () => (process.platform === 'linux' ? [process.env.TMPDIR, process.env.XDG_RUNTIME_DIR].find(p => p && p.startsWith('/')) || '/tmp' : os.tmpdir());
+const tmpDir = () => (process.platform === 'linux' ? [process.env.TMPDIR, process.env.XDG_RUNTIME_DIR].find(p => p && p.startsWith('/')) || `/tmp/shellby-${process.getuid?.() ?? 0}` : os.tmpdir());
 const markerPath = () => path.join(tmpDir(), `shellby-hooks-${PORT}`);
 
 /**

@@ -150,10 +150,17 @@ test('sayMenu relabels a whole menu, submenus too, and never touches the origina
 test('sharedTmp is the folder Claude Code\'s shell finds too, private to you on Linux', () => {
   assert.equal(P.sharedTmp({ XDG_RUNTIME_DIR: '/run/user/1000' }, 'linux'), '/run/user/1000');
   assert.equal(P.sharedTmp({ TMPDIR: '/home/me/tmp', XDG_RUNTIME_DIR: '/run/user/1000' }, 'linux'), '/home/me/tmp', 'TMPDIR first, as the shell has it');
-  assert.equal(P.sharedTmp({ XDG_RUNTIME_DIR: 'relative' }, 'linux'), '/tmp');
+  const made = [];
+  const mine = { mkdirSync: d => made.push(d), lstatSync: () => ({ isDirectory: () => true, isSymbolicLink: () => false, uid: process.getuid?.() ?? 0, mode: 0o40700 }), mkdtempSync: () => '/tmp/shellby-fresh' };
+  assert.equal(P.sharedTmp({ XDG_RUNTIME_DIR: 'relative' }, 'linux', mine), `/tmp/shellby-${process.getuid?.() ?? 0}`, 'a private folder of yours, never bare /tmp');
+  assert.equal(made.length, 1);
+  const planted = { ...mine, mkdirSync: () => { throw Object.assign(new Error('x'), { code: 'EEXIST' }); }, lstatSync: () => ({ isDirectory: () => false, isSymbolicLink: () => true, uid: 4242, mode: 0o120777 }) };
+  assert.equal(P.sharedTmp({}, 'linux', planted), '/tmp/shellby-fresh', 'someone else\'s link there: a fresh private folder instead');
+  const theirs = { ...planted, lstatSync: () => ({ isDirectory: () => true, isSymbolicLink: () => false, uid: 4242, mode: 0o40777 }) };
+  assert.equal(P.sharedTmp({}, 'linux', theirs), '/tmp/shellby-fresh', 'someone else\'s folder: not used');
   assert.equal(P.sharedTmp({}, 'darwin'), require('os').tmpdir(), 'a Mac\'s is per user already');
   const { COMMAND } = require('../src/main/statusline');
-  assert.match(COMMAND, /\$\{TEMP:-\$\{TMPDIR:-\$\{XDG_RUNTIME_DIR:-\/tmp\}\}\}/, 'the status line looks where Shellby writes');
+  assert.match(COMMAND, /\$\{TEMP:-\$\{TMPDIR:-\$\{XDG_RUNTIME_DIR:-\/tmp\/shellby-\$UID\}\}\}/, 'the status line looks where Shellby writes');
 });
 
 test('managed settings are where Claude Code reads them on each OS', () => {

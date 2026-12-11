@@ -6,7 +6,7 @@
 port="${SHELLBY_PORT:-47913}"
 # Shellby leaves this marker while it's listening. Without it, skip instantly:
 # on Windows a refused localhost connection would otherwise cost ~1 s per hook.
-marker="${TEMP:-${TMPDIR:-${XDG_RUNTIME_DIR:-/tmp}}}/shellby-hooks-$port"
+marker="${TEMP:-${TMPDIR:-${XDG_RUNTIME_DIR:-/tmp/shellby-$UID}}}/shellby-hooks-$port"
 [ -f "$marker" ] || exit 0
 # Shellby touches it every minute, so one older than two was left by a crash:
 # skip just the same. A find that can't run (some other find.exe first on

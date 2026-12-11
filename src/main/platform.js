@@ -68,16 +68,29 @@ function sayMenu(items, platform = process.platform) {
 
 /**
  * The temp folder Shellby shares with Claude Code's status line and the plugin's
- * hooks: the same one their shell finds with ${TEMP:-${TMPDIR:-${XDG_RUNTIME_DIR:-/tmp}}}.
+ * hooks: the same one their shell finds with ${TEMP:-${TMPDIR:-${XDG_RUNTIME_DIR:-/tmp/shellby-$UID}}}.
  * Windows and a Mac have one per user already. Linux's /tmp is everyone's, where
  * a name of Shellby's could be taken first by someone else (a planted link, a
  * folder of theirs), so it's the session's own runtime folder there, which
  * every process of yours inherits and only you can reach.
  */
-function sharedTmp(env = process.env, platform = process.platform) {
+function sharedTmp(env = process.env, platform = process.platform, fsm = fs) {
   if (platform !== 'linux') return os.tmpdir();
   const abs = p => (p && p.startsWith('/') ? p : null);
-  return abs(env.TMPDIR) || abs(env.XDG_RUNTIME_DIR) || '/tmp';
+  const set = abs(env.TMPDIR) || abs(env.XDG_RUNTIME_DIR);
+  if (set) return set;
+  // No session folder (no logind: a container, a bare SSH): a folder of yours in
+  // /tmp, the one the shell names /tmp/shellby-$UID. Made private and checked;
+  // when someone else got there first, a fresh private folder instead, which the
+  // status line and hooks then don't find, rather than one another user controls.
+  const uid = typeof process.getuid === 'function' ? process.getuid() : 0;
+  const dir = `/tmp/shellby-${uid}`;
+  try {
+    try { fsm.mkdirSync(dir, { mode: 0o700 }); } catch (e) { if (e.code !== 'EEXIST') throw e; }
+    const st = fsm.lstatSync(dir);
+    if (st.isDirectory() && !st.isSymbolicLink() && st.uid === uid && (st.mode & 0o077) === 0) return dir;
+  } catch { /* fall through */ }
+  return fsm.mkdtempSync(require('path').join(os.tmpdir(), 'shellby-'));
 }
 
 /** Where Claude Code reads an organisation's managed settings on each OS (they override yours). */
