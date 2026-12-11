@@ -386,7 +386,9 @@ const targets = async () => { try { return await (await fetch(`http://127.0.0.1:
     for (let i = 0; i < 2; i++) await ev('SB.splitPane()');
     await wait(400);
     const nCols = await ev('SB.state.grid.length');
-    check(nCols === Math.min(4, Math.max(2, fitCols)), `Split keeps adding columns while there's room (${nCols}, room for ${fitCols})`);
+    // Short of room in the window, a Split widens the window when the screen has room
+    // (pane-room.js), so a big screen can take more than the window held before.
+    check(nCols >= Math.min(4, Math.max(2, fitCols)) && nCols <= 4, `Split keeps adding columns while there's room (${nCols}, room for ${fitCols} before the window grew)`);
     check(await ev(`[...document.querySelectorAll('.pane')].every(p => p.getBoundingClientRect().width >= ${280 - 1})`), 'and every pane is still 280 px wide or more');
 
     // ...and on a screen too small for another, it says so instead.

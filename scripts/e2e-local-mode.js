@@ -94,7 +94,7 @@ function ollama() {
     // Running, nothing installed: the setup card, with a recommendation for this PC
     check(await until("!document.getElementById('localSetupCard').hidden", 15000), 'with Ollama running and no models, the setup card shows');
     check(/Now a model/.test(await text('localSetupTitle')), `...asking for a model ("${await text('localSetupTitle')}")`);
-    check(/For this (PC|Mac):/.test(await text('localSetupText')) && (await text('localSetupText')).includes(QUICK), `...recommending ${QUICK} among others ("${await text('localSetupText')}")`);
+    check(/For this (PC|Mac|computer):/.test(await text('localSetupText')) && (await text('localSetupText')).includes(QUICK), `...recommending ${QUICK} among others ("${await text('localSetupText')}")`);
     check(await ev("document.querySelector('#localPreset [data-preset=\"custom\"]').getAttribute('aria-checked') === 'true'"), 'settings saved before presets read as Custom');
     await shot('local-mode-setup.png');
 

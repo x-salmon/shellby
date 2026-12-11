@@ -133,7 +133,7 @@ async function target(suffix, tries = 40) {
     check(await ev("document.querySelector('#toolTabs [data-kind=\"mod\"] .n').textContent") === '1', 'the Mods chip counts it');
     check(await until(`!!${row}`), 'its row is drawn');
     await ev(`${row}.querySelector('.tool-toggle').click()`);
-    check(await until(`/Runs programs on your PC/.test(${row}?.querySelector('.mod-report')?.textContent || '')`, 60000), 'opened, it says "Runs programs on your PC" (from claude plugin validate)');
+    check(await until(`/Runs programs on your (PC|Mac|computer)/.test(${row}?.querySelector('.mod-report')?.textContent || '')`, 60000), 'opened, it says "Runs programs on your PC" (from claude plugin validate)');
     check(await ev(`/tool\\.call/.test(${row}.querySelector('.mod-report')?.textContent || '')`), 'and names the hooks');
     await panel.shoot(out);
 
@@ -148,7 +148,7 @@ async function target(suffix, tries = 40) {
     check(!!d, 'Turn on opens the confirm window');
     if (d) {
       check(d.title === `Turn on the mod ${MOD}?`, 'it names the mod');
-      check(/⚠ Runs programs on your PC/.test(d.detail), 'it lists what the mod reaches for, worst marked');
+      check(/⚠ Runs programs on your (PC|Mac|computer)/.test(d.detail), 'it lists what the mod reaches for, worst marked');
       check(d.danger && d.focused === 'Cancel', 'it is red, and Cancel is the default');
       check(/can't show everything/.test(d.note), "it doesn't promise the mod is safe");
     }

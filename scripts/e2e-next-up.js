@@ -130,7 +130,7 @@ async function cdp(url) {
     await ev(`${rowOf('Write the release notes')}.querySelector('.bl-more').click()`);
     check(await until("!document.getElementById('blMenu').hidden"), '⋯ opens the item\'s menu');
     await ev("[...document.querySelectorAll('#blMenu .menu-item')].find(b => b.textContent.includes('Tick off')).click()");
-    check(await until(`!${rowOf('Write the release notes')}`), 'Tick off takes it off the list');
+    check(await until(`!${rowOf('Write the release notes')}`), `Tick off takes it off the list (${await ev("document.getElementById('toast').textContent")})`);
     check(/## Done\n- \[x\] Write the release notes \(\d{4}-\d\d-\d\d\)\n$/.test(tasksFile()), 'and under ## Done in the file, dated');
 
     // ---- Commit it: tasks.md and nothing else

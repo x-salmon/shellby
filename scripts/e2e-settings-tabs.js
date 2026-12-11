@@ -103,8 +103,8 @@ const LAST = Object.keys(AREAS).at(-1);
       await panel.ev(`document.getElementById('setTab-${area}').click()`);
       await wait(300);
       const got = await shown(panel);
-      // Desk lighting (OpenRGB) is Windows-only, hidden on a Mac (docs/MAC.md).
-      const want = process.platform === 'win32' ? navs : navs.filter(n => n !== 'Desk lighting');
+      // Desk lighting (OpenRGB) is on Windows and Linux, hidden on a Mac (docs/MAC.md).
+      const want = process.platform !== 'darwin' ? navs : navs.filter(n => n !== 'Desk lighting');
       check(JSON.stringify(got) === JSON.stringify(want), `${area} shows ${want.join(', ')} (got ${JSON.stringify(got)})`);
       await shot(panel, `area-${area}`);
     }

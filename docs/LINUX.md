@@ -54,17 +54,41 @@ include most GNOME apps and browsers. On an X11 desktop everything works.
 | Updates | NSIS | The AppImage updates itself (staged, like Windows); a .deb or any other copy doesn't, and the panel says so |
 | Words | "this PC", "Windows" | "this computer", "Linux", "your keyring", "your terminal", in the panel's and the tray's own text |
 
-## Not on Linux (yet)
+## The pieces that were Windows-only
 
-Hidden rather than shown broken (`.win-only`, hidden by `body.os-linux`):
-
-- **Holding up a shutdown** while work is at risk. Linux asks for an inhibitor
-  *before* a shutdown (logind), where Windows asks each app at the time.
-- **Temperatures and fans, startup apps** in Health, **OpenRGB**, **Developer clutter**.
-  Temperatures are readable on Linux (`/sys/class/hwmon`), unlike a Mac: a good next step.
-- **Push-to-talk** dictation (no system recognizer), **Typing along**.
-- **Who has the microphone** (Windows' registry list; PipeWire could say).
-- **Now playing** (MPRIS could say).
+- **Holding up a shutdown** (`src/main/linux-inhibit.js`): while work is at risk,
+  Shellby keeps a logind *block* inhibitor with the reason, re-checked every 15 s.
+  GNOME's and KDE's log out and shut down dialogs list it and let you go anyway.
+  It's held by `systemd-inhibit … cat` on a pipe Shellby holds, so it can't outlive
+  him. polkit grants it to the desktop's own user; an ssh session is refused, and
+  then he stops asking.
+- **Temperatures and fans** (`src/main/health/hwmon.js`): the kernel's own
+  `/sys/class/hwmon` (CPU package, AMD/Intel/nouveau GPUs, NVMe and SATA drives,
+  fans) and `/sys/class/power_supply` (battery). No helper app; nvidia-smi still
+  reads an NVIDIA card.
+- **Starts at login** (`src/main/health/startup-linux.js`): the XDG autostart
+  entries, yours and everyone's. Switching one of everyone's off writes a
+  `Hidden=true` file of yours with the same name (the XDG rule); switching it back
+  removes only that file. Nothing in `/etc` is touched, no password asked.
+- **Developer clutter**: Docker as everywhere, and the caches where Linux keeps
+  them (`~/.cache`, `~/.npm`, `~/.cargo`…).
+- **Desk lighting**: OpenRGB from PATH (the distro's) or Flathub's, started with
+  its SDK server; "install it for me" uses `flatpak install --user` (no root).
+  Reaching USB and motherboard lighting needs OpenRGB's udev rules once, which is
+  an administrator's job: the install dialog says so.
+- **Push-to-talk dictation** (`src/main/dictation-linux.js`): Linux has no speech
+  recognizer of its own, so it's whisper.cpp (`sudo apt install whisper.cpp`) and a
+  model (`ggml-base.en.bin`, ~140 MB, in `~/.local/share/whisper.cpp/models` or
+  `SHELLBY_WHISPER_MODEL`), recording with `pw-record` (or `arecord`). Offline: the
+  audio never leaves the computer. Switching it on without them says what to install.
+- **Typing along** (`src/main/keystrokes.js`): the X server's keymap, read 40 times
+  a second; a key that was down and isn't counts once. Never which key, and no
+  hook in any other app. Under Wayland it hears only while an X11 app is in front.
+- **Who has the microphone** (`surroundings.js` `micUsersLinux`): PipeWire's
+  `pw-dump`, running input streams by program, minus Shellby, level meters and
+  speaker recordings.
+- **Now playing**: MPRIS over D-Bus (`src/main/media-linux.js`), which every Linux
+  player speaks.
 
 ## Building
 

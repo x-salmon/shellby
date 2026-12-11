@@ -102,13 +102,14 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - run: sudo apt-get update && sudo apt-get install -y xvfb
+      # gnome-keyring: Shellby keeps tokens in the keyring, and the checks that sign in need one.
+      - run: sudo apt-get update && sudo apt-get install -y xvfb gnome-keyring dbus-x11
       # The runner blocks the user namespaces Chromium's sandbox needs (Ubuntu 24.04+);
       # allow them for this job rather than turning the sandbox off.
       - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - run: npm ci
       - run: node node_modules/electron/install.js
-      - run: xvfb-run -a -s "-screen 0 1920x1080x24" npm run e2e:ci -- --shard=${{ matrix.shard }}/3
+      - run: dbus-run-session -- scripts/linux-keyring-session.sh xvfb-run -a -s "-screen 0 1920x1080x24" npm run e2e:ci -- --shard=${{ matrix.shard }}/3
 
   # The UI checks on a Mac: the whole suite, as on Windows, and a red shard
   # blocks a merge the same way (docs/MAC.md).
