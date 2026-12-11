@@ -103,7 +103,12 @@ const err = s => process.stderr.write(`${s}\n`);
 
 // Shellby's own folder for it (src/main/platform.js sharedTmp): on Linux the session's runtime folder.
 const tmpDir = () => (process.platform === 'linux' ? [process.env.TMPDIR, process.env.XDG_RUNTIME_DIR].find(p => p && p.startsWith('/')) || `/tmp/shellby-${process.getuid?.() ?? 0}` : os.tmpdir());
-const markerPath = () => path.join(tmpDir(), `shellby-hooks-${PORT}`);
+// The /tmp fallback counts only as a real folder of yours: anyone can make that name first.
+const mineOrNull = d => {
+  if (!d.startsWith('/tmp/shellby-')) return d;
+  try { const st = fs.lstatSync(d); return st.isDirectory() && st.uid === process.getuid?.() ? d : null; } catch { return null; }
+};
+const markerPath = () => { const d = mineOrNull(tmpDir()); return d ? path.join(d, `shellby-hooks-${PORT}`) : '/nonexistent/shellby-hooks'; };
 
 /**
  * The token Shellby writes into its settings folder. Anything running as this
