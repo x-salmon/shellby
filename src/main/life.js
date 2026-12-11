@@ -219,7 +219,9 @@ function createLife(d) {
     if (!d.enabled() || !d.readMic || (d.locked ? d.locked() : d.calm())) return;
     try {
       const out = await d.readMic(MIC_KEY);
-      micBusy = surroundings.micUsers(out, { own: d.ownExes?.() || [], now: now(), bootAt: d.bootAt?.() ?? null }).length > 0;
+      micBusy = (process.platform === 'linux'
+        ? surroundings.micUsersLinux(out, { own: d.ownExes?.() || [] })
+        : surroundings.micUsers(out, { own: d.ownExes?.() || [], now: now(), bootAt: d.bootAt?.() ?? null })).length > 0;
     } catch { micBusy = false; }
   }
 

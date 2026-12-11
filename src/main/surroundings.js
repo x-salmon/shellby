@@ -133,6 +133,37 @@ function micUsers(regOutput, { own = [], now = null, bootAt = null } = {}) {
   return [...new Set(users)];
 }
 
+// Linux's always-on mic users: effects, meters and recorders, as ALWAYS_ON_MIC.
+const ALWAYS_ON_MIC_LINUX = new Set(['easyeffects', 'pulseeffects', 'pavucontrol', 'pwvucontrol', 'helvum', 'qpwgraph', 'obs', 'noisetorch', 'cava', 'gnome-sound-recorder']);
+
+/**
+ * Who has the microphone on Linux, from `pw-dump` (PipeWire's own JSON): every
+ * audio input stream that's running, by its program's name. Left out: Shellby
+ * himself (`own`, his executable paths or names), level meters (a "Peak detect"
+ * stream, or an app that keeps one open all the time) and anything recording a
+ * speaker (a monitor source), which isn't the mic.
+ * @param {string} json
+ * @param {{ own?: string[] }} [opts]
+ */
+function micUsersLinux(json, { own = [] } = {}) {
+  let objs;
+  try { objs = JSON.parse(String(json || '')); } catch { return []; }
+  if (!Array.isArray(objs)) return [];
+  const mine = new Set(own.map(o => String(o).split('/').pop()?.toLowerCase()).filter(Boolean));
+  /** @type {string[]} */
+  const users = [];
+  for (const o of objs) {
+    if (o?.type !== 'PipeWire:Interface:Node') continue;
+    const props = o.info?.props || {};
+    if (props['media.class'] !== 'Stream/Input/Audio' || o.info?.state !== 'running') continue;
+    if (/peak detect/i.test(String(props['media.name'] || '')) || props['stream.monitor'] === true || props['stream.capture.sink'] === true) continue;
+    const name = String(props['application.process.binary'] || props['application.name'] || '').toLowerCase().slice(0, 80);
+    if (!name || mine.has(name) || ALWAYS_ON_MIC_LINUX.has(name)) continue;
+    users.push(name);
+  }
+  return [...new Set(users)];
+}
+
 /** A fresh state for track(). */
 const emptyState = () => ({ game: null, call: null, stretch: null });
 
@@ -223,6 +254,6 @@ function niceName(exe, max = 14) {
 }
 
 module.exports = {
-  kindOfApp, micUsers, track, emptyState, occasionFor, dayOccasion, niceName,
+  kindOfApp, micUsers, micUsersLinux, track, emptyState, occasionFor, dayOccasion, niceName,
   STRETCH_APPS, CALL_APPS, GAME_COUNTS_AFTER, GAME_GONE_AFTER, CALL_COUNTS_AFTER, CALL_GONE_AFTER, STRETCH_AFTER, STRETCH_BREAK,
 };

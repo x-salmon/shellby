@@ -208,9 +208,9 @@ test('a child that dies is restarted later, not immediately', () => {
   assert.equal(watcher.restart, null);
 });
 
-test('off Windows it reports itself unavailable and spawns nothing', () => {
+test('where there is nothing to ask (FreeBSD) it reports itself unavailable and spawns nothing', () => {
   const spawned = [];
-  const watcher = new MediaWatcher({ platform: 'linux', spawnImpl: () => { spawned.push(1); return fakeChild(); } });
+  const watcher = new MediaWatcher({ platform: 'freebsd', spawnImpl: () => { spawned.push(1); return fakeChild(); } });
   watcher.start();
   assert.equal(watcher.available, false);
   assert.equal(watcher.status, 'unavailable');

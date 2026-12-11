@@ -13,6 +13,10 @@ const path = require('path');
 const childProcess = require('child_process');
 
 const WINGET_ID = 'OpenRGB.OpenRGB';
+// Linux: Flathub's OpenRGB, installed for you only (no root), when there's no
+// openrgb on PATH from the distro. Started through `flatpak run`.
+const FLATPAK_ID = 'org.openrgb.OpenRGB';
+const FLATPAK = `flatpak:${FLATPAK_ID}`;
 const DEFAULT_PORT = 6742;
 const INSTALL_TIMEOUT_MS = 10 * 60 * 1000;   // a UAC prompt can sit unanswered for a while
 // winget's "already installed, nothing newer": as good as a fresh install here.
@@ -30,9 +34,24 @@ function candidates(env = process.env) {
   return [...new Set(out)];
 }
 
-/** The OpenRGB.exe on this PC, or null. */
-function findOpenRgb({ env = process.env, exists = fs.existsSync } = {}) {
-  return candidates(env).find(p => { try { return exists(p); } catch { return false; } }) || null;
+/** Linux: the distro's openrgb on PATH, or Flathub's (for you, or for everyone). */
+function linuxCandidates(env = process.env, home = require('os').homedir()) {
+  const dirs = String(env.PATH || '/usr/bin:/usr/local/bin').split(':').filter(d => path.isAbsolute(d));
+  return [
+    ...dirs.map(d => path.join(d, 'openrgb')),
+    path.join(home, '.local', 'share', 'flatpak', 'app', FLATPAK_ID),
+    path.join('/var/lib/flatpak/app', FLATPAK_ID),
+  ];
+}
+
+/** The OpenRGB.exe on this PC (on Linux, an openrgb path or FLATPAK), or null. */
+function findOpenRgb({ env = process.env, exists = fs.existsSync, platform = process.platform, home = undefined } = {}) {
+  const ok = p => { try { return exists(p); } catch { return false; } };
+  if (platform === 'linux') {
+    const hit = linuxCandidates(env, home).find(ok);
+    return hit ? (hit.includes(FLATPAK_ID) ? FLATPAK : hit) : null;
+  }
+  return candidates(env).find(ok) || null;
 }
 
 function launchArgs(port = DEFAULT_PORT) {
@@ -52,7 +71,9 @@ const stillStarting = () => !!started;
 /** Start OpenRGB detached: it's the user's app, and outlives Shellby. */
 function launchOpenRgb(exe, port, { spawn = childProcess.spawn } = {}) {
   try {
-    const child = spawn(exe, launchArgs(port), { detached: true, stdio: 'ignore', windowsHide: true, cwd: path.dirname(exe) });
+    const child = exe === FLATPAK
+      ? spawn('flatpak', ['run', FLATPAK_ID, ...launchArgs(port)], { detached: true, stdio: 'ignore' })
+      : spawn(exe, launchArgs(port), { detached: true, stdio: 'ignore', windowsHide: true, cwd: path.dirname(exe) });
     child.on?.('error', () => { /* reported by the probe that follows */ });
     child.on?.('exit', () => { if (started === child) started = null; });
     child.unref?.();
@@ -69,7 +90,9 @@ function launchOpenRgb(exe, port, { spawn = childProcess.spawn } = {}) {
  * same port and fights the others over SMBus, so devices answer whichever copy
  * they like and colours land half-applied.
  */
-function openRgbRunning({ execFile = childProcess.execFile } = {}) {
+function openRgbRunning({ execFile = childProcess.execFile, platform = process.platform } = {}) {
+  // Linux: by process name (a Flatpak's is openrgb too). pgrep exits 1 for none.
+  if (platform === 'linux') return new Promise(resolve => execFile('pgrep', ['-x', 'openrgb'], { timeout: 5000 }, err => resolve(!err)));
   return new Promise(resolve => {
     execFile('tasklist', ['/FI', 'IMAGENAME eq OpenRGB.exe', '/NH', '/FO', 'CSV'], { windowsHide: true, timeout: 5000 }, (err, stdout) => {
       resolve(!err && /"OpenRGB\.exe"/i.test(String(stdout || '')));
@@ -92,8 +115,24 @@ function installOutcome(code) {
   return { ok: false, error: `winget stopped with code 0x${n.toString(16).toUpperCase()}.` };
 }
 
-/** Install OpenRGB with winget. -> { ok } | { ok: false, error, noWinget? } */
-function installOpenRgb({ execFile = childProcess.execFile } = {}) {
+/**
+ * Linux: Flathub's OpenRGB, for this user only (no password asked). Without
+ * flatpak it says so (noWinget: the panel then opens OpenRGB's site).
+ */
+function installOpenRgbLinux({ execFile = childProcess.execFile } = {}) {
+  return new Promise(resolve => {
+    execFile('flatpak', ['install', '--user', '--noninteractive', '-y', 'flathub', FLATPAK_ID], { timeout: INSTALL_TIMEOUT_MS }, err => {
+      if (!err) return resolve({ ok: true });
+      if (err.code === 'ENOENT') return resolve({ ok: false, noWinget: true, error: 'Flatpak isn\'t on this computer: install OpenRGB from your distro (sudo apt install openrgb, or dnf) and switch this on again.' });
+      if (err.killed) return resolve({ ok: false, error: 'The install took too long and was stopped.' });
+      resolve({ ok: false, error: `flatpak couldn't install it (exit ${err.code}). Is Flathub added? flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo` });
+    });
+  });
+}
+
+/** Install OpenRGB with winget (Flathub on Linux). -> { ok } | { ok: false, error, noWinget? } */
+function installOpenRgb({ execFile = childProcess.execFile, platform = process.platform } = {}) {
+  if (platform === 'linux') return installOpenRgbLinux({ execFile });
   return new Promise(resolve => {
     execFile('winget', INSTALL_ARGS, { windowsHide: true, timeout: INSTALL_TIMEOUT_MS }, err => {
       if (err?.killed) return resolve({ ok: false, error: 'The install took too long and was stopped.' });
@@ -125,4 +164,4 @@ async function ensureRunning({ probe, port = DEFAULT_PORT, find = findOpenRgb, l
   return { ok: false, error: 'OpenRGB is running (its icon is in the tray, under ^) but its SDK server hasn\'t answered. If it\'s still finding devices, give it a minute and test again; otherwise open it from the tray and turn on Settings → SDK Server.' };
 }
 
-module.exports = { WINGET_ID, INSTALL_ARGS, candidates, findOpenRgb, launchArgs, launchOpenRgb, installOutcome, installOpenRgb, openRgbRunning, ensureRunning };
+module.exports = { FLATPAK, FLATPAK_ID, linuxCandidates, WINGET_ID, INSTALL_ARGS, candidates, findOpenRgb, launchArgs, launchOpenRgb, installOutcome, installOpenRgb, openRgbRunning, ensureRunning };

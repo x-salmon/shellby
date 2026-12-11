@@ -531,7 +531,8 @@ async function captureWide({ panel, send, out, base, health }) {
 }
 
 const FAKE_STATUS = {
-  installed: true, exe: 'claude.exe', version: '2.1.290', loggedIn: true,
+  // Found on PATH, as the real one is: claude.exe on Windows, claude elsewhere.
+  installed: true, exe: process.platform === 'win32' ? 'claude.exe' : 'claude', version: '2.1.290', loggedIn: true,
   authMethod: 'claude.ai', subscriptionType: 'max', email: 'you@example.com',
 };
 

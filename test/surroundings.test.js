@@ -168,3 +168,21 @@ test('app names only go in his bubble when they read well', () => {
   assert.equal(s.niceName('chrome.exe'), 'Chrome');
   assert.equal(s.niceName(''), null);
 });
+
+test('micUsersLinux: running input streams by program, minus Shellby, meters and speaker recordings', () => {
+  const node = (props, state = 'running') => ({ type: 'PipeWire:Interface:Node', info: { state, props: { 'media.class': 'Stream/Input/Audio', ...props } } });
+  const json = JSON.stringify([
+    { type: 'PipeWire:Interface:Client', info: { props: {} } },
+    node({ 'application.process.binary': 'Discord' }),
+    node({ 'application.process.binary': 'firefox' }, 'idle'),
+    node({ 'application.process.binary': 'shellby' }),
+    node({ 'application.process.binary': 'pavucontrol', 'media.name': 'Peak detect' }),
+    node({ 'application.process.binary': 'gnome-shell', 'media.name': 'Peak detect' }),
+    node({ 'application.process.binary': 'easyeffects' }),
+    node({ 'application.process.binary': 'obs-recorder', 'stream.capture.sink': true }),
+    node({ 'application.name': 'Zoom' }),
+    { type: 'PipeWire:Interface:Node', info: { state: 'running', props: { 'media.class': 'Audio/Source', 'node.name': 'mic' } } },
+  ]);
+  assert.deepEqual(s.micUsersLinux(json, { own: ['/opt/Shellby/shellby'] }), ['discord', 'zoom']);
+  assert.deepEqual(s.micUsersLinux('not json'), []);
+});

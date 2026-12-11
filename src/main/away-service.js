@@ -12,6 +12,7 @@ const streaks = require('./progression/streaks');
 // on lock, unlock, sleep and wake.
 const AWAY_POLL_MS = 60 * 1000;
 const LOCKED_AFTER_S = 60;                        // what Windows calls idle enough to read as locked
+const LINUX_HOLD_SYNC_MS = 15 * 1000;
 const LEAVE_RECENT_MS = 14 * 24 * 60 * 60 * 1000; // projects worked in this recently are checked
 const LEAVE_REFRESH_MS = 10 * 60 * 1000;
 const LEAVE_AFTER_WORK_MS = 30 * 1000;            // a finished turn usually committed or changed something
@@ -221,9 +222,25 @@ function createAway(d) {
     win.on('session-end', release);
   }
 
+  // Linux: logind wants a hold taken before the shutdown, not an answer during it.
+  // So the verdict is kept as an inhibitor (linux-inhibit.js), looked at often:
+  // what's running changes by the second, the projects' state every check.
+  function guardSessionEndLinux() {
+    const inhibitor = (d.inhibitor ||= require('./linux-inhibit').createInhibitor({ log: d.log }));
+    const sync = () => {
+      try {
+        const v = leaveVerdict();
+        inhibitor.hold(d.config.get('leaveGuard') !== false && v.hold ? `Shellby: ${v.headline}` : null);
+      } catch (err) { d.log.warn('shutdown guard failed', err.message); }
+    };
+    d.every(sync, LINUX_HOLD_SYNC_MS);
+    return sync;
+  }
+
   function watchLeaving() {
     if (d.CAPTURE) return;
-    guardSessionEnd(d.critter);
+    if ((d.platform || process.platform) === 'linux') guardSessionEndLinux();
+    else guardSessionEnd(d.critter);
     setTimeout(checkLeaving, LEAVE_FIRST_MS);
     d.every(checkLeaving, LEAVE_REFRESH_MS);
     // Leaving the desk is when the answer matters next: have it ready.

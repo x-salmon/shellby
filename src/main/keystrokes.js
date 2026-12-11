@@ -95,12 +95,56 @@ function ensureClass(a, inst) {
   return classReady;
 }
 
+// ------------------------------------------------------------------ Linux (X11)
+//
+// X11 has no Raw Input, and a global hook (XRecord) would hand us every key.
+// Instead the X server is asked which keys are down (QueryKeymap: 256 bits) a few
+// dozen times a second, and a bit that was set and now isn't is one key let go.
+// Only that count leaves this function; the bits are compared and dropped.
+// On a Wayland desktop XWayland only says so while an X11 app is in front.
+const LINUX_POLL_MS = 25;
+
+/** How many keys went up between two keymaps (32 bytes each). Pure. */
+function releases(prev, cur) {
+  if (!prev || !cur) return 0;
+  let n = 0;
+  for (let i = 0; i < 32; i++) {
+    let up = prev[i] & ~cur[i];
+    while (up) { n += up & 1; up >>= 1; }
+  }
+  return n;
+}
+
+function watchLinux(onKey, { xcb = require('./desktop/xcb'), every = LINUX_POLL_MS } = {}) {
+  let last = xcb.keymap();
+  if (!last) return null;
+  listener = onKey;
+  const timer = setInterval(() => {
+    const cur = xcb.keymap();
+    if (!cur) return;
+    const n = releases(last, cur);
+    last = cur;
+    for (let i = 0; i < n && listener === onKey; i++) onKey();
+  }, every);
+  timer.unref?.();
+  let stopped = false;
+  return function stop() {
+    if (stopped) return;
+    stopped = true;
+    clearInterval(timer);
+    if (listener === onKey) listener = null;
+  };
+}
+
 /**
  * Call `onKey()` (no arguments: nothing about the key) each time a key is let
  * go, anywhere on the PC. Returns stop(), or null if the keyboard can't be heard.
  * One listener at a time; a second watch replaces the first.
  */
 function watch(onKey) {
+  if (process.platform === 'linux') {
+    try { return watchLinux(onKey); } catch (e) { console.warn('[shellby] keystrokes unavailable:', e.message); return null; }
+  }
   const a = load();
   if (!a) return null;
   try {
@@ -130,4 +174,4 @@ function watch(onKey) {
   }
 }
 
-module.exports = { watch };
+module.exports = { watch, watchLinux, releases };

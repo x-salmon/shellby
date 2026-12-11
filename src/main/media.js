@@ -198,9 +198,13 @@ function trackRemark(track, { pick = Math.random } = {}) {
  *   'status' ('off' | 'watching' | 'unavailable')
  */
 class MediaWatcher extends EventEmitter {
-  /** @param {{ platform?: string, env?: NodeJS.ProcessEnv, pollMs?: number, spawnImpl?: typeof spawn }} [opts] */
-  constructor({ platform = process.platform, env = process.env, pollMs = POLL_MS, spawnImpl = spawn } = {}) {
+  /** @param {{ platform?: string, env?: NodeJS.ProcessEnv, pollMs?: number, spawnImpl?: typeof spawn, execImpl?: Function }} [opts] */
+  constructor({ platform = process.platform, env = process.env, pollMs = POLL_MS, spawnImpl = spawn, execImpl = undefined } = {}) {
     super();
+    /** @type {any} */
+    this.execImpl = execImpl;
+    /** @type {NodeJS.Timeout | null} */
+    this.poll = null;
     this.platform = platform;
     this.env = env;
     this.pollMs = pollMs;
@@ -215,9 +219,32 @@ class MediaWatcher extends EventEmitter {
     this.buffer = '';
   }
 
-  get available() { return this.platform === 'win32' || this.platform === 'darwin'; }
+  get available() { return this.platform === 'win32' || this.platform === 'darwin' || this.platform === 'linux'; }
+
+  /** Linux: MPRIS over D-Bus, asked every few seconds (media-linux.js). */
+  startLinux() {
+    const linux = require('./media-linux');
+    const tick = async () => {
+      const line = await linux.look(this.execImpl).catch(() => null);
+      if (this.status === 'off') return;
+      // No session bus or no gdbus: nothing to ask, so stop asking.
+      if (line == null) { this.stopPoll(); this.setStatus('unavailable'); return; }
+      this.onData(`${line}\n`);
+    };
+    this.poll = setInterval(tick, this.pollMs);
+    this.poll.unref?.();
+    this.setStatus('watching');
+    tick();
+  }
+
+  stopPoll() {
+    clearInterval(this.poll ?? undefined);
+    this.poll = null;
+  }
 
   start() {
+    if (this.platform === 'linux' && !this.poll) { this.startLinux(); return; }
+    if (this.platform === 'linux') return;
     if (this.child || !this.available) {
       if (!this.available) this.setStatus('unavailable');
       return;
@@ -260,6 +287,7 @@ class MediaWatcher extends EventEmitter {
     clearTimeout(this.restart ?? undefined);
     this.restart = null;
     this.status = 'off';
+    this.stopPoll();
     const child = this.child;
     this.child = null;
     child?.kill();

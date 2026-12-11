@@ -78,10 +78,20 @@ function parseLine(line) {
 function friendlyError(code, platform = process.platform) {
   const c = String(code ?? '');
   if (platform === 'darwin') return macError(c);
+  if (platform === 'linux') return linuxError(c);
   if (c === 'no-recognizer') return 'Windows has no speech recognizer installed. Add a speech language in Windows Settings › Time & Language › Speech.';
   if (/audio input|audio device|microphone/i.test(c)) return 'No microphone found, or Windows is keeping desktop apps off it (Windows Settings › Privacy › Microphone).';
   if (c === 'unavailable') return 'Windows speech recognition isn\'t available on this PC.';
   return 'Windows speech recognition stopped working. Try again in a moment.';
+}
+
+function linuxError(c) {
+  if (c === 'no-whisper') return 'Linux has no speech recognizer of its own: install whisper.cpp (sudo apt install whisper.cpp), then try again. It runs on this computer; nothing is sent anywhere.';
+  if (c === 'no-model') return `whisper.cpp needs a model once (about 140 MB). Save ggml-base.en.bin into ~/.local/share/whisper.cpp/models: mkdir -p ~/.local/share/whisper.cpp/models && curl -L -o ~/.local/share/whisper.cpp/models/ggml-base.en.bin ${require('./dictation-linux').MODEL_URL}`;
+  if (c === 'no-recorder') return 'No way to record found: install PipeWire\'s tools (pipewire-bin) or ALSA\'s (alsa-utils).';
+  if (c === 'no-microphone' || /audio|microphone/i.test(c)) return 'No microphone found. Check your sound settings\' input.';
+  if (c === 'unavailable') return 'Dictation isn\'t available on this computer.';
+  return 'whisper.cpp stopped working. Try again in a moment.';
 }
 
 function macError(c) {
@@ -258,7 +268,8 @@ class Dictation extends EventEmitter {
     this.waiters = [];
   }
 
-  get available() { return this.platform === 'win32' || (this.platform === 'darwin' && !!macEar()); }
+  // Linux: always offered; what's missing (whisper.cpp, a model) is said when it's switched on.
+  get available() { return this.platform === 'win32' || this.platform === 'linux' || (this.platform === 'darwin' && !!macEar()); }
   get listening() { return !!this.session && !this.session.stopping; }
   /** A session is open: listening, or waiting for its last words. */
   get busy() { return !!this.session; }
@@ -292,10 +303,12 @@ class Dictation extends EventEmitter {
     if (!plan) return this.fail('unavailable');
     let child;
     try {
-      child = this.spawnImpl(plan.file, plan.args, {
-        windowsHide: true,
-        stdio: ['pipe', 'pipe', 'pipe'],
-      });
+      child = plan.inProcess
+        ? require('./dictation-linux').createLinuxEar({ env: this.env, wav: this.wav })
+        : this.spawnImpl(plan.file, plan.args, {
+          windowsHide: true,
+          stdio: ['pipe', 'pipe', 'pipe'],
+        });
     } catch {
       return this.fail('unavailable');
     }
@@ -321,8 +334,9 @@ class Dictation extends EventEmitter {
     });
   }
 
-  /** The helper to start: { file, args }, or null when there's none. */
+  /** The helper to start: { file, args }, { inProcess } on Linux, or null when there's none. */
   helperPlan() {
+    if (this.platform === 'linux') return { inProcess: true, file: '', args: [] };
     if (this.platform === 'darwin') {
       const ear = macEar();
       return ear ? { file: ear, args: this.wav ? ['--wav', this.wav] : [] } : null;

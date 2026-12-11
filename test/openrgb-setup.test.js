@@ -16,9 +16,9 @@ test('it looks in Program Files first, then the portable places', () => {
 
 test('findOpenRgb returns the first one that exists, or null', () => {
   const links = path.join(env.LOCALAPPDATA, 'Microsoft', 'WinGet', 'Links', 'OpenRGB.exe');
-  assert.equal(setup.findOpenRgb({ env, exists: p => p === links }), links);
-  assert.equal(setup.findOpenRgb({ env, exists: () => false }), null);
-  assert.equal(setup.findOpenRgb({ env, exists: () => { throw new Error('EPERM'); } }), null);
+  assert.equal(setup.findOpenRgb({ platform: 'win32', env, exists: p => p === links }), links);
+  assert.equal(setup.findOpenRgb({ platform: 'win32', env, exists: () => false }), null);
+  assert.equal(setup.findOpenRgb({ platform: 'win32', env, exists: () => { throw new Error('EPERM'); } }), null);
 });
 
 test('it starts OpenRGB with the SDK server on, in the tray', () => {
@@ -56,13 +56,13 @@ test('winget exit codes mean what they say', () => {
 
 test('installOpenRgb runs winget and reads its exit', async () => {
   let ran;
-  const ok = await setup.installOpenRgb({ execFile: (cmd, args, opts, cb) => { ran = { cmd, args, opts }; cb(null); } });
+  const ok = await setup.installOpenRgb({ platform: 'win32', execFile: (cmd, args, opts, cb) => { ran = { cmd, args, opts }; cb(null); } });
   assert.deepEqual(ok, { ok: true });
   assert.equal(ran.cmd, 'winget');
   assert.equal(ran.opts.windowsHide, true);
-  const missing = await setup.installOpenRgb({ execFile: (_c, _a, _o, cb) => cb(Object.assign(new Error('spawn winget ENOENT'), { code: 'ENOENT' })) });
+  const missing = await setup.installOpenRgb({ platform: 'win32', execFile: (_c, _a, _o, cb) => cb(Object.assign(new Error('spawn winget ENOENT'), { code: 'ENOENT' })) });
   assert.equal(missing.noWinget, true);
-  const slow = await setup.installOpenRgb({ execFile: (_c, _a, _o, cb) => cb(Object.assign(new Error('killed'), { killed: true })) });
+  const slow = await setup.installOpenRgb({ platform: 'win32', execFile: (_c, _a, _o, cb) => cb(Object.assign(new Error('killed'), { killed: true })) });
   assert.match(slow.error, /too long/);
 });
 
@@ -120,8 +120,8 @@ test('OpenRGB already open but not answering yet: it waits for that copy instead
 });
 
 test('openRgbRunning reads tasklist, and an error counts as not running', async () => {
-  const run = out => setup.openRgbRunning({ execFile: (cmd, args, opts, cb) => { assert.equal(cmd, 'tasklist'); cb(null, out); } });
+  const run = out => setup.openRgbRunning({ platform: 'win32', execFile: (cmd, args, opts, cb) => { assert.equal(cmd, 'tasklist'); cb(null, out); } });
   assert.equal(await run('"OpenRGB.exe","30672","Console","1","90,000 K"\r\n'), true);
   assert.equal(await run('INFO: No tasks are running which match the specified criteria.\r\n'), false);
-  assert.equal(await setup.openRgbRunning({ execFile: (c, a, o, cb) => cb(new Error('nope')) }), false);
+  assert.equal(await setup.openRgbRunning({ platform: 'win32', execFile: (c, a, o, cb) => cb(new Error('nope')) }), false);
 });

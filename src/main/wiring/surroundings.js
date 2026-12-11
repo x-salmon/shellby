@@ -108,9 +108,15 @@ function wireSurroundings(d) {
       response = await confirm.ask(d.panel, {
         ...d.dialogLook(), icon: '💡',
         title: 'Install OpenRGB?',
-        message: 'Shellby installs OpenRGB with winget, then starts it in the tray with its SDK server on.',
-        detail: `OpenRGB is free and open source (GPL-2.0). winget downloads the official installer (${openRgbSetup.WINGET_ID}) from OpenRGB's GitHub release, and Windows asks for permission to install it.`,
-        note: 'The first time it runs, OpenRGB may ask for admin access too, so it can reach your motherboard and RAM lighting.',
+        ...(process.platform === 'linux' ? {
+          message: 'Shellby installs OpenRGB from Flathub, for you only, then starts it with its SDK server on.',
+          detail: `OpenRGB is free and open source (GPL-2.0). flatpak installs ${openRgbSetup.FLATPAK_ID} from Flathub into your home folder: no password, nothing system-wide.`,
+          note: "To reach USB and motherboard lighting, Linux needs OpenRGB's udev rules once (an administrator's job): see openrgb.org's Linux setup page.",
+        } : {
+          message: 'Shellby installs OpenRGB with winget, then starts it in the tray with its SDK server on.',
+          detail: `OpenRGB is free and open source (GPL-2.0). winget downloads the official installer (${openRgbSetup.WINGET_ID}) from OpenRGB's GitHub release, and Windows asks for permission to install it.`,
+          note: 'The first time it runs, OpenRGB may ask for admin access too, so it can reach your motherboard and RAM lighting.',
+        }),
         buttons: [{ label: 'Install it', style: 'primary' }, { label: 'Cancel' }], defaultId: 0, cancelId: 1,
       });
     } finally {
@@ -210,6 +216,12 @@ function wireSurroundings(d) {
     require('child_process').execFile('reg', ['query', key, '/s'], { windowsHide: true, timeout: 5000, maxBuffer: 2 * 1024 * 1024 }, (err, out) => (err ? reject(err) : resolve(String(out))));
   });
 
+  // Linux: PipeWire's own dump of its graph (surroundings.js micUsersLinux reads
+  // it). Without pw-dump (no PipeWire) the check fails quietly, as reg.exe can.
+  const readMicLinux = () => new Promise((resolve, reject) => {
+    require('child_process').execFile('pw-dump', [], { timeout: 5000, maxBuffer: 16 * 1024 * 1024 }, (err, out) => (err ? reject(err) : resolve(String(out))));
+  });
+
   function createLifeAndPlay() {
     const sendCritter = (channel, payload) => d.send(d.critter, channel, payload);
     const burst = () => d.send(d.critter, 'critter:burst', d.outfit().confetti);
@@ -261,8 +273,9 @@ function wireSurroundings(d) {
       firstDay: () => { const days = d.wardrobe?.stats.activeDays || []; return days.length ? new Date(`${days[0]}T12:00:00`).getTime() : null; },
       // Windows' list only (a test run ignores whoever has the mic, test-desktop.js): elsewhere
       // there's nothing to read, and asking every 20 seconds would only spawn a failing reg.exe.
-      readMic: process.platform === 'win32' && watchesDesktop(process.env, app.isPackaged) ? readMic : null,
-      ownExes: () => [process.execPath],
+      readMic: !watchesDesktop(process.env, app.isPackaged) ? null : process.platform === 'win32' ? readMic : process.platform === 'linux' ? readMicLinux : null,
+      // Shellby by path, and on Linux by the names PipeWire knows him by (his audio runs in a helper).
+      ownExes: () => [process.execPath, ...(process.platform === 'linux' ? ['shellby', 'electron'] : [])],
       bootAt: () => Date.now() - os.uptime() * 1000, // mic sessions older than this are stale (surroundings.js)
       ownPids: () => [process.pid],
       leavePerch: () => { if (d.perching?.isUp()) d.perching.leave('call'); },
@@ -357,7 +370,7 @@ function wireSurroundings(d) {
     d.send(d.panel, 'panel:dictated', text);
   }
 
-  const mediaView = () => ({ ...mediaSettings(), ...(d.media ? d.media.view() : { status: 'off', available: process.platform === 'win32', track: null }) });
+  const mediaView = () => ({ ...mediaSettings(), ...(d.media ? d.media.view() : { status: 'off', available: ['win32', 'darwin', 'linux'].includes(process.platform), track: null }) });
 
   /** The headphones he puts on by himself while something is playing. */
   function musicHeadphones() {

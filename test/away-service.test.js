@@ -22,6 +22,7 @@ function setup(over = {}) {
   const data = { recap: true, ...over.data };
   const calls = { send: [], notify: [], every: [], warn: [], power: [] };
   const d = {
+    platform: 'win32',
     config: { get: k => data[k], set: patch => Object.assign(data, patch) },
     critter: fakeWindow(),
     panel: fakeWindow(),

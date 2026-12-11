@@ -90,7 +90,7 @@ test('dictation on a Mac says what to do in System Settings', () => {
   assert.match(friendlyError('not-allowed', 'darwin'), /Privacy & Security/);
   assert.match(friendlyError('no-recognizer', 'darwin'), /Language & Region/);
   assert.match(friendlyError('no-recognizer', 'win32'), /Windows Settings/);
-  assert.equal(new Dictation({ platform: 'linux' }).available, false);
+  assert.equal(new Dictation({ platform: 'freebsd' }).available, false);
 });
 
 test('the Mac media watcher only asks apps that are already open, and ends with Shellby', () => {

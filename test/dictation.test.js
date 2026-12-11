@@ -345,9 +345,9 @@ test('a warm that never hears back gives up and leaves no helper running', async
   assert.equal(d.child, null);
 });
 
-test('off Windows it is unavailable and spawns nothing', async () => {
+test('where there is no recognizer (FreeBSD) it is unavailable and spawns nothing', async () => {
   const spawned = [];
-  const d = new Dictation({ platform: 'linux', spawnImpl: () => { spawned.push(1); return fakeChild(); } });
+  const d = new Dictation({ platform: 'freebsd', spawnImpl: () => { spawned.push(1); return fakeChild(); } });
   d.on('error', () => {});
   const r = await d.warm();
   assert.equal(r.ok, false);
