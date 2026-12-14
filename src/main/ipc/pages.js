@@ -16,6 +16,8 @@ const VERSION = v => Number.isInteger(v) && v > 0 && v < 1e6;
 const WRITE_AT = v => Number.isSafeInteger(v) && v > 0;
 const AGENTS = str({ max: 10, re: /^(any|shellby|none)$/ });
 const TAB = str({ max: 100 });
+const KIT_KIND = str({ max: 12, re: /^(checklist|table|board|log|note)$/ });
+const KEEP_CHARS = 256 * 1024; // a reply kept as a page; notes keep up to 200 KB of it (pages/kit.js)
 // Where it goes: the page Everywhere or This PC only; its data with it or staying here.
 // What you pointed at in a page's frame: its text, a selector and where it sat (pointing.js caps it again).
 const COORD = v => Number.isFinite(v) && Math.abs(v) < 100_000;
@@ -51,6 +53,9 @@ function registerPagesIpc(ipcMain, d) {
   ipcMain.handle('pages:thumb', (_e, id, rect) => d.pages.thumb(id, rect), [PAGE_ID, obj({ x: NUM, y: NUM, width: NUM, height: NUM })]);
   ipcMain.handle('pages:ask', (_e, id, prompt, mode) => d.pages.ask(id, prompt, mode), [PAGE_ID, text(LIMITS.ASK_PROMPT), str({ max: 10, re: /^(ask|plan)$/ })]);
   ipcMain.handle('pages:build', (_e, describe) => d.pages.build(describe), [text(2000)]);
+  // A page from the kit in one click, and Keep as a page on a reply in a chat (wiring/pages-kit.js).
+  ipcMain.handle('pages:kit', (_e, kind, o) => d.pages.makeKit(kind, { name: o?.name }), [KIT_KIND, opt(obj({ name: opt(text(LIMITS.NAME)) }))]);
+  ipcMain.handle('pages:keep', (_e, markdown, tabId) => d.pages.keep(markdown, { tabId }), [text(KEEP_CHARS), opt(TAB)]);
   // Between PCs (sync/pages.js): the budget and which pages travel, Where it goes, and looking at what arrived.
   ipcMain.handle('pages:sync', () => d.pages.syncView());
   ipcMain.handle('pages:where', (_e, id, patch) => d.pages.setWhere(id, patch), [PAGE_ID, WHERE]);

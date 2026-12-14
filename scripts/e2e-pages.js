@@ -98,7 +98,7 @@ const ESCAPE = [
     check(!!draftId, 'the draft is in a pane of its own');
     check(await until("[...document.querySelectorAll('.pg-host.pane .pg-chip')].some(c => !c.hidden && c.textContent === 'Draft')"), 'it says Draft');
     check(!(await ev("!!document.querySelector('.pg-host.pane .pg-card.bad')")), 'and it loads (no broken card)');
-    check((await ev('shellby.pages.list().then(r => r.pages.length)')) === 0, "a draft isn't on the shelf");
+    check((await ev('shellby.pages.list().then(r => r.pages.filter(p => !p.builtin).length)')) === 0, "a draft isn't on the shelf");
     await shot('1-draft-beside-chat');
 
     await ev("[...document.querySelectorAll('.pg-host.pane button')].find(b => b.textContent === 'Save to my pages').click()");
@@ -222,7 +222,7 @@ const ESCAPE = [
     check(await until("SB.state.view === 'pages' && !!document.querySelector('#pgOpen:not([hidden]) iframe.pg-frame')"), 'and opens from there');
 
     await ev("SB.setView('settings')");
-    check(await until("document.querySelectorAll('#pgSetList .pg-set-row').length === 2"), 'Settings › Pages lists both pages');
+    check(await until("shellby.pages.list().then(r => document.querySelectorAll('#pgSetList .pg-set-row').length === r.pages.length && r.pages.filter(p => !p.builtin).length === 2)"), 'Settings › Pages lists both pages, and Shellby\'s own');
     await ev("document.getElementById('pgSetOff').click()");
     check(await until("shellby.pages.list().then(r => r.pages.every(p => !p.enabled))"), 'Turn every page off turns them all off');
   } catch (e) {

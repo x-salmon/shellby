@@ -7,6 +7,18 @@ your agents can all read and add to.
 
 ## Making one
 
+There are three ways, and two of them need no building:
+
+- **Make one now.** **New page** (and the card on an empty shelf) has a button
+  for each kind Shellby has ready: **Checklist**, **Table**, **Board**, **Log**
+  and **Notes**. The page is made and opens at once, already on your shelf, and
+  any conversation can write to it.
+- **Keep a reply.** A reply in a chat with a table, a checklist or a structured
+  write-up has **Keep as a page** under it. A table becomes a Table page, task
+  items a Checklist, anything else a Notes page, named from its first heading.
+  It opens beside the chat, and asking Claude to keep it up to date works.
+- **Have Claude build one**, for anything those don't fit.
+
 **New page** on the Pages screen asks what it's for, or offers a starter.
 **Build it** starts a conversation that knows how pages work. Claude makes the
 page with `create_page`, and it opens as a draft beside the chat, reloading
@@ -16,6 +28,28 @@ write to it, until you press **Save to my pages**.
 To change a page later, press **Change with Claude** in its header. **Point at
 it** lets you click part of the page first, so Claude knows which part you
 mean.
+
+## Shellby's own pages
+
+Three pages come with Shellby and fill themselves, marked **Shellby's** on the
+shelf:
+
+| Page | What lands on it |
+|---|---|
+| **Findings** | What each helper crab found when it finished |
+| **Routine runs** | What each routine said when it finished, or why it failed |
+| **Decisions** | Each plan you approved, with the project it was for |
+
+Each is a Log: newest first, with filters, search and **Clear all**. You can
+turn one off in its **Settings**, and it stays off through updates, but you
+can't delete it.
+
+## What's new
+
+The shelf puts pinned pages first, then the ones something else wrote to most
+recently. A tile says **N new** when an agent, a routine, a terminal or Shellby
+wrote to it since you last opened it, and who wrote last. Opening the page clears
+it.
 
 ## Agents and your pages
 
@@ -53,6 +87,15 @@ see the shape in `read_page`, and a write that doesn't fit, from anyone, is
 turned away with what was wrong. A key with no shape takes anything, and fields
 a shape doesn't name, or leaves out, are fine. Data that arrives from another
 PC isn't checked again: it was checked where it was written.
+
+### The kit
+
+Every page can load `kit.css` and `kit.js` beside `shellby.js`. They draw the
+five ready-made views (checklist, table, board, log, notes) over one data key,
+in Shellby's look, following the theme, redrawing when anyone writes and
+marking what just arrived. `<body data-kit="checklist">` is enough on its own;
+`kit.mount(el, kind, config)` puts one inside a page of your own, and `kit.md`
+renders Markdown safely. Claude uses it by default when a page fits one of them.
 
 ## What a page can do
 

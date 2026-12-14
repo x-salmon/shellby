@@ -16,8 +16,9 @@
       <div class="pg-arrivals" id="pgArrivals" hidden></div>
       <!-- Drafts Claude made that you haven't saved yet: open one to save it (pages-host.js) -->
       <div class="pg-arrivals" id="pgDrafts" hidden></div>
-      <div class="pg-grid" id="pgGrid" role="list"></div>
+      <!-- Until you've made a page: what pages are for and three ways to make one, above Shellby's own pages -->
       <div class="pg-empty" id="pgEmpty" hidden></div>
+      <div class="pg-grid" id="pgGrid" role="list"></div>
     </section>
     <section class="pg-open" id="pgOpen" aria-label="Page" hidden>
       <div class="pg-open-main" id="pgOpenMain"></div>
@@ -36,6 +37,9 @@
           <svg viewBox="0 0 16 16"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
         </button>
       </div>
+      <div class="pg-grp">Make one now, no building</div>
+      <div class="pg-kits" id="pgKits" role="group" aria-label="Make one now"></div>
+      <div class="pg-grp">Or have Claude build it</div>
       <p class="muted">Say what it's for. Claude builds it in a new conversation, with a live preview beside it, and it's a draft until you save it.</p>
       <textarea class="field area" id="pgNewText" rows="4" maxlength="2000" placeholder="A board where my helper crabs post what they found, newest first, with a tick I can press when I've read it." aria-label="What the page is for"></textarea>
       <div class="pg-starters" id="pgStarters" role="group" aria-label="Or start from"></div>

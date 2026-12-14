@@ -21,10 +21,10 @@
 //
 // A read-only phone may look at a page and read its data, and nothing else.
 const crypto = require('crypto');
-const fs = require('fs');
-const path = require('path');
 const format = require('../pages/format');
 const protocol = require('../pages/protocol');
+// The Sprint screen is the desk's own; the pages Shellby fills go to the phone like any other.
+const { onShelf } = require('../pages/builtin');
 const pageRights = require('../pages/rights');
 const { LIMITS } = require('../pages/limits');
 const { rightsOf, READ_ONLY_SAYS } = require('./rights');
@@ -36,7 +36,6 @@ const READ_METHODS = ['data.get', 'read']; // what a read-only phone's page may 
 const INFO_ACTIVITY = 20;
 const PAGE_CSP = `${protocol.CSP}; frame-ancestors 'self'`;
 const PAGE_CSP_INERT = `${protocol.CSP_INERT}; frame-ancestors 'self'`;
-const PAGE_SIDE = path.join(__dirname, '..', 'pages', 'page-side');
 const DESK_ONLY = "Claude built this one for a wide screen, so it doesn't open here yet. Ask him to make it fit a phone and it opens here next time.";
 const NOT_SERVED = 'This page is off, or waiting for your OK at the desk.';
 // On a phone, guard.js is the only thing between a page and WebRTC (the desk also
@@ -63,10 +62,7 @@ const clip = (s, n) => String(s ?? '').slice(0, n);
 function createPocketPages(d, { devices, claimStart, adopt, pushView, once, notifyPage, server, now = Date.now }) {
   /** @type {Map<string, { deviceId: string, pageId: string, expiresAt: number }>} */
   const caps = new Map();
-  const sideFiles = {
-    'shellby.js': protocol.bridgeSource(), // the bridge with its picker, as the desk serves it
-    'guard.js': fs.readFileSync(path.join(PAGE_SIDE, 'guard.js'), 'utf8'),
-  };
+  const sideFiles = protocol.sideFiles(); // the guard, the bridge with its picker and the kit, as the desk serves them
   const notified = new Map(); // page id -> when its last push went
   const asked = new Map();    // page id -> when its last ask went to a phone's sheet
 
@@ -102,7 +98,7 @@ function createPocketPages(d, { devices, claimStart, adopt, pushView, once, noti
 
   function pages() {
     if (!on()) return ok({ on: false, pages: [] });
-    return ok({ on: true, pages: store().list().filter(p => !p.builtin).map(tile) });
+    return ok({ on: true, pages: store().list().filter(onShelf).map(tile) });
   }
 
   // ---- opening a page: a capability for its files

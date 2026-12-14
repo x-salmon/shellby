@@ -97,13 +97,26 @@
 
   // ------------------------------------------------------------ a page
 
+  // Page panes open now, each told when its page changes: one listener for all
+  // of them, since onChanged can't be taken back.
+  /** @type {Set<{ changed: (ev: any) => void }>} */
+  const livePages = new Set();
+  let listening = false;
+  function listen() {
+    if (listening) return;
+    listening = true;
+    api.pages.onChanged(ev => { for (const t of [...livePages]) t.changed(ev); });
+  }
+
   // The same page host the Pages screen uses (pages-host.js), in a pane.
   function pageTool(toolId) {
     const id = P.toolOf(toolId)?.target;
+    let moved = false; // the draft was saved and this pane handed over to the page's
+    const moveTo = newId => { if (moved || newId === id) return; moved = true; close(toolId); openPage(newId); };
     const host = SB.pageHost.create({
       pane: true,
       onBack: () => close(toolId),
-      onSaved: newId => { if (newId !== id) { close(toolId); openPage(newId); } },
+      onSaved: moveTo,
       onMenu: (anchor, v) => SB.openMenu(SB.$('pagesMenu'), anchor, () => [
         SB.menuItem('Open full size', () => SB.openPage?.(v.id)),
         v.draft ? null : SB.menuItem('Change with Claude', () => api.pages.change(v.id, {})),
@@ -114,8 +127,25 @@
     host.el.classList.add('tool-pane');
     host.show(id);
     let title = 'Page';
-    api.pages.view(id).then(v => { title = v?.name || 'Page'; SB.renderTabStrip(); }, () => {});
-    return { el: host.el, draw: () => {}, title: () => title, destroy: () => host.close() };
+    const retitle = () => api.pages.view(id).then(v => { const t = v?.name || 'Page'; if (t !== title) { title = t; SB.renderTabStrip(); } }, () => {});
+    retitle();
+    const tool = {
+      el: host.el, draw: () => {}, title: () => title,
+      // Closing the pane: what was written while you watched it isn't new (wiring/pages.js opened).
+      destroy: () => { livePages.delete(tool); host.close(); if (id && !moved && !/^draft-/.test(id)) api.pages.opened(id).catch(() => {}); },
+      /** Saved from anywhere, renamed, turned off, a new version: the pane follows. Data goes to the frame by itself (pages-bridge.js). */
+      changed: ev => {
+        if (!ev || ['data', 'refused', 'ask', 'seen', 'notify'].includes(ev.kind)) return;
+        if (ev.kind === 'saved' && ev.draft === id) { moveTo(ev.id); return; }
+        if (ev.id !== id && ev.id !== null) return;
+        if (ev.kind === 'removed') { close(toolId); return; }
+        host.refresh();
+        retitle();
+      },
+    };
+    livePages.add(tool);
+    listen();
+    return tool;
   }
 
   const KINDS = { server: serverTool, page: pageTool };

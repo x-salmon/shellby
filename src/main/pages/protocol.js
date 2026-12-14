@@ -34,6 +34,9 @@ const HEADERS = Object.freeze({
 });
 const PAGE_SIDE = path.join(__dirname, 'page-side');
 const GUARD_TAG = '<script src="guard.js" crossorigin="anonymous"></script>';
+// What Shellby serves to every page itself: the guard, the bridge, and the kit's views (kit.js).
+const KIT_FILES = Object.freeze(['kit.js', 'kit.css']);
+const SIDE_TYPES = Object.freeze({ 'shellby.js': 'text/javascript', 'guard.js': 'text/javascript', 'kit.js': 'text/javascript', 'kit.css': 'text/css' });
 
 /**
  * The privileges the scheme needs, for protocol.registerSchemesAsPrivileged before app ready.
@@ -66,7 +69,8 @@ function answer(rawUrl, pages, sideFiles) {
   let name;
   try { name = decodeURIComponent(u.pathname).replace(/^\/+/, '') || 'index.html'; } catch { return { status: 400, type: 'text/plain', body: 'Bad address.' }; }
   if (name.includes('/') || name.includes('\\')) return { status: 404, type: 'text/plain', body: 'Not found.' };
-  if (name === 'shellby.js' || name === 'guard.js') return { status: 200, type: 'text/javascript', body: sideFiles[name] };
+  // The kit yields to a page's own file of that name (pages made before it had one); the bridge never does.
+  if (Object.hasOwn(SIDE_TYPES, name) && !(KIT_FILES.includes(name) && pages.readFile(id, name))) return { status: 200, type: SIDE_TYPES[name], body: sideFiles[name] };
   if (!format.isFileName(name)) return { status: 404, type: 'text/plain', body: 'Not found.' };
   if (name.toLowerCase() === 'index.html') name = 'index.html';
   const buf = pages.readFile(id, name);
@@ -80,18 +84,21 @@ const pickerSource = () => fs.readFileSync(path.join(PAGE_SIDE, 'picker.js'), 'u
 /** shellby.js as a page gets it: the picker and the bridge in one function, so the picker is no global of the page's. */
 const bridgeSource = () => `(function () {\n${pickerSource()}\n${fs.readFileSync(path.join(PAGE_SIDE, 'shellby.js'), 'utf8')}\n})();\n`;
 
+/** Every file in SIDE_TYPES, read once, for the desk's protocol and the phone's server alike. */
+function sideFiles() {
+  const read = name => fs.readFileSync(path.join(PAGE_SIDE, name), 'utf8');
+  return { 'shellby.js': bridgeSource(), 'guard.js': read('guard.js'), 'kit.js': read('kit.js'), 'kit.css': read('kit.css') };
+}
+
 /** Serve pages on a session's protocol (Electron's protocol.handle). */
 function servePages(protocol, pages) {
-  const sideFiles = {
-    'shellby.js': bridgeSource(),
-    'guard.js': fs.readFileSync(path.join(PAGE_SIDE, 'guard.js'), 'utf8'),
-  };
+  const side = sideFiles();
   protocol.handle(SCHEME, req => {
     if (req.method !== 'GET') return new Response('Only GET.', { status: 405, headers: HEADERS });
-    const a = answer(req.url, pages, sideFiles);
+    const a = answer(req.url, pages, side);
     const csp = a.type === 'text/html' || a.type === 'text/javascript' ? CSP : CSP_INERT;
     return new Response(a.body, { status: a.status, headers: { ...HEADERS, 'Content-Security-Policy': csp, 'Content-Type': `${a.type}${/^text\//.test(a.type) || a.type.includes('javascript') ? '; charset=utf-8' : ''}` } });
   });
 }
 
-module.exports = { SCHEME, CSP, CSP_INERT, HEADERS, PRIVILEGES, urlOf, withGuard, answer, servePages, pickerSource, bridgeSource };
+module.exports = { SCHEME, CSP, CSP_INERT, HEADERS, PRIVILEGES, SIDE_TYPES, urlOf, withGuard, answer, servePages, pickerSource, bridgeSource, sideFiles };
