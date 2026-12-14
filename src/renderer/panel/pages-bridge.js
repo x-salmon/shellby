@@ -36,7 +36,12 @@
   function armReady(f) {
     clearTimeout(f.timer);
     f.ready = false;
-    f.timer = setTimeout(() => { if (!f.ready && f.frame.isConnected) f.handlers.onBroken?.("It didn't finish loading within 5 seconds.", { timeout: true }); }, READY_MS);
+    f.timer = setTimeout(() => {
+      if (f.ready || !f.frame.isConnected) return;
+      // Out of sight, a frame may not run at all yet: look again rather than call a working page broken.
+      if (f.el.offsetParent === null) { armReady(f); return; }
+      f.handlers.onBroken?.("It didn't finish loading within 5 seconds.", { timeout: true });
+    }, READY_MS);
   }
 
   /** Close the oldest frames that aren't on screen, so at most MAX_OPEN live. */
@@ -55,7 +60,7 @@
 
   /**
    * A frame showing page id. handlers: onReady, onBroken(message), onPointed({ picks, bounds }), onPointCancel(),
-   * onRefused({ refused, error }), onAsk({ prompt, mode }), onData(change).
+   * onRefused({ refused, error }), onAsk({ prompt, mode }), onData(change), onReload() (new files are loading).
    * -> { el, reload(), point(on), close(), id }
    */
   function open(id, url, handlers = {}) {
@@ -131,7 +136,7 @@
     for (const f of frames) {
       if (f.id !== ev.id) continue;
       if (ev.kind === 'data') { send(f, { type: 'change', change: ev.change }); f.handlers.onData?.(ev.change); }
-      else if (ev.kind === 'files') { armReady(f); f.frame.src = `${f.url}?v=${ev.version || ++useClock}`; }
+      else if (ev.kind === 'files') { armReady(f); f.handlers.onReload?.(); f.frame.src = `${f.url}?v=${ev.version || ++useClock}`; }
       else if (ev.kind === 'refused') f.handlers.onRefused?.({ refused: ev.refused, error: ev.error });
       else if (ev.kind === 'ask') f.handlers.onAsk?.({ prompt: ev.prompt, mode: ev.mode });
       else if (ev.kind === 'removed') destroy(f);

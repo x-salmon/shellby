@@ -15,7 +15,7 @@
 //   shellby.say(text)            the crab says it
 //   shellby.theme                Shellby's colours and fonts, to match or not
 'use strict';
-/* global window, document, requestAnimationFrame, Promise, Map, Error, JSON, shellbyPicker */
+/* global window, document, requestAnimationFrame, setTimeout, Promise, Map, Error, Event, JSON, shellbyPicker */
 (function () {
   const parent = window.parent;
   if (!parent || parent === window || /** @type {any} */ (window).shellby) return;
@@ -47,7 +47,10 @@
   }
 
   window.addEventListener('error', e => report(e.error || e.message, e.filename, e.lineno));
-  window.addEventListener('unhandledrejection', e => report(e.reason));
+  // A call Shellby turned down (a write that didn't fit, a host it wasn't given)
+  // is the page being told no, not the page breaking: it isn't reported, or every
+  // refusal it didn't catch would mark a working page "didn't load".
+  window.addEventListener('unhandledrejection', e => { if (!(e.reason && e.reason.shellbyRefused)) report(e.reason); });
 
   window.addEventListener('message', e => {
     if (e.source !== parent) return;
@@ -57,11 +60,14 @@
       const p = pending.get(m.id);
       if (!p) return;
       pending.delete(m.id);
-      if (m.ok) p.resolve(m.value); else p.reject(new Error(m.error || 'Refused.'));
+      if (m.ok) p.resolve(m.value);
+      else { const err = new Error(m.error || 'Refused.'); Object.defineProperty(err, 'shellbyRefused', { value: true }); p.reject(err); }
     } else if (m.type === 'change') {
       for (const fn of changeFns.slice()) { try { fn(m.change); } catch (err) { report(err); } }
     } else if (m.type === 'theme') {
       theme = Object.freeze({ ...(m.theme || {}) });
+      // kit.js (and any page that wants it) restyles when the colours arrive.
+      try { window.dispatchEvent(new Event('shellby-theme')); } catch { /* nothing listening */ }
     } else if (m.type === 'point') {
       pointing(!!m.on);
     }
@@ -74,7 +80,11 @@
   const pointing = on => picker.set(on);
 
   // ------------------------------------------------------------------ ready
-  function ready() { requestAnimationFrame(() => { try { post({ type: 'ready' }); } catch { /* ignored */ } }); }
+  // After the first paint; a frame that's hidden (the page left open behind the
+  // shelf, say) never paints, so a timer says so too, whichever comes first.
+  let said = false;
+  const sayReady = () => { if (said) return; said = true; try { post({ type: 'ready' }); } catch { /* ignored */ } };
+  function ready() { requestAnimationFrame(sayReady); setTimeout(sayReady, 250); }
   if (document.readyState === 'complete') ready(); else window.addEventListener('load', ready, { once: true });
 
   function response(r) {

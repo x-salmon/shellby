@@ -19,7 +19,8 @@ const path = require('path');
 const { app } = require('electron');
 const { fromWindow } = require('../asking');
 const { createStore } = require('../pages/store');
-const { ensureBuiltins } = require('../pages/builtin');
+const { ensureBuiltins, onShelf } = require('../pages/builtin');
+const { wirePagesKit } = require('./pages-kit');
 const format = require('../pages/format');
 const shape = require('../pages/shape');
 const checks = require('../pages/checks');
@@ -598,9 +599,17 @@ function wirePages(d) {
       if (p) drafts.push({ ...p, tab: s.state(id).tab || null });
     }
     drafts.sort((a, b) => b.updatedAt - a.updatedAt);
-    // A built-in page has its own dock screen (sprint.js), not a tile.
-    return { on: true, pages: s.list().filter(p => !p.builtin).map(withThumb), drafts, limits: { pages: LIMITS.PAGES, open: LIMITS.OPEN_PAGES } };
+    // The Sprint page has its own dock screen (sprint.js), not a tile.
+    const shelf = s.list().filter(onShelf).sort(byWhatsNew).map(withThumb);
+    return { on: true, pages: shelf, drafts, limits: { pages: LIMITS.PAGES, open: LIMITS.OPEN_PAGES } };
   }
+  /** The shelf's order: pinned, then pages with something new since you looked (newest first), then the rest by when they changed. */
+  function byWhatsNew(a, b) {
+    const newAt = p => (p.unread?.count ? p.unread.last?.at || p.updatedAt : 0);
+    return (Number(b.pinned) - Number(a.pinned)) || (newAt(b) - newAt(a)) || (b.updatedAt - a.updatedAt);
+  }
+
+  const kitPages = wirePagesKit(d, { pages, enabled, changed, writeData, allow });
 
   const act = (id, fn, kind = 'meta') => {
     const r = fn(pages());
@@ -719,7 +728,10 @@ function wirePages(d) {
       agree: (id, version) => act(id, s => s.agree(id, version)),
       addHost: (id, host) => act(id, s => s.addHost(id, host)),
       revert: (id, n) => act(id, s => s.revert(id, n, { kind: 'you', name: '' }), 'files'),
-      remove: id => act(id, s => s.remove(id), 'removed'),
+      // Shellby's own pages come back with every start, so deleting one would only seem to work.
+      remove: id => (pages().state(id)?.builtin && !format.isDraftId(id)
+        ? { ok: false, error: 'Shellby keeps this page. Turn it off instead, and nothing more lands on it.' }
+        : act(id, s => s.remove(id), 'removed')),
       broken: (id, message) => { pages().markBroken(id, message); changed(id, 'meta'); return { ok: true }; },
       // Between your PCs (sync/pages.js)
       syncRun, syncView,
@@ -727,7 +739,16 @@ function wirePages(d) {
       // Turn it on: the same agreement as Let it, for a page or a version that arrived; the frame reloads if a new version went live.
       turnOn: (id, shown) => act(id, s => s.turnOn(id, shown), 'files'),
       decline: id => act(id, s => s.decline(id)),
-      opened: id => { pages().touchOpened(id); return { ok: true }; },
+      // Opened, or closed after looking: pages travel in the order last opened, and what others wrote is seen.
+      opened: id => {
+        const s = pages();
+        const had = s.summary(id)?.unread?.count;
+        s.touchOpened(id);
+        s.seen(id);
+        if (had) changed(id, 'seen');
+        return { ok: true };
+      },
+      ...kitPages,
     },
   };
 }

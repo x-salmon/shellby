@@ -32,6 +32,8 @@ const { writeFileDurable } = require('../durable');
 const DRAFTS = '.drafts';
 const SYNC_FILE = '.sync.json';
 const MAX_GONE = 200;
+// Writes the shelf counts as new: anyone's but yours and the page's own.
+const UNREAD_KINDS = Object.freeze(['agent', 'routine', 'terminal', 'pc']);
 const ok = extra => ({ ok: true, ...extra });
 const no = error => ({ ok: false, error });
 const { whoOf } = format;
@@ -67,6 +69,12 @@ function createStore(root, { now = Date.now } = {}) {
 
   const state = id => stateOf(readJson(path.join(dirOf(id), 'state.json'), null));
   const saveState = (id, s) => writeJson(path.join(dirOf(id), 'state.json'), s);
+
+  // Pages from before the shelf counted what's new: what they had until now isn't new.
+  for (const id of ids()) {
+    const raw = readJson(path.join(dirOf(id), 'state.json'), null);
+    if (raw && typeof raw === 'object' && !Object.hasOwn(raw, 'seenAt')) saveState(id, { ...state(id), seenAt: now() });
+  }
 
   function manifest(id, n) {
     const s = state(id);
@@ -141,7 +149,7 @@ function createStore(root, { now = Date.now } = {}) {
     saveState(id, {
       version: 1, enabled: o.enabled !== false, agreed: null, added: { ...format.NO_ACCESS },
       pinned: false, notifyOn: true, wants: o.wants || null, from: o.from || 'here', tab: o.tab || null,
-      createdAt: at, updatedAt: at, lastChange: { text: 'Made', at },
+      createdAt: at, updatedAt: at, seenAt: 0, lastChange: { text: 'Made', at },
       versions: [{ n: 1, at, who: whoOf(o.who), why: format.line(o.why, LIMITS.WHY) || 'First version' }],
       sync: { where: 'everywhere', data: 'with', at, sharedAt: 0, from: null, pending: null, lost: null },
     });
@@ -190,7 +198,7 @@ function createStore(root, { now = Date.now } = {}) {
       saveState(id, {
         version: 1, enabled: false, agreed: null, added: { ...format.NO_ACCESS },
         pinned: false, notifyOn: true, wants: null, from: 'pc', tab: null,
-        createdAt: made, updatedAt: made, lastChange: { text: `Came from ${from?.name || 'another PC'}`, at: made },
+        createdAt: made, updatedAt: made, seenAt: 0, lastChange: { text: `Came from ${from?.name || 'another PC'}`, at: made },
         versions: [{ n: 1, at: stamp, who: whoOf(who), why: format.line(why, LIMITS.WHY) || 'First version', pc: from?.name || null }],
         sync: { where: 'everywhere', data: 'with', at: stamp, sharedAt: stamp, from, pending: null, lost: null },
         arrived: { kind: 'new', from, at: made, quiet: false },
@@ -282,6 +290,24 @@ function createStore(root, { now = Date.now } = {}) {
     const at = now();
     if (at - s.openedAt < 60_000) return;
     saveState(id, { ...s, openedAt: at });
+  }
+
+  /** You've looked at it (opened it, or closed it after looking): what others wrote until now isn't new any more. */
+  function seen(id) {
+    if (!known(id) || format.isDraftId(id)) return;
+    const s = state(id);
+    saveState(id, { ...s, seenAt: now() });
+  }
+
+  /**
+   * What others wrote since you last looked: { count, last: { who, text, at } | null }.
+   * Others: a conversation, a routine, a terminal, another PC, or Shellby itself.
+   */
+  function unreadOf(id, s) {
+    const since = Math.max(s.seenAt, s.createdAt);
+    const theirs = activity(id).filter(a => a.at > since && UNREAD_KINDS.includes(a.who.kind));
+    const last = theirs.at(-1);
+    return { count: theirs.length, last: last ? { who: last.who, text: last.text, at: last.at } : null };
   }
 
   // Pages deleted here, so a sync doesn't bring one back: <root>\.sync.json { gone: { id: at } }.
@@ -700,6 +726,7 @@ function createStore(root, { now = Date.now } = {}) {
       version: s.version, updatedAt: s.updatedAt, createdAt: s.createdAt, openedAt: s.openedAt, lastChange: s.lastChange,
       needsOk: !format.isDraftId(id) && s.enabled && format.accessGrowth(s.agreed, man.access).length > 0,
       broken: s.broken, builtin: !!s.builtin,
+      unread: format.isDraftId(id) ? { count: 0, last: null } : unreadOf(id, s),
       sync: { where: s.sync.where, data: s.sync.data, pending: s.sync.pending, lost: s.sync.lost, from: s.sync.from },
       arrived: s.arrived,
     };
@@ -738,7 +765,7 @@ function createStore(root, { now = Date.now } = {}) {
     root, ids, draftIds, known, state, manifest, files, readFile, create, update, revert, undo, undoable, saveDraft, remove, trash,
     setMeta, setAgents, agree, markBuiltin, addHost, access, pendingAccess, read, write, activity, list, summary, markBroken, draftsOf, writeThumb, thumb,
     // Between PCs (sync/pages.js, wiring/pages.js)
-    arrive, arriveData, turnOn, decline, setWhere, markShared, touchOpened, syncState, pendingThumb: readPendingThumb,
+    arrive, arriveData, turnOn, decline, setWhere, markShared, touchOpened, seen, syncState, pendingThumb: readPendingThumb,
   };
 }
 

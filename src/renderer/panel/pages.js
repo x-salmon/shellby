@@ -14,13 +14,20 @@
 (function () {
   const { h, api, state, $ } = SB;
 
+  // Ideas for Claude to build: pages your conversations and routines keep filling.
   const STARTERS = [
-    ['Print queue', "A queue for my 3D printer: what's printing, what's next and what failed, with the filament and time for each."],
+    ['Bug tracker', "A bug list for my projects: what's broken, where, how bad, and whether it's fixed, that my helper crabs add to as they find things."],
+    ['Usage at a glance', "My Claude usage today and this week, how close I am to each limit, and when it resets."],
+    ['Standup', "Each day: what got done in my projects, what's next and what's stuck, that a morning routine fills in."],
+    ['Release checklist', 'The steps to ship a release of a project, ticked off as Claude does each one, with notes on what went wrong last time.'],
+    ['Dependency radar', 'Outdated dependencies across my projects, that a routine fills each morning, newest first.'],
     ["Agents' checklist", 'A checklist my helper crabs tick off as they go, each tick signed with who did it and when.'],
-    ['Dependency radar', 'A board of outdated dependencies across my projects that a routine can fill each morning, newest first.'],
-    ['Reading list', "A reading list: links and books with a note each, a done tick, and what I've read this month."],
-    ['Release radar', 'Upcoming releases of the tools I use, with the date and what changed, that agents can add to.'],
-    ['Gym log', 'A gym log: sets, reps and weight per exercise, with my best for each.'],
+  ];
+  // The kit (pages/kit.js): pages that work in one click, no building. Claude and your agents can fill them.
+  const DATA_RELOAD_MS = 500;
+  /** @type {[string, string, string][]} kind, label, icon */
+  const KITS = [
+    ['checklist', 'Checklist', '☑️'], ['table', 'Table', '▦'], ['board', 'Board', '🗂️'], ['log', 'Log', '📜'], ['note', 'Notes', '📝'],
   ];
   const WHO = { you: 'You', page: 'The page', agent: '', routine: '', terminal: 'A terminal', pc: '' };
   const AGENT_WORDS = { any: 'Any conversation', shellby: "Only Shellby's own", none: 'Nobody (read-only)' };
@@ -124,21 +131,35 @@
       h('div', { class: 'row wrap' }, h('button', { type: 'button', class: 'btn slim-btn', text: came.length === 1 ? 'Look at it' : 'Look at them', onclick: () => open(came[0].id) })));
   }
 
+  /** What others wrote since you last looked: "3 new", or nothing. */
+  const unreadCount = p => (p.enabled && !p.wants ? p.unread?.count || 0 : 0);
+  /** The tile's last line: the newest thing someone else wrote, else the last change of any kind. */
+  function whenLine(p) {
+    const last = unreadCount(p) ? p.unread.last : null;
+    if (last) return h('div', { class: 'pg-tile-when small' }, h('b', { text: whoText(last.who) }), ` ${last.text}, ${SB.relTime(last.at)}`);
+    return p.lastChange?.at ? h('div', { class: 'pg-tile-when faint small', text: `${p.lastChange.text}, ${SB.relTime(p.lastChange.at)}` }) : null;
+  }
+
   function tile(p, hit) {
+    const fresh = unreadCount(p);
     const t = h('div', {
-      class: `pg-tile${p.enabled && !p.wants && arrived(p)?.kind !== 'new' ? '' : ' off'}`, role: 'listitem', tabindex: '0', dataset: { id: p.id },
-      'aria-label': `${p.name}${p.pinned ? ', pinned' : ''}`,
+      class: `pg-tile${p.enabled && !p.wants && arrived(p)?.kind !== 'new' ? '' : ' off'}${fresh ? ' fresh' : ''}`, role: 'listitem', tabindex: '0', dataset: { id: p.id },
+      'aria-label': `${p.name}${p.pinned ? ', pinned' : ''}${fresh ? `, ${fresh} new` : ''}`,
       onclick: () => open(p.id),
-      onkeydown: e => { if (e.key === 'Enter') open(p.id); else if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) { e.preventDefault(); menuAt(t, p); } },
+      onkeydown: e => {
+        if (e.target !== t) return; // its ⋯ button handles its own keys
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(p.id); } else if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) { e.preventDefault(); menuAt(t, p); }
+      },
       oncontextmenu: e => { e.preventDefault(); menuAt(t, p); },
     },
     h('div', { class: 'pg-mini', 'aria-hidden': 'true' },
       p.thumb ? h('img', { class: 'pg-thumb', src: p.thumb, alt: '' }) : h('span', { class: 'pg-mini-icon', text: p.icon || '▦' }),
-      p.pinned ? h('span', { class: 'pg-pin', text: '★' }) : null),
+      p.pinned ? h('span', { class: 'pg-pin', text: '★' }) : null,
+      fresh ? h('span', { class: 'pg-fresh', text: `${fresh > 99 ? '99+' : fresh} new` }) : null),
     h('div', { class: 'pg-tile-body' },
-      h('div', { class: 'pg-tile-name' }, h('b', { text: p.name }), stateChip(p)),
+      h('div', { class: 'pg-tile-name' }, h('b', { text: p.name }), p.builtin ? h('span', { class: 'chip quiet', text: "Shellby's", title: 'Shellby fills this one by itself' }) : null, stateChip(p)),
       h('div', { class: 'pg-tile-desc muted small', text: hit || arrivedLine(p) || p.description || `${p.keys.length} ${p.keys.length === 1 ? 'key' : 'keys'} of data` }),
-      p.lastChange?.at ? h('div', { class: 'pg-tile-when faint small', text: `${p.lastChange.text}, ${SB.relTime(p.lastChange.at)}` }) : null),
+      whenLine(p)),
     h('button', { type: 'button', class: 'icon-btn pg-tile-more', 'aria-label': `More for ${p.name}`, 'aria-haspopup': 'menu', onclick: e => { e.stopPropagation(); menuAt(/** @type {HTMLElement} */ (e.currentTarget), p); } },
       SB.icon('M3.5 8h.01M8 8h.01M12.5 8h.01', { width: 2.4 })));
     return t;
@@ -166,12 +187,49 @@
     return out;
   }
 
+  /** One kit button: makes the page and opens it, no building. */
+  const kitButton = ([kind, label, icon], after) => h('button', {
+    type: 'button', class: 'pg-kit', dataset: { kit: kind },
+    onclick: async () => {
+      const r = fail(await api.pages.kit(kind, {}).catch(err => ({ ok: false, error: err.message })));
+      if (!r?.ok) return;
+      after?.();
+      await load();
+      open(r.id);
+    },
+  }, h('span', { class: 'pg-kit-icon', 'aria-hidden': 'true', text: icon }), h('span', { text: label }));
+
+  /** Until you've made a page of your own: what a page is for, and how to make one now. */
+  function firstCard() {
+    return h('div', { class: 'pg-first' },
+      h('h3', { text: 'Keep what your conversations make' }),
+      h('p', { class: 'muted', text: 'A page is a small app that lives here and keeps its own data. Claude, your routines and your helper crabs can all write to it. Shellby already fills the three pages below by itself.' }),
+      h('div', { class: 'pg-first-ways' },
+        h('div', { class: 'pg-way' },
+          h('b', { text: 'Make one now' }),
+          h('div', { class: 'pg-kits', role: 'group', 'aria-label': 'Make one now' }, ...KITS.map(k => kitButton(k)))),
+        h('div', { class: 'pg-way' },
+          h('b', { text: 'Keep a reply' }),
+          h('span', { class: 'muted small', text: 'A reply in a chat with a table, a checklist or a write-up has Keep as a page under it.' })),
+        h('div', { class: 'pg-way' },
+          h('b', { text: 'Have Claude build one' }),
+          h('div', { class: 'pg-starters' }, ...STARTERS.slice(0, 3).map(([name, text]) => h('button', { type: 'button', class: 'btn slim-btn', text: name, title: text, onclick: () => newPage(text) })),
+            h('button', { type: 'button', class: 'btn ghost slim-btn', text: 'Describe your own…', onclick: () => newPage('') })))));
+  }
+
+  let shelfSeq = 0;
   async function renderShelf() {
+    const seq = ++shelfSeq;
     $('pgOff').hidden = on;
     $('pgNew').hidden = !on;
-    $('pgSearch').hidden = !on || list.length < 2;
-    $('pgCount').textContent = list.length ? `${list.length} ${list.length === 1 ? 'page' : 'pages'}` : '';
+    const searchable = on && list.length >= 2;
+    $('pgSearch').hidden = !searchable;
+    // A search can't be left on with no box to clear it.
+    if (!searchable && query) { query = ''; /** @type {HTMLInputElement} */ ($('pgSearch')).value = ''; }
+    const fresh = list.reduce((n, p) => n + (unreadCount(p) ? 1 : 0), 0);
+    $('pgCount').textContent = list.length ? `${list.length} ${list.length === 1 ? 'page' : 'pages'}${fresh ? `, ${fresh} with something new` : ''}` : '';
     const found = await matches();
+    if (seq !== shelfSeq) return; // a newer render is on its way
     const notice = query.trim() ? null : arrivalsNotice();
     $('pgArrivals').replaceChildren(...(notice ? [notice] : []));
     $('pgArrivals').hidden = !notice;
@@ -180,17 +238,12 @@
     $('pgDrafts').hidden = !draftBox;
     $('pgGrid').replaceChildren(...found.map(f => tile(f.p, f.hit)));
     $('pgGrid').hidden = !found.length;
+    // Shellby's own pages are always there, so "empty" means none of yours yet.
+    const yours = list.filter(p => !p.builtin).length;
+    const searching = !!query.trim();
     const empty = $('pgEmpty');
-    empty.hidden = !on || list.length > 0 && found.length > 0;
-    if (!empty.hidden) {
-      empty.replaceChildren(list.length
-        ? h('p', { class: 'muted', text: `Nothing on your pages matches "${query.trim()}".` })
-        : h('div', { class: 'pg-first' },
-          h('h3', { text: 'A page is a small app Claude builds for you' }),
-          h('p', { class: 'muted', text: 'A print queue, a reading list, a board your helper crabs post to. It lives here, keeps its own data, and any conversation can add to it.' }),
-          h('div', { class: 'pg-starters' }, ...STARTERS.slice(0, 3).map(([name, text]) => h('button', { type: 'button', class: 'pg-starter', onclick: () => newPage(text) }, h('b', { text: name }), h('span', { class: 'muted small', text })))),
-          h('button', { type: 'button', class: 'btn primary', text: 'Describe your own', onclick: () => newPage('') })));
-    }
+    empty.hidden = !on || (searching ? found.length > 0 : yours > 0 || !!drafts.length);
+    if (!empty.hidden) empty.replaceChildren(searching ? h('p', { class: 'muted', text: `Nothing on your pages matches "${query.trim()}".` }) : firstCard());
   }
 
   // ------------------------------------------------------------ menus
@@ -210,7 +263,8 @@
       p.draft ? null : M('Settings for this page', () => { open(p.id); showDrawer('settings'); }),
       p.draft || p.wants ? null : M('Where it goes', () => whereSheet(p.id)),
       p.draft || p.wants || arrived(p)?.kind === 'new' ? null : M(p.enabled ? 'Turn off' : 'Turn on', () => api.pages.set(p.id, { enabled: !p.enabled }).then(fail).then(load)),
-      M('Delete…', () => { open(p.id); confirmDelete = true; showDrawer('settings'); }, { tone: 'danger' }),
+      // Shellby's own come back with every start: they're turned off, not deleted.
+      p.builtin ? null : M('Delete…', () => { open(p.id); confirmDelete = true; showDrawer('settings'); }, { tone: 'danger' }),
     ].filter(Boolean);
   }
 
@@ -227,6 +281,8 @@
 
   async function close() {
     await host.snapshot();
+    // What landed while you looked is seen too.
+    if (openId && !/^draft-/.test(openId)) api.pages.opened(openId).catch(() => {});
     openId = null;
     drawer = null;
     $('pgOpen').hidden = true;
@@ -240,7 +296,11 @@
     drawDrawer();
   }
 
+  let drawerSeq = 0;
+  /** @type {string | null} the page the drawer's body was drawn for */
+  let drawerOf = null;
   async function drawDrawer() {
+    const seq = ++drawerSeq;
     const box = $('pgDrawer');
     box.hidden = !drawer || !openId;
     if (box.hidden) return;
@@ -250,10 +310,12 @@
     })), h('button', { type: 'button', class: 'icon-btn pg-dclose', 'aria-label': 'Close the drawer', onclick: () => { drawer = null; drawDrawer(); } }, SB.icon('M4.5 4.5l7 7M11.5 4.5l-7 7')));
     const id = openId;
     const body = $('pgDrawerBody');
-    if (drawer === 'data') body.replaceChildren(await dataPane(id));
-    else if (drawer === 'history') body.replaceChildren(await historyPane(id));
-    else if (drawer === 'activity') body.replaceChildren(await activityPane(id));
-    else body.replaceChildren(await settingsPane(id));
+    // Another page's drawer never shows while this one's loads.
+    if (drawerOf !== id) { body.replaceChildren(); drawerOf = id; }
+    const pane = drawer === 'data' ? await dataPane(id) : drawer === 'history' ? await historyPane(id)
+      : drawer === 'activity' ? await activityPane(id) : await settingsPane(id);
+    if (seq !== drawerSeq || id !== openId) return; // a newer draw, or another page, came along meanwhile
+    body.replaceChildren(pane);
   }
 
   async function dataPane(id) {
@@ -321,7 +383,8 @@
     const notify = v.access?.notify ? h('label', { class: 'pg-check' },
       h('input', { type: 'checkbox', checked: v.notifyOn, onchange: e => api.pages.set(id, { notifyOn: /** @type {HTMLInputElement} */ (e.target).checked }).then(fail) }), 'Tell me when it changes') : null;
     const travels = v.sync?.on && v.sync.where === 'everywhere';
-    const del = confirmDelete
+    const del = v.builtin ? h('span', { class: 'muted small', text: 'Shellby fills this page and keeps it: turn it off and nothing more lands on it.' })
+      : confirmDelete
       ? h('div', { class: 'pg-card bad' }, h('span', { class: 'pg-card-text', text: `Delete ${v.name}? Its files, data and History go too${travels ? ', here and on your other PCs' : ''}.` }),
         h('button', { type: 'button', class: 'btn danger slim-btn', text: 'Delete', onclick: async () => { const r = fail(await api.pages.remove(id)); if (r?.ok !== false) close(); } }),
         h('button', { type: 'button', class: 'btn ghost slim-btn', text: 'Keep it', onclick: () => { confirmDelete = false; drawDrawer(); } }))
@@ -387,8 +450,9 @@
     const sheet = $('pgNewSheet');
     const box = /** @type {HTMLTextAreaElement} */ ($('pgNewText'));
     box.value = text || '';
+    $('pgKits').replaceChildren(...KITS.map(k => kitButton(k, closeNew)));
     $('pgStarters').replaceChildren(h('span', { class: 'muted small', text: 'Or start from' }),
-      ...STARTERS.map(([name, t]) => h('button', { type: 'button', class: 'chip', text: name, onclick: () => { box.value = t; box.focus(); } })));
+      ...STARTERS.map(([name, t]) => h('button', { type: 'button', class: 'btn slim-btn', text: name, onclick: () => { box.value = t; box.focus(); } })));
     sheet.hidden = false;
     box.focus();
   }
@@ -428,13 +492,27 @@
     if (!openId) renderShelf();
   }
 
+  // A run of writes (a routine filling a page) redraws the shelf once.
+  let dataTimer = 0;
+  const loadSoon = () => { clearTimeout(dataTimer); dataTimer = setTimeout(load, DATA_RELOAD_MS); };
+
   api.pages.onChanged(ev => {
     if (state.view === 'settings' && ev?.kind !== 'data') renderSettings();
-    if (ev?.kind === 'data' || ev?.kind === 'refused' || ev?.kind === 'ask') {
-      if (openId === ev.id && drawer && ev.kind === 'data') drawDrawer();
-      return; // the frames have it (pages-bridge.js)
+    if (ev?.kind === 'refused' || ev?.kind === 'ask') return; // the frames have it (pages-bridge.js)
+    if (ev?.kind === 'data') {
+      // The frames have the data (pages-bridge.js). The drawer follows, unless you're typing in it.
+      if (openId === ev.id && drawer && !$('pgDrawerBody').contains(document.activeElement)) drawDrawer();
+      loadSoon(); // the tiles' "3 new" and last line, and the open-conversations list's pinned pages
+      return;
     }
-    if (ev?.kind === 'saved' && openId === ev.draft) openId = ev.id;
+    if (ev?.kind === 'seen') { loadSoon(); return; }
+    if (ev?.kind === 'saved' && openId === ev.draft) {
+      // The draft is a page now: show the page, not the draft's view that's gone.
+      openId = ev.id;
+      if (state.view === 'pages') { host.show(ev.id); if (drawer) drawDrawer(); }
+      load();
+      return;
+    }
     if (ev?.kind === 'removed' && openId === ev.id) close();
     if (state.view === 'pages') {
       if (openId && (ev?.id === openId || ev?.id === null)) { host.refresh(); if (drawer) drawDrawer(); } else load();
@@ -504,7 +582,29 @@
   /** Open a page by id (Ctrl+K, a link, a notification). */
   SB.openPage = id => open(id);
   SB.newPage = text => newPage(text || '');
-  SB.showPageDrawer = which => { if (openId) showDrawer(which); };
+  /**
+   * Keep as a page, under a reply with a table, a task list or a write-up in it
+   * (shared/keep-reply.js): it becomes a table, a checklist or notes from the kit,
+   * opened beside the chat, and any conversation can keep it up to date.
+   */
+  SB.offerKeep = (el, text, tab) => {
+    if (!on || !window.ShellbyKeepReply?.keepable(text)) return;
+    const b = h('button', { type: 'button', class: 'btn ghost slim-btn pg-keep', text: 'Keep as a page', title: 'Turn this reply into a page that stays on your shelf' });
+    b.addEventListener('click', async () => {
+      b.disabled = true;
+      const r = fail(await api.pages.keep(text, tab?.id).catch(err => ({ ok: false, error: err.message })));
+      if (!r?.ok) { b.disabled = false; return; }
+      b.textContent = 'Kept ✓';
+      b.title = 'On your shelf';
+      SB.toast('Kept as a page. Ask Claude to keep it up to date and it will.', { ms: 5000, action: 'Open', onAction: () => open(r.id) });
+      load();
+      if (tab?.id && tab.id === state.activeTab) SB.tools?.openPage(r.id);
+    });
+    el.append(h('div', { class: 'pg-keep-row' }, b));
+  };
+
+  // A page's drawer: on the Pages screen, opening the page there first if it's in a pane.
+  SB.showPageDrawer = async (which, id = openId) => { if (!id) return; if (id !== openId) await open(id); drawer = null; showDrawer(which); };
 
   SB.views.pages = {
     render: () => { if (openId) host.show(openId); else load(); },

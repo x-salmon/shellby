@@ -41,6 +41,7 @@ interface Window {
   ShellbyFx: any;
   ShellbyHealthFx: any;
   ShellbyHealthLogic: any;
+  ShellbyKeepReply: any;
   ShellbyLatest: any;
   ShellbyLineComments: any;
   ShellbyMacUi: any;
@@ -387,6 +388,7 @@ interface ShellbyPanelExtras {
   pageHost: any;
   // pages.js
   newPage: any;
+  offerKeep: any;
   openPage: any;
   renderPagesSettings: any;
   showPageDrawer: any;
