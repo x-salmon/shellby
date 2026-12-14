@@ -4,8 +4,9 @@
    the feed where the topic turned, with the offer on it: a new tab that starts
    with a summary of everything above (title, files changed, commits, open
    to-dos, the last asks), shown for editing, and your message goes with it.
-   The message waits under the line until you pick; "Stay in this one" sends
-   it here and leaves the line, so you can come back to it. Offered again only
+   The message waits under the line with the card under it, at the end of the
+   feed, until you pick; "Stay in this one" sends it here and leaves the line,
+   so you can come back to it. Offered again only
    a few messages later (savers.js runs the gate, feed-savers.js draws it); the
    context chip's menu brings it back any time. Never automatic; the old
    conversation stays as it was. Unlike "Start fresh with a summary"
@@ -44,6 +45,7 @@
       { start: () => settle(tab, 'start'), stay: () => settle(tab, 'stay') });
     const pending = has ? tab.renderPendingSend(msg.text, msg.attachments) : null;
     const waiting = has ? tab.renderWaitingLine() : null;
+    tab.placeHandoffCard(view);
     tab.saver = { kind: 'handoff', offer, msg, view, pending, waiting };
   };
 
@@ -63,7 +65,7 @@
       tab.saver = null;
       s.pending?.remove();
       s.waiting?.remove();
-      s.view.card.remove();
+      s.view.host.remove();
       s.view.rule.replaceChildren(h('span', { text: 'New topic · carried on in a fresh tab' }));
       const fresh = SB.ensureTab({ id: r.tabId, title: r.title, named: true, cwd: tab.cwd });
       SB.activate(r.tabId);
@@ -72,7 +74,7 @@
       return;
     }
     tab.saver = null;
-    s.view.card.remove();
+    s.view.host.remove();
     s.waiting?.remove();
     s.pending?.remove();
     if (!s.msg.text && !s.msg.attachments?.length) { s.view.el.remove(); return; } // nothing waited on it: nothing to mark

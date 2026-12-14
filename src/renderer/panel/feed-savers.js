@@ -174,14 +174,14 @@
       editor.value = o.summary.text;
       const here = Number.isFinite(o.contextTokens) && o.contextTokens > 0 ? o.contextTokens : null;
       const num = (n, label, after = false) => h('span', { class: 'cut-num' }, h('span', { class: `cut-n${after ? ' after' : ''}`, text: n }), h('small', { text: label }));
-      const goes = o.hasMessage ? 'the message below goes with it' : "what's in the box goes with it";
+      const goes = o.hasMessage ? 'the message above goes with it' : "what's in the box goes with it";
       const sum = SB.compact(o.summary.tokens);
       const words = here
         ? `Each message you send carries the whole thread, ${SB.compact(here)} tokens. A fresh tab from this line carries the summary instead, about ${sum} plus Claude Code's setup, and ${goes}. This tab stays as it is.`
         : `A fresh tab from this line carries Shellby's summary instead of the whole thread, about ${sum} tokens plus Claude Code's setup, and ${goes}. This tab stays as it is.`;
       const rule = h('div', { class: 'cut-rule' }, h('span', { text: `New topic · ${Number.isFinite(o.pct) ? `${o.pct}% full` : 'filling up'}` }));
       const card = h('section', { class: 'saver-card cut-card', 'aria-label': 'Start fresh from here' },
-        h('h3', { class: 'saver-title', text: `Everything above is “${o.title || 'this conversation'}”. From this line on, a fresh tab.` }),
+        h('h3', { class: 'saver-title', text: `Everything above the line is “${o.title || 'this conversation'}”. From the line on, a fresh tab?` }),
         h('div', { class: 'cut-main' },
           h('p', { class: 'saver-text', text: words }),
           here ? h('div', { class: 'cut-per' },
@@ -193,16 +193,25 @@
           h('button', { class: 'btn glass slim-btn cut-start', type: 'button', onclick: on.start }, 'Start fresh from here'),
           h('button', { class: 'btn slim-btn cut-stay', type: 'button', onclick: on.stay }, 'Stay in this one'),
           h('span', { class: 'saver-fine', text: 'If you stay, the line stays too, so you can come back to it.' })));
-      const el = h('div', { class: 'cut-divider', dataset: { saver: 'handoff' } }, rule, card);
+      const el = h('div', { class: 'cut-divider', dataset: { saver: 'handoff' } }, rule);
       self.stuck = true;
       self.append(el);
-      return { el, rule, card, editor };
+      // The card isn't in the feed yet: placeHandoffCard puts it under the message
+      // that waits on it, so a long message never pushes the choice out of sight.
+      return { el, rule, card, host: h('div', { class: 'cut-host' }, card), editor };
     }
 
-    /** "Waiting on the line above", under the message that waits. */
+    /** The card at the end of the feed, under the line and any message waiting on it. */
+    placeHandoffCard(view) {
+      const self = /** @type {any} */ (this);
+      self.stuck = true;
+      return self.append(view.host);
+    }
+
+    /** "Waiting on your pick", under the message that waits, over the card. */
     renderWaitingLine() {
       const self = /** @type {any} */ (this);
-      return self.append(h('div', { class: 'cut-pending', role: 'status' }, h('i', { 'aria-hidden': 'true' }), 'Waiting on the line above. Claude starts in whichever tab you pick.'));
+      return self.append(h('div', { class: 'cut-pending', role: 'status' }, h('i', { 'aria-hidden': 'true' }), 'Waiting on your pick below. Claude starts in whichever tab you pick.'));
     }
 
     // ------------------------------------------------------------ at the turn's end
