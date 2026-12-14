@@ -263,7 +263,10 @@ body:not([data-view="chat"]) .subbar { display: none; }
 /* ================================================================ views */
 /* overflow-x: keep every scroll view vertical-only */
 .view { display: none; flex: 1; min-height: 0; position: relative; z-index: 1; overflow-x: hidden; }
-body[data-view="chat"] .view-chat { display: flex; flex-direction: column; }
+/* The chat never scrolls as a whole: its feeds do. overflow-x: hidden alone makes
+   overflow-y auto, so a menu poking past the bottom, or focus/scrollIntoView, could
+   scroll the panes up and leave empty space under them. clip isn't a scroll container. */
+body[data-view="chat"] .view-chat { display: flex; flex-direction: column; overflow: clip; }
 body[data-view="history"] .view-history,
 body[data-view="toolbox"] .view-toolbox,
 body[data-view="routines"] .view-routines,
