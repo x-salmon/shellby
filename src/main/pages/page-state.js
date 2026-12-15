@@ -67,6 +67,8 @@ function stateOf(raw) {
     createdAt: Number.isFinite(s.createdAt) ? s.createdAt : 0,
     updatedAt: Number.isFinite(s.updatedAt) ? s.updatedAt : 0,
     openedAt: num(s.openedAt),
+    // When you last looked at it here: writes by others since are what the shelf calls new. Not synced.
+    seenAt: num(s.seenAt),
     lastChange: s.lastChange && typeof s.lastChange === 'object'
       ? { text: format.line(s.lastChange.text, 120), at: Number(s.lastChange.at) || 0 } : null,
     versions,

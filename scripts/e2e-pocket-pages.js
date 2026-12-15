@@ -26,6 +26,8 @@ const path = require('path');
 const { savePng } = require('./lib/shot');
 const { panelBooted } = require('./lib/boot');
 const { answerDialog } = require('./lib/dialog');
+// The pages Shellby fills by itself are on every shelf, the phone's too (pages/builtin.js).
+const SHELLBYS = Object.keys(require('../src/main/pages/builtin').FILLED).length;
 
 const ROOT = path.join(__dirname, '..');
 const ELECTRON = require('electron') /* its binary, on any platform */;
@@ -186,7 +188,7 @@ async function openPhone(url) {
     // ---- 2. the shelf and a capability, over the API
     const shelf = await api('pages', { token, body: {} });
     const tileOf = id => shelf.json?.pages?.find(p => p.id === id);
-    check(shelf.json?.ok && shelf.json.pages.length === 3, `the phone's shelf has the three pages (${shelf.json?.pages?.length})`);
+    check(shelf.json?.ok && shelf.json.pages.length === 3 + SHELLBYS, `the phone's shelf has the three pages and Shellby's own (${shelf.json?.pages?.length})`);
     check(tileOf('print-queue')?.ready === true && tileOf('print-queue')?.phone === true, 'the phone page opens on a phone');
     check(tileOf('drive-space')?.ready === false && tileOf('drive-space')?.phone === false, 'the desk one does not');
     check(tileOf('gym-log')?.ready === false && tileOf('gym-log')?.enabled === false, 'nor the one that is off');
@@ -223,9 +225,9 @@ async function openPhone(url) {
     phoneApi = stream(token);
     phone = await openPhone(`${BASE}/`);
     await phone.ev(`localStorage.setItem('shellby.pocket.token', ${JSON.stringify(token)}); location.hash = '#/pages'; location.reload(); true`);
-    const tiles = await untilTrue(() => phone.ev("document.querySelectorAll('.pg-shelf .pg-tile').length === 3"));
+    const tiles = await untilTrue(() => phone.ev(`document.querySelectorAll('.pg-shelf .pg-tile').length === ${3 + SHELLBYS}`));
     if (!tiles) console.log('      phone shows:', JSON.stringify(await phone.ev('document.body.innerText.slice(0, 300)')));
-    check(tiles, 'the Pages tab shows the three tiles');
+    check(tiles, "the Pages tab shows the three tiles and Shellby's own");
     check(await phone.ev("[...document.querySelectorAll('.dock-item')].map(a => a.textContent.trim()).join(',')") === 'Beach,Pages,Queue,More,Phone', 'Pages sits in the dock after Beach');
     check(await phone.ev("document.querySelector('.pg-tile[data-id=\"drive-space\"]').classList.contains('off') && document.querySelector('.pg-tile[data-id=\"drive-space\"] .pg-chip').textContent === 'Built for the desk'"), 'the desk-only tile is greyed with its chip');
     check(await phone.ev("!document.querySelector('.pg-tile[data-id=\"print-queue\"]').classList.contains('off')"), 'the phone page’s tile is not');

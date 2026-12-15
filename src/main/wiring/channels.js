@@ -143,7 +143,10 @@ function wireChannels(d) {
     if (pending) {
       d.stat('permission-answered');
       if (decision !== 'deny' && pending.runsCreated?.length) d.stat('created-script-approved');
-      if (decision !== 'deny' && pending.toolName === 'ExitPlanMode') d.stat('plan-approved');
+      if (decision !== 'deny' && pending.toolName === 'ExitPlanMode') {
+        d.stat('plan-approved');
+        try { d.pages?.planApproved?.(tabId, pending); } catch (err) { d.log?.info?.(`pages: ${err.message}`); } // kept on the Decisions page
+      }
       // A no is a correction (corrections.js). Not "Keep planning" or a skipped question: those aren't.
       if (decision === 'deny' && !['ExitPlanMode', 'AskUserQuestion'].includes(pending.toolName)) {
         d.noteCorrection?.(tabId, { kind: 'deny', toolName: pending.toolName, input: pending.input });

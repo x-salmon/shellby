@@ -354,6 +354,7 @@
         case 'text': {
           const el = SB.linkifyPaths(SB.renderMarkdownInto(h('div', { class: `msg assistant${item.sub ? ' sub' : ''}` }), item.text));
           if (!item.sub) SB.decorateReply?.(el, item.text); // the /insights report's button (native-more.js)
+          if (!item.sub) SB.offerKeep?.(el, item.text, this); // Keep as a page, on a reply worth keeping (pages.js)
           // Before append, so its height is final when the feed follows it down;
           // again after, as a block's scroll only holds once it's on the page.
           SB.restoreCodeView?.([el], liveView);

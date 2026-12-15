@@ -77,13 +77,17 @@
     // The shelf's miniature: a while after it loads, and after its data settles, while it's on screen.
     const snapSoon = ms => { clearTimeout(snapTimer); snapTimer = setTimeout(() => { if (!opts.pane && el.offsetParent !== null) snapshot(); }, ms); };
     let late = false;     // broken only because "ready" was late: ready clears it
+    let ready = false;    // the frame has painted since it last (re)loaded: only then is a miniature worth taking
+    let closed = false;   // close() ran: a show still on its way puts nothing back
     async function show(pageId) {
+      if (closed) return;
       if (pageId !== id()) {
         shown.clear(); ask = null; broken = null; refused = null; pointed = null; setPoint(false); hideStrip();
         if (!/^draft-/.test(pageId)) api.pages.opened?.(pageId).catch(() => {}); // pages travel in the order last opened
       }
       const was = view?.id === pageId ? view.version : null;
       view = await api.pages.view(pageId).catch(() => null);
+      if (closed) return;
       if (was !== null && view && view.version !== was) { broken = null; late = false; } // a new version starts clean
       draw();
     }
@@ -136,8 +140,10 @@
       }
       frame?.close();
       frameFor = view.id;
+      ready = false;
       frame = SB.pageFrames.open(view.id, view.url, {
         onReady: () => {
+          ready = true;
           snapSoon(1500);
           if (broken && late) { broken = null; late = false; drawCards(); }
           if (!broken && view && !view.draft && view.broken) api.pages.broken(view.id, null);
@@ -163,6 +169,8 @@
           cards.querySelector('.pg-point-ask')?.focus();
         },
         onPointCancel: () => { if (pointing) setPoint(false); },
+        // New files (Claude changed it, or a version went back): the old error was the old version's.
+        onReload: () => { ready = false; if (broken) { broken = null; late = false; drawCards(); } },
         onRefused: r => {
           const key = `${r.refused?.kind}:${r.refused?.what || ''}`;
           if (shown.has(key)) return;
@@ -251,7 +259,7 @@
           h('div', { class: 'pg-budget' },
             h('div', { class: 'pg-budget-bar' }, h('i', { class: 'used', style: `width:${pct(s.others)}` }), h('i', { class: 'this', style: `width:${pct(Math.min(s.bytes, left))}` })),
             h('div', { class: 'pg-budget-legend' }, h('span', {}, h('i', { class: 'used' }), `Other pages, ${mb(s.others)}`), h('span', {}, h('i', { class: 'this' }), `This one, ${mb(s.bytes)}`), h('span', { class: 'end', text: mb(s.budget) })))),
-        btn('Show its data', () => SB.showPageDrawer?.('data'), 'btn slim-btn'),
+        btn('Show its data', () => SB.showPageDrawer?.('data', view.id), 'btn slim-btn'),
         btn('Change with Claude', () => api.pages.change(view.id, { ask: 'Make this page smaller so it fits the 2 MB its pages share on the sync: keep what matters and drop or trim the heavy parts.' }).then(fail), 'btn primary slim-btn'));
     }
 
@@ -397,7 +405,7 @@
 
     /** Keep a miniature of the page as it looks now, for its tile on the shelf. */
     function snapshot() {
-      if (!view || view.draft || broken || !frame?.el.isConnected) return Promise.resolve();
+      if (!view || view.draft || broken || !ready || !frame?.el.isConnected) return Promise.resolve();
       // The top-left of the page, at about the tile's shape, so a wide screen's page stays readable small.
       const r = frame.el.getBoundingClientRect();
       const width = Math.min(r.width, 520);
@@ -412,7 +420,7 @@
       refresh: () => (view ? show(view.id) : null),
       reload: () => frame?.reload(),
       snapshot,
-      close: () => { clearTimeout(snapTimer); hideStrip(); document.removeEventListener('keydown', onEscape, true); frame?.close(); frame = null; frameFor = null; el.remove(); },
+      close: () => { closed = true; clearTimeout(snapTimer); hideStrip(); document.removeEventListener('keydown', onEscape, true); frame?.close(); frame = null; frameFor = null; el.remove(); },
     };
   }
 
