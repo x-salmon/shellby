@@ -81,7 +81,7 @@ jobs:
           SHELLBY_TEST_DISPLAY=:77 node scripts/test.js test/xcb.test.js
       # The packaged AppImage starts (its runtime turns the sandbox off where the
       # runner's kernel blocks it, as on Ubuntu 24.04+).
-      - run: npx electron-builder --linux AppImage --x64
+      - run: npx electron-builder --linux AppImage --x64 --publish never
       - name: The packaged app starts
         run: xvfb-run -a node scripts/smoke.js "$(ls dist/Shellby-*-x86_64.AppImage)"
 
