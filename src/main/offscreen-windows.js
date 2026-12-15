@@ -1,5 +1,5 @@
 // An e2e run's windows, kept off every screen (test-desktop.js point 3). Every
-// BrowserWindow really sits FAR_X pixels to the left of where Shellby thinks it is,
+// BrowserWindow really sits FAR pixels to one side of where Shellby thinks it is,
 // so it never covers your apps and your mouse never reaches it, while it still
 // paints and answers Page.captureScreenshot (occlusion is off in test runs). The
 // app and the checks keep seeing on-screen bounds: the bounds methods add the
@@ -16,6 +16,11 @@
 //  - It takes the nearest monitor's size and scale, which far to the left is the
 //    leftmost one, and the page's `screen` reports that. So Shellby is told that
 //    monitor is the only one (onlyHome): main and the page agree. CI has one.
+//    A narrow monitor out at the left (a portrait one, 720 px wide) is too small
+//    for checks that need room, and one at another scale than the main screen
+//    rounds every size by a few px, so windows go off whichever side (left,
+//    below, right or above) has an outer monitor that's neither (pickHome),
+//    the left one when it will do. CI's one screen is all four.
 //  - Chromium gives a frameless window with a thick frame the standard borders
 //    when it meets no monitor, so the page came out 16 x 8 px bigger than asked.
 //    Windows are made with thickFrame: false (nothing resizes them by hand here),
@@ -24,20 +29,62 @@
 //    and lands somewhere else, so each is made off screen, on the home monitor.
 const Module = require('module');
 
-const FAR_X = -15000; // DIP; past any monitor layout, inside Windows' 32k limit once scaled
-const isFar = x => x <= FAR_X / 2;
+const FAR = 15000; // DIP; past any monitor layout
+const FAR_X = -FAR; // the usual side: to the left of every screen
+const COORD_LIMIT = 32000; // Windows' window coordinates, in physical pixels
+const MIN_WIDTH = 1024; // a home narrower than this can't hold what the checks open
+const LEFT = Object.freeze({ axis: 'x', far: FAR_X, edge: FAR_X / 2 });
+/**
+ * Which side windows go off: the axis they're moved along, by how much (far),
+ * and where off screen starts on it (edge): past it, a window is already off.
+ */
+let side = LEFT;
+/** @param {{ x: number, y: number }} r */
+const isFar = r => (side.far < 0 ? r[side.axis] <= side.edge : r[side.axis] >= side.edge);
 
 /** On-screen bounds -> where the window really goes. Already-real ones pass. */
-const toReal = r => (isFar(r.x) ? { ...r } : { ...r, x: r.x + FAR_X });
+const toReal = r => (isFar(r) ? { ...r } : { ...r, [side.axis]: r[side.axis] + side.far });
 /** Where it really is -> the on-screen bounds Shellby works in. */
-const toSeen = r => (isFar(r.x) ? { ...r, x: r.x - FAR_X } : { ...r });
+const toSeen = r => (isFar(r) ? { ...r, [side.axis]: r[side.axis] - side.far } : { ...r });
 
-/** The display a window far to the left of every screen is given: the leftmost. */
-const homeDisplay = displays => displays.reduce((a, b) => (b.bounds.x < a.bounds.x ? b : a));
+const widthOf = d => (d.workArea || d.bounds).width;
+const scaleOf = d => d.scaleFactor || 1;
+const most = (displays, better) => displays.reduce((a, b) => (better(b, a) ? b : a));
+/**
+ * The side windows go off, and the display Windows gives them there (the
+ * outermost one that way). Left when its monitor is wide enough and at the main
+ * screen's scale; else the first of below, right and above that is; else the
+ * first wide enough; else left. Only sides whose far spot stays inside Windows'
+ * coordinates, with the monitor shallower than FAR / 2 so on and off screen
+ * never meet. -> { display, axis, far, edge }
+ */
+function pickHome(displays, primary = displays[0]) {
+  const b = d => d.bounds;
+  const left = most(displays, (d, e) => b(d).x < b(e).x);
+  const below = most(displays, (d, e) => b(d).y + b(d).height > b(e).y + b(e).height);
+  const right = most(displays, (d, e) => b(d).x + b(d).width > b(e).x + b(e).width);
+  const above = most(displays, (d, e) => b(d).y < b(e).y);
+  const sides = [
+    { display: left, ...LEFT, end: b(left).x - FAR, depth: b(left).x + b(left).width },
+    { display: below, axis: 'y', far: FAR, edge: b(below).y + b(below).height + FAR / 2, end: b(below).y + b(below).height + FAR, depth: b(below).height },
+    { display: right, axis: 'x', far: FAR, edge: b(right).x + b(right).width + FAR / 2, end: b(right).x + b(right).width + FAR, depth: b(right).width },
+    { display: above, axis: 'y', far: FAR_X, edge: b(above).y - FAR / 2, end: b(above).y - FAR, depth: b(above).height },
+  ].filter(c => Math.abs(c.end) * scaleOf(c.display) < COORD_LIMIT && c.depth < FAR / 2);
+  const wide = c => widthOf(c.display) >= MIN_WIDTH;
+  const pick = sides.find(c => wide(c) && scaleOf(c.display) === scaleOf(primary)) || sides.find(wide) || sides[0];
+  if (!pick) return { display: left, ...LEFT };
+  const { end: _end, depth: _depth, ...out } = pick;
+  return out;
+}
 
-/** Make the screen module see only the home display. -> that display. */
+/** The display a window off every screen is given (pickHome). */
+const homeDisplay = (displays, primary) => pickHome(displays, primary).display;
+
+/** Make the screen module see only the home display, and send windows off that side. -> that display. */
 function onlyHome(screen) {
-  const home = homeDisplay(screen.getAllDisplays());
+  const pick = pickHome(screen.getAllDisplays(), screen.getPrimaryDisplay?.());
+  side = { axis: pick.axis, far: pick.far, edge: pick.edge };
+  const home = pick.display;
   screen.getAllDisplays = () => [home];
   screen.getPrimaryDisplay = () => home;
   screen.getDisplayNearestPoint = () => home;
@@ -145,7 +192,7 @@ function patchWindows(BrowserWindow, getScreen) {
     want.set(win, win.getBounds());
     // Showing a new transparent window can still move it on screen (the crab):
     // back off at once, before a frame of it is drawn.
-    const back = () => { if (!win.isDestroyed() && !isFar(raw.getBounds.call(win).x)) raw.setBounds.call(win, toReal(want.get(win))); };
+    const back = () => { if (!win.isDestroyed() && !isFar(raw.getBounds.call(win))) raw.setBounds.call(win, toReal(want.get(win))); };
     win.on('move', back);
     win.on('show', back);
     win.once('closed', () => { if (focused === win) focused = null; });
@@ -175,4 +222,4 @@ function keepOffScreen(electron) {
   return { BrowserWindow: OffScreenWindow, focused: windows.focused };
 }
 
-module.exports = { keepOffScreen, patchWindows, offScreenOptions, handOut, onlyHome, homeDisplay, toReal, toSeen, FAR_X };
+module.exports = { keepOffScreen, patchWindows, offScreenOptions, handOut, onlyHome, homeDisplay, pickHome, toReal, toSeen, FAR_X };
