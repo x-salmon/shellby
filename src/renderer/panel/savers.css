@@ -58,6 +58,7 @@
 
 /* ================================================================ a fresh tab where the topic turned */
 .cut-divider { container-type: inline-size; display: grid; gap: 10px; margin: 8px 0 14px; }
+.cut-host { container-type: inline-size; margin: 0 0 14px; }
 .cut-rule { display: flex; align-items: center; gap: 12px; color: var(--amber); font: 600 var(--fs-11) var(--font-mono); }
 .cut-rule::before, .cut-rule::after { content: ""; flex: 1; border-top: 2px dashed rgba(255, 193, 94, .5); }
 .cut-rule span { display: inline-flex; align-items: center; height: 24px; padding: 0 11px; border-radius: 12px; background: rgba(255, 193, 94, .14); white-space: nowrap; }

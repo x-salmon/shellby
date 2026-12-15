@@ -54,9 +54,19 @@ const crossed = (before, after) => (before?.pct ?? 0) < CROWDED_PCT && (after?.p
 
 // "Start fresh with a summary": the summary is written in the old conversation,
 // then handed to a new one in the same tab.
+// The new conversation sees only this summary, so it asks for the specifics a
+// short one drops: paths, branches, commands, errors and the user's own words.
 const HANDOFF_ASK = 'This conversation is getting full, so Shellby is about to start it fresh. '
-  + 'Write a handoff summary for whoever picks it up: the goal, what is done, what is left, decisions made and why, '
-  + 'the files and commands that matter, and anything that tripped you up. Use no tools. Reply with the summary only.';
+  + 'The next conversation will see only your summary, nothing else of this one, so write a detailed handoff with these sections:\n'
+  + '1. Goal: what the user wants and why, in their words where it matters.\n'
+  + '2. Where things are: folder, branch, last commit, and anything uncommitted, as far as this conversation shows.\n'
+  + '3. Done: each piece of work, and how it was checked (tests run and their result), saying what was not checked.\n'
+  + '4. Left to do: in order, with the exact next step.\n'
+  + '5. Decisions: what was chosen, what was rejected, and why.\n'
+  + '6. Files, functions and commands that matter, with paths.\n'
+  + '7. What tripped you up: errors verbatim, dead ends, traps.\n'
+  + '8. The user\'s preferences and instructions given in this conversation.\n'
+  + 'Be specific and complete rather than short. Use no tools. Reply with the summary only.';
 
 const handoffPrompt = summary => 'Shellby started this conversation fresh to make room. Here is the summary from before:\n\n'
   + `${String(summary).trim()}\n\n`

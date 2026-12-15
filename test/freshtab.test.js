@@ -131,15 +131,23 @@ test('shouldOffer needs a well-filled context and a new topic', () => {
 
 // ---- the summary
 
-test('summarize gathers the title, the asks, the files with their lines, the commits and the open to-dos', () => {
+test('summarize gathers the title, the goal, the asks since, the last reply, the open to-dos, the files with their lines and the commits', () => {
   const s = ft.summarize(CONVO, { title: 'Scheduler fix' });
   const want = [
     '# Handoff: Scheduler fix',
-    'Written by Shellby from what he saw in the conversation, not by Claude.',
+    'Written by Shellby from the transcript, not by Claude.',
     '',
-    '## Asked lately',
-    '- Fix the scheduler so routines run at the right time in src/main/routines/index.js',
+    '## The goal (first ask)',
+    'Fix the scheduler so routines run at the right time in src/main/routines/index.js',
+    '',
+    '## Asked since',
     '- Now add a test for a routine that runs weekly',
+    '',
+    '## Where Claude left off (its last reply)',
+    'Added a weekly case to test/routines.test.js.',
+    '',
+    '## Open to-dos',
+    '- [ ] Run the suite',
     '',
     '## Files changed',
     '- src/main/routines/index.js (+12 −3)',
@@ -147,9 +155,6 @@ test('summarize gathers the title, the asks, the files with their lines, the com
     '',
     '## Commits',
     '- fix: routines run at their own time',
-    '',
-    '## Open to-dos',
-    '- [ ] Run the suite',
   ].join('\n');
   assert.equal(s.text, want);
   assert.deepEqual(s.counts, { asks: 2, files: 2, commits: 1, todos: 1 });
@@ -168,17 +173,20 @@ test('summarize keeps the newest asks, folds a long list of files and caps the w
   const asks = Array.from({ length: ft.MAX_ASKS + 3 }, (_, i) => user(`ask number ${i} about something`));
   const s = ft.summarize([...asks, changes(many)], { title: 'Big' });
   assert.match(s.text, new RegExp(`## Files changed \\(${ft.MAX_FILES} of ${ft.MAX_FILES + 5}\\)`));
+  assert.match(s.text, /## The goal \(first ask\)\nask number 0 about something\n/, 'the first ask is the goal');
+  assert.match(s.text, new RegExp(`## Asked since \\(the last ${ft.MAX_ASKS} of ${ft.MAX_ASKS + 2}\\)`));
   assert.equal((s.text.match(/^- ask number/gm) || []).length, ft.MAX_ASKS);
-  assert.match(s.text, /- ask number 6 about something/, 'the newest ask is there');
-  assert.doesNotMatch(s.text, /- ask number 0 about/, 'the oldest is not');
+  assert.match(s.text, new RegExp(`- ask number ${ft.MAX_ASKS + 2} about something`), 'the newest ask is there');
+  assert.doesNotMatch(s.text, /- ask number 1 about/, 'the oldest after the goal is not');
   // Every section at its cap, each line as long as a line gets: more than the whole summary may be.
   const long = n => Array.from({ length: n }, (_, i) => `${i} ${'y'.repeat(300)}`);
   const huge = ft.summarize([
     ...long(ft.MAX_ASKS + 3).map(user),
+    reply('z'.repeat(ft.LEFT_OFF_CHARS * 2)),
     changes(long(ft.MAX_FILES + 5).map(p => [`src/${p.replace(' ', '/')}.js`, 1, 0])),
     ...long(ft.MAX_COMMITS + 5).map(commit),
     ...long(ft.MAX_TODOS + 5).flatMap((t, i) => [todo(100 + i, t), todoMade(100 + i, `td-${100 + i}`)]),
-  ], { title: 'Huge' });
+  ], { title: 'Huge', git: { cwd: 'C:/repo', branch: 'b', commit: 'abc1234', files: long(ft.MAX_DIRTY + 5) } });
   assert.equal(huge.text.length, ft.MAX_SUMMARY);
   assert.ok(huge.text.endsWith('…'));
   assert.ok(ft.summarize(CONVO, { title: 'T' }).text.length < ft.MAX_SUMMARY, 'an ordinary one is well under');
@@ -187,6 +195,42 @@ test('summarize keeps the newest asks, folds a long list of files and caps the w
 test('summarize counts an in-progress to-do as open and marks it', () => {
   const s = ft.summarize([todo(1, 'Write it'), todoMade(1, 'td-1'), { kind: 'tool', id: 'tu-x', name: 'TaskUpdate', todo: { op: 'update', id: 'td-1', status: 'in_progress' } }], { title: 'T' });
   assert.match(s.text, /- \[~\] Write it/);
+});
+
+test('summarize says where it worked and names the uncommitted files, folding a long list', () => {
+  const files = Array.from({ length: ft.MAX_DIRTY + 2 }, (_, i) => `src/f${i}.js`);
+  const s = ft.summarize(CONVO, { title: 'T', git: { cwd: 'C:/repo', branch: 'feat/x', commit: 'abc1234', files } }).text;
+  assert.match(s, /## Where it worked\n- Folder: C:\/repo\n- Branch feat\/x at commit abc1234\n- 22 uncommitted files, only in that folder:\n {2}- src\/f0\.js\n/);
+  assert.match(s, /\n {2}- and 2 more\n/);
+  assert.doesNotMatch(s, new RegExp(`src/f${ft.MAX_DIRTY}\\.js`));
+  const clean = ft.summarize(CONVO, { title: 'T', git: { cwd: 'C:/repo', branch: '', commit: 'abc1234', files: [] } }).text;
+  assert.match(clean, /- A detached HEAD at commit abc1234\n- Nothing uncommitted\./);
+  assert.doesNotMatch(ft.summarize(CONVO, { title: 'T', git: null }).text, /Where it worked/);
+});
+
+test("summarize keeps the end of Claude's last reply, joins its parts and leaves subagents out", () => {
+  const s = ft.summarize([user('Look into it'), reply('First part.'), { kind: 'text', text: 'A helper said this', sub: true }, reply('Found it: the cache.')], { title: 'T' }).text;
+  assert.match(s, /## Where Claude left off \(its last reply\)\nFirst part\.\n\nFound it: the cache\.$/);
+  assert.doesNotMatch(s, /helper said/);
+  const long = ft.summarize([user('Go'), reply(`${'a'.repeat(ft.LEFT_OFF_CHARS)} the conclusion`)], { title: 'T' }).text;
+  assert.match(long, /\n…a+ the conclusion$/, 'clipped from the front');
+  // A turn with no reply yet: the one before it is where Claude left off.
+  assert.match(ft.summarize([user('One'), reply('Answer one.'), user('Two')], { title: 'T' }).text, /left off \(its last reply\)\nAnswer one\./);
+});
+
+test('summarize points at the old tab, with its id only when it can be read', () => {
+  assert.match(ft.summarize(CONVO, { title: 'T', from: { id: 'tab-1' } }).text, /stays open in its own tab: read_chat with id tab-1 shows/);
+  const plain = ft.summarize(CONVO, { title: 'T', from: { id: '' } }).text;
+  assert.match(plain, /stays open in its own tab\.\n/);
+  assert.doesNotMatch(ft.summarize(CONVO, { title: 'T' }).text, /stays open/);
+});
+
+test('facts are the open to-dos, files and commits on their own', () => {
+  const f = ft.facts(CONVO);
+  assert.deepEqual(f.counts, { files: 2, commits: 1, todos: 1 });
+  assert.equal(f.lines[0], '');
+  assert.equal(f.lines[1], '## Open to-dos');
+  assert.deepEqual(ft.facts([]), { lines: [], counts: { files: 0, commits: 0, todos: 0 } });
 });
 
 // ---- what it saves and what the new tab gets

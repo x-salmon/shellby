@@ -43,7 +43,7 @@
    */
   SB.saverGate = async (tab, text, attachments, picked) => {
     if (tab.saver?.kind === 'handoff') {
-      SB.toast('Pick on the line above first: a fresh tab, or stay in this one.');
+      SB.toast('Pick on the card under your message first: a fresh tab, or stay in this one.');
       return true;
     }
     if (tab.saver) await settle(tab, 'superseded');

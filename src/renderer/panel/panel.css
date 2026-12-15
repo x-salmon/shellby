@@ -263,7 +263,10 @@ body:not([data-view="chat"]) .subbar { display: none; }
 /* ================================================================ views */
 /* overflow-x: keep every scroll view vertical-only */
 .view { display: none; flex: 1; min-height: 0; position: relative; z-index: 1; overflow-x: hidden; }
-body[data-view="chat"] .view-chat { display: flex; flex-direction: column; }
+/* The chat never scrolls as a whole: its feeds do. overflow-x: hidden alone makes
+   overflow-y auto, so a menu poking past the bottom, or focus/scrollIntoView, could
+   scroll the panes up and leave empty space under them. clip isn't a scroll container. */
+body[data-view="chat"] .view-chat { display: flex; flex-direction: column; overflow: clip; }
 body[data-view="history"] .view-history,
 body[data-view="toolbox"] .view-toolbox,
 body[data-view="routines"] .view-routines,
@@ -699,6 +702,9 @@ a[data-href]:hover, a[data-href]:focus-visible { color: var(--sand); }
 .ask-keys { padding: 0 12px 10px; font-size: var(--fs-11); color: var(--sand-faint); }
 .ask.decided { box-shadow: none; opacity: .75; background: var(--reef); border-color: var(--line); animation: none; }
 .ask.decided .ask-actions, .ask.decided .ask-keys, .ask.decided .ask-desc { display: none; }
+/* A hand-off card's added facts (feed-asks.js renderHandOff): long, so folded and scrolled. */
+.handoff-context summary { cursor: pointer; }
+.handoff-context-text { margin: 6px 0 0; max-height: 220px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; }
 .ask.decided .ask-cmd { max-height: 60px; }
 .ask.decided.open { opacity: 1; }
 .ask.decided.open .ask-cmd { max-height: none; }

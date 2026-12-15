@@ -1,8 +1,9 @@
 // A fresh tab with a summary Shellby writes himself. When a conversation's
 // context is well filled and what you're typing reads like a new topic, the
 // panel offers to carry on in a new tab that starts with a summary of this one:
-// its title, the files it changed, its commits, the to-dos still open and the
-// last few things you asked. Built here from the transcript alone, no model
+// where it worked (folder, branch, uncommitted files), the goal it started
+// with, what you asked since, where Claude left off, the to-dos still open,
+// the files it changed and its commits. Built here from the transcript alone, no model
 // call, so it costs nothing and you can edit it before it goes. Unlike "Start
 // fresh with a summary" (context.js), which has Claude write the handoff in
 // the same tab, this one keeps the old conversation as it was.
@@ -21,12 +22,15 @@ const OVERLAP_MAX = 0.2;    // this share of the message's words seen lately, or
 const REPLY_WEIGHT = 0.5;   // a word seen only in Claude's replies, not in your asks, counts this much
 const RECENT_TURNS = 4;     // the asks (and the replies after them) that count as "lately"
 const REPLY_CHARS = 2000;   // of each reply
-const MAX_ASKS = 4;         // the asks the summary quotes, newest last
-const ASK_CHARS = 200;
+const MAX_ASKS = 8;         // the asks the summary quotes after the goal, newest last
+const ASK_CHARS = 500;
+const GOAL_CHARS = 1500;    // of the first ask: what the conversation set out to do
+const LEFT_OFF_CHARS = 3000; // of Claude's last reply, kept from its end, where the conclusions are
+const MAX_DIRTY = 20;       // uncommitted files named
 const MAX_FILES = 20;
 const MAX_COMMITS = 10;
 const MAX_TODOS = 15;
-const MAX_SUMMARY = 6000;   // characters: a summary is for carrying on, not for reading the whole thing again
+const MAX_SUMMARY = 14000;  // characters: a summary is for carrying on, not for reading the whole thing again
 const CHARS_PER_TOKEN = 4;
 
 // Words that say nothing about the topic.
@@ -152,20 +156,42 @@ const shouldOffer = ({ pct, grown, topic }) => isHeavy({ pct, grown }) && !!topi
 
 const tokensOf = text => Math.ceil(str(text).length / CHARS_PER_TOKEN);
 
+const head = (t, n) => (t.length > n ? `${t.slice(0, n - 1).trimEnd()}…` : t);
+/** The end of a text, where a reply's conclusions are. */
+const tail = (t, n) => (t.length > n ? `…${t.slice(t.length - n + 1).trimStart()}` : t);
+
 /**
- * The summary, from the transcript: { text, tokens, counts: { asks, files,
- * commits, todos } }. Everything since the conversation Claude has now began.
- * @param {any[]} items
- * @param {{ title?: string }} [opts]
+ * Where a conversation worked, as list lines: git { cwd, branch, commit,
+ * files: [paths] } or null. The receiver may be in another copy, so the
+ * uncommitted files are named: it can't see them.
  */
-function summarize(items, { title = '' } = {}) {
+function whereLines(git) {
+  if (!git || (!git.cwd && !git.commit)) return [];
+  const rows = [];
+  if (git.cwd) rows.push(`- Folder: ${oneLine(git.cwd, PATH_CHARS)}`);
+  if (git.commit) rows.push(`- ${git.branch ? `Branch ${oneLine(git.branch, 120)}` : 'A detached HEAD'} at commit ${oneLine(git.commit, 40)}`);
+  const dirty = Array.isArray(git.files) ? git.files.filter(p => str(p).trim()) : [];
+  if (dirty.length) {
+    rows.push(`- ${dirty.length} uncommitted ${dirty.length === 1 ? 'file' : 'files'}, only in that folder:`);
+    for (const p of dirty.slice(0, MAX_DIRTY)) rows.push(`  - ${oneLine(p, PATH_CHARS)}`);
+    if (dirty.length > MAX_DIRTY) rows.push(`  - and ${dirty.length - MAX_DIRTY} more`);
+  } else if (git.commit) rows.push('- Nothing uncommitted.');
+  return rows;
+}
+
+/**
+ * What Shellby can vouch for from a transcript: the open to-dos, the files
+ * changed with their lines and the commits, as markdown sections. hand_off
+ * (wiring/chatlink.js) adds these under the brief Claude wrote.
+ * -> { lines: string[], counts: { files, commits, todos } }
+ * @param {any[]} items
+ */
+function facts(items) {
   const list = sinceBoundary(items);
-  const asks = [];
   const files = new Map(); // path -> { added, removed }
   const commits = [];
   for (const i of list) {
-    if (i.kind === 'user' && !i.routine && !i.workflow && str(i.text).trim()) asks.push(oneLine(i.text, ASK_CHARS));
-    else if (i.kind === 'changes') {
+    if (i.kind === 'changes') {
       for (const f of i.files || []) {
         if (!f?.path) continue;
         const cur = files.get(f.path) || { added: 0, removed: 0 };
@@ -177,17 +203,52 @@ function summarize(items, { title = '' } = {}) {
     }
   }
   const open = todos.fromItems(list).items.filter(t => t.status !== 'completed');
-  const lines = [`# Handoff: ${oneLine(title, 120) || 'a conversation'}`, 'Written by Shellby from what he saw in the conversation, not by Claude.'];
-  const section = (head, rows) => { if (rows.length) lines.push('', `## ${head}`, ...rows); };
-  section('Asked lately', asks.slice(-MAX_ASKS).map(a => `- ${a}`));
+  const lines = [];
+  const section = (title, rows) => { if (rows.length) lines.push('', `## ${title}`, ...rows); };
+  section('Open to-dos', open.slice(0, MAX_TODOS).map(t => `- [${t.status === 'in_progress' ? '~' : ' '}] ${oneLine(t.subject, 160)}`));
   const changed = [...files.entries()].slice(-MAX_FILES);
   section(`Files changed${files.size > changed.length ? ` (${changed.length} of ${files.size})` : ''}`, changed.map(([p, c]) => `- ${oneLine(p, PATH_CHARS)} (+${c.added} −${c.removed})`));
   section('Commits', commits.slice(-MAX_COMMITS).map(c => `- ${c}`));
-  section('Open to-dos', open.slice(0, MAX_TODOS).map(t => `- [${t.status === 'in_progress' ? '~' : ' '}] ${oneLine(t.subject, 160)}`));
-  if (!asks.length && !files.size && !commits.length && !open.length) lines.push('', 'Nothing was asked, changed or committed in it yet.');
+  return { lines, counts: { files: files.size, commits: commits.length, todos: open.length } };
+}
+
+/**
+ * The summary, from the transcript: { text, tokens, counts: { asks, files,
+ * commits, todos } }. Everything since the conversation Claude has now began:
+ * where it worked, the goal it started with, what was asked since, Claude's
+ * last reply (where its findings are), then the facts.
+ * git: whereLines'. from: the tab it stays open in; its id only when the
+ * receiver can read_chat it.
+ * @param {any[]} items
+ * @param {{ title?: string, git?: any, from?: { id?: string } | null }} [opts]
+ */
+function summarize(items, { title = '', git = null, from = null } = {}) {
+  const asks = [];
+  const replies = []; // Claude's own words after each ask; subagents' left out
+  for (const i of sinceBoundary(items)) {
+    if (i.kind === 'user' && !i.routine && !i.workflow && str(i.text).trim()) {
+      asks.push(str(i.text).trim());
+      replies.push('');
+    } else if (i.kind === 'text' && !i.sub && replies.length && str(i.text).trim()) {
+      const at = replies.length - 1;
+      replies[at] = replies[at] ? `${replies[at]}\n\n${str(i.text).trim()}` : str(i.text).trim();
+    }
+  }
+  const f = facts(items);
+  const lines = [`# Handoff: ${oneLine(title, 120) || 'a conversation'}`, 'Written by Shellby from the transcript, not by Claude.'];
+  if (from) lines.push(`The old conversation stays open in its own tab${from.id ? `: read_chat with id ${from.id} shows its messages when this leaves something out` : ''}.`);
+  const section = (name, rows) => { if (rows.length) lines.push('', `## ${name}`, ...rows); };
+  section('Where it worked', whereLines(git));
+  if (asks.length) section('The goal (first ask)', [head(asks[0], GOAL_CHARS)]);
+  const later = asks.slice(1);
+  section(`Asked since${later.length > MAX_ASKS ? ` (the last ${MAX_ASKS} of ${later.length})` : ''}`, later.slice(-MAX_ASKS).map(a => `- ${oneLine(a, ASK_CHARS)}`));
+  const last = replies.findLast(r => r);
+  if (last) section('Where Claude left off (its last reply)', [tail(last, LEFT_OFF_CHARS)]);
+  lines.push(...f.lines);
+  if (!asks.length && !f.counts.files && !f.counts.commits && !f.counts.todos) lines.push('', 'Nothing was asked, changed or committed in it yet.');
   let text = lines.join('\n');
   if (text.length > MAX_SUMMARY) text = `${text.slice(0, MAX_SUMMARY - 1).trimEnd()}…`;
-  return { text, tokens: tokensOf(text), counts: { asks: asks.length, files: files.size, commits: commits.length, todos: open.length } };
+  return { text, tokens: tokensOf(text), counts: { asks: asks.length, ...f.counts } };
 }
 
 /**
@@ -211,6 +272,6 @@ function firstMessage(summary, ask) {
 }
 
 module.exports = {
-  words, filesIn, recentOf, looksNewTopic, shouldOffer, summarize, saved, firstMessage, titleFor, tokensOf,
-  HANDOFF_PCT, HANDOFF_TOKENS, isHeavy, MIN_WORDS, OVERLAP_MAX, REPLY_WEIGHT, RECENT_TURNS, MAX_ASKS, MAX_FILES, MAX_COMMITS, MAX_TODOS, MAX_SUMMARY, CHARS_PER_TOKEN, TITLE_CHARS,
+  words, filesIn, recentOf, looksNewTopic, shouldOffer, summarize, facts, whereLines, saved, firstMessage, titleFor, tokensOf,
+  HANDOFF_PCT, HANDOFF_TOKENS, isHeavy, MIN_WORDS, OVERLAP_MAX, REPLY_WEIGHT, RECENT_TURNS, MAX_ASKS, ASK_CHARS, GOAL_CHARS, LEFT_OFF_CHARS, MAX_DIRTY, MAX_FILES, MAX_COMMITS, MAX_TODOS, MAX_SUMMARY, CHARS_PER_TOKEN, TITLE_CHARS,
 };
