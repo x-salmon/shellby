@@ -145,24 +145,24 @@ function cacheLocations(env = process.env, home = os.homedir(), platform = proce
 
 /** The same caches where Linux keeps them: ~/.cache (XDG) and the tools' own dot folders. */
 function linuxCacheLocations(env = process.env, home = os.homedir()) {
-  const cache = env.XDG_CACHE_HOME && path.isAbsolute(env.XDG_CACHE_HOME) ? env.XDG_CACHE_HOME : path.join(home, '.cache');
-  const data = env.XDG_DATA_HOME && path.isAbsolute(env.XDG_DATA_HOME) ? env.XDG_DATA_HOME : path.join(home, '.local', 'share');
+  const cache = env.XDG_CACHE_HOME && path.posix.isAbsolute(env.XDG_CACHE_HOME) ? env.XDG_CACHE_HOME : path.posix.join(home, '.cache');
+  const data = env.XDG_DATA_HOME && path.posix.isAbsolute(env.XDG_DATA_HOME) ? env.XDG_DATA_HOME : path.posix.join(home, '.local', 'share');
   const defs = [
-    ['npm', path.join(home, '.npm', '_cacache')],
-    ['pnpm', path.join(data, 'pnpm', 'store')],
-    ['Yarn', path.join(cache, 'yarn')],
-    ['pip', path.join(cache, 'pip')],
-    ['Cargo', path.join(home, '.cargo', 'registry')],
-    ['Go modules', path.join(home, 'go', 'pkg', 'mod')],
-    ['NuGet', path.join(home, '.nuget', 'packages')],
-    ['Gradle', path.join(home, '.gradle', 'caches')],
-    ['Maven', path.join(home, '.m2', 'repository')],
-    ['Electron', path.join(cache, 'electron')],
-    ['electron-builder', path.join(cache, 'electron-builder')],
-    ['Playwright', path.join(cache, 'ms-playwright')],
-    ['Puppeteer', path.join(cache, 'puppeteer')],
-    ['uv', path.join(cache, 'uv')],
-    ['Hugging Face', path.join(cache, 'huggingface')],
+    ['npm', path.posix.join(home, '.npm', '_cacache')],
+    ['pnpm', path.posix.join(data, 'pnpm', 'store')],
+    ['Yarn', path.posix.join(cache, 'yarn')],
+    ['pip', path.posix.join(cache, 'pip')],
+    ['Cargo', path.posix.join(home, '.cargo', 'registry')],
+    ['Go modules', path.posix.join(home, 'go', 'pkg', 'mod')],
+    ['NuGet', path.posix.join(home, '.nuget', 'packages')],
+    ['Gradle', path.posix.join(home, '.gradle', 'caches')],
+    ['Maven', path.posix.join(home, '.m2', 'repository')],
+    ['Electron', path.posix.join(cache, 'electron')],
+    ['electron-builder', path.posix.join(cache, 'electron-builder')],
+    ['Playwright', path.posix.join(cache, 'ms-playwright')],
+    ['Puppeteer', path.posix.join(cache, 'puppeteer')],
+    ['uv', path.posix.join(cache, 'uv')],
+    ['Hugging Face', path.posix.join(cache, 'huggingface')],
   ];
   return defs.map(([name, dir]) => ({ name, dir }));
 }

@@ -36,11 +36,11 @@ function candidates(env = process.env) {
 
 /** Linux: the distro's openrgb on PATH, or Flathub's (for you, or for everyone). */
 function linuxCandidates(env = process.env, home = require('os').homedir()) {
-  const dirs = String(env.PATH || '/usr/bin:/usr/local/bin').split(':').filter(d => path.isAbsolute(d));
+  const dirs = String(env.PATH || '/usr/bin:/usr/local/bin').split(':').filter(d => path.posix.isAbsolute(d));
   return [
-    ...dirs.map(d => path.join(d, 'openrgb')),
-    path.join(home, '.local', 'share', 'flatpak', 'app', FLATPAK_ID),
-    path.join('/var/lib/flatpak/app', FLATPAK_ID),
+    ...dirs.map(d => path.posix.join(d, 'openrgb')),
+    path.posix.join(home, '.local', 'share', 'flatpak', 'app', FLATPAK_ID),
+    path.posix.join('/var/lib/flatpak/app', FLATPAK_ID),
   ];
 }
 

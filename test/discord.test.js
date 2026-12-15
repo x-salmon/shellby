@@ -52,7 +52,7 @@ test('pipePaths tries discord-ipc-0 to -9 on Windows', () => {
   assert.equal(p.length, 10);
   assert.equal(p[0], '\\\\?\\pipe\\discord-ipc-0');
   assert.equal(p[9], '\\\\?\\pipe\\discord-ipc-9');
-  assert.equal(pipePaths('linux', { XDG_RUNTIME_DIR: '/run/user/1000' })[0], path.join('/run/user/1000', 'discord-ipc-0'));
+  assert.equal(pipePaths('linux', { XDG_RUNTIME_DIR: '/run/user/1000' })[0], '/run/user/1000/discord-ipc-0');
 });
 
 test('clientId takes a dev override only if it looks like a Discord snowflake', () => {

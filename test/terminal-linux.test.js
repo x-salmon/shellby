@@ -36,7 +36,7 @@ function fakeSpawn(missing) {
   return { spawn, calls };
 }
 
-test('launchLinux writes a private script and opens the first terminal there is', async () => {
+test('launchLinux writes a private script and opens the first terminal there is', { skip: process.platform === 'win32' && 'POSIX modes' }, async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'shellby-term-'));
   try {
     const s = fakeSpawn(new Set(['xdg-terminal-exec', 'x-terminal-emulator', 'ptyxis']));
@@ -48,7 +48,7 @@ test('launchLinux writes a private script and opens the first terminal there is'
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
-test('with no terminal at all it says so, and leaves no script behind', async () => {
+test('with no terminal at all it says so, and leaves no script behind', { skip: process.platform === 'win32' && 'POSIX modes' }, async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'shellby-term-'));
   try {
     const s = fakeSpawn(new Set(T.TERMINALS.map(([n]) => n)));
