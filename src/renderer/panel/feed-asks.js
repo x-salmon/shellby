@@ -322,7 +322,11 @@
             h('div', { class: 'ask-sub', text: 'Claude wrote this brief for it:' }))),
         h('div', { class: 'ask-body' },
           item.elevatedMode ? h('p', { class: 'ask-desc', text: `It runs in ${item.elevatedMode} mode, so it can do more without asking than this conversation can.` }) : null,
-          h('p', { class: 'ask-desc', text: item.brief }), dirty),
+          h('p', { class: 'ask-desc', text: item.brief }), dirty,
+          // What Shellby adds under the brief, shown so nothing reaches the other conversation unseen.
+          item.context ? h('details', { class: 'ask-desc handoff-context' },
+            h('summary', { text: 'Shellby adds from this conversation' }),
+            h('pre', { class: 'handoff-context-text', text: item.context })) : null),
         h('div', { class: 'ask-actions' },
           h('button', { class: 'btn allow', type: 'button', onclick: () => answer(true) }, 'Send it'),
           h('button', { class: 'btn ghost', type: 'button', onclick: () => answer(false) }, 'Keep it here')));

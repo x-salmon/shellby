@@ -130,18 +130,21 @@ function wireChatLink(d) {
     // A chat that may do more without asking than this one is never handed work unseen, whatever Settings says.
     const elevated = !!target && chatlink.escalates(tab.session.mode, target.session.mode);
     const approved = asks() || elevated;
+    // A new conversation gets its own copy; without a repo there are no uncommitted files to name.
+    const sameCopy = !!target && samePath(where(target), where(tab));
+    // Built before the card and sent word for word, so the user sees everything the receiver will get.
+    const context = senderContext(tab, git, { sameCopy });
     if (approved) {
-      const yes = await askUser(tab, { to: targetId, toTitle, elevatedMode: elevated ? chatlink.modeName(target.session.mode) : null, isNew, brief: c.brief, dirty: git?.dirty || 0 });
+      const yes = await askUser(tab, { to: targetId, toTitle, elevatedMode: elevated ? chatlink.modeName(target.session.mode) : null, isNew, brief: c.brief, context, dirty: git?.dirty || 0 });
       if (!yes) return oops('The user said no to this hand-off, or didn\'t answer. Carry on yourself, or ask them.');
     }
     const fromTitle = tab.title || 'another conversation';
-    if (!targetId) return startNew(tab, c, git, fromTitle, approved);
+    if (!targetId) return startNew(tab, c, git, fromTitle, approved, context);
     // Checked again now: it may have started on something while the card was up.
     const now = d.manager.tabs.get(targetId);
     if (!now) return oops(`"${toTitle}" has closed.`);
     if (now.session.busy || now.inTerminal) return oops(`"${toTitle}" is busy now. Try again when it's idle, or use to: "new".`);
-    const sameCopy = samePath(where(now), where(tab));
-    const prompt = chatlink.briefPrompt({ fromTitle, brief: c.brief, approved, note: chatlink.worktreeNote(git, { sameCopy }), context: senderContext(tab, git, { sameCopy }) });
+    const prompt = chatlink.briefPrompt({ fromTitle, brief: c.brief, approved, note: chatlink.worktreeNote(git, { sameCopy }), context });
     try {
       d.manager.send(now.id, prompt, { kind: 'user', text: prompt });
     } catch (err) {
@@ -161,12 +164,12 @@ function wireChatLink(d) {
     return chatlink.senderContext({ fromId: tab.id, facts: freshtab.facts(items), git, sameCopy });
   }
 
-  async function startNew(tab, c, git, fromTitle, approved) {
+  async function startNew(tab, c, git, fromTitle, approved, context) {
     const project = await d.taskBoard.projectOf(tab);
     const mode = helpers.helperMode(tab.session.mode);
-    const make = (note, sameCopy) => chatlink.briefPrompt({ fromTitle, brief: c.brief, approved, note, context: senderContext(tab, git, { sameCopy }) });
-    let r = await d.startTaskInCopy(project.root, c.title, () => make(chatlink.worktreeNote(git), false), { mode });
-    if (!r.ok && r.notRepo) r = d.startTask(make('', true), c.title, { mode, cwd: project.root });
+    const make = note => chatlink.briefPrompt({ fromTitle, brief: c.brief, approved, note, context });
+    let r = await d.startTaskInCopy(project.root, c.title, () => make(chatlink.worktreeNote(git)), { mode });
+    if (!r.ok && r.notRepo) r = d.startTask(make(''), c.title, { mode, cwd: project.root });
     if (!r.ok) return oops(`Couldn't start a new conversation: ${r.error || 'it failed to start'}.`);
     return done(chatlink.sentReply({ toTitle: c.title, isNew: true, branch: r.worktree?.branch || '', dirty: git?.dirty || 0 }));
   }
