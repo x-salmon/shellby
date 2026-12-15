@@ -26,7 +26,8 @@ test('the note stays small: it rides along on every turn', () => {
   // The task board's four tools, the three for seeing and handing work to other
   // conversations (chatlink.js), and their lines in the note, while it's on (Settings can turn it off).
   const on = JSON.stringify(toolsFor({ pages: false })).length;
-  assert.ok(on - off <= 2100, `the board's tools are ${on - off} chars`);
+  // 2100 -> 2350 for hand_off's list of what a brief must carry: short briefs lost too much between chats.
+  assert.ok(on - off <= 2350, `the board's tools are ${on - off} chars`);
   assert.ok(systemNote({ board: true }).length - systemNote().length <= 400, "the board's line in the note");
   // Pages' five tools and their line, while pages are on (wiring/pages.js).
   // 1500 -> 1750 for write_page's edit and create_page's data_shape and data.

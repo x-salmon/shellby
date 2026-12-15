@@ -121,7 +121,7 @@ const CHAT_TOOLS = [
   },
   {
     name: 'hand_off',
-    description: 'Give an idle conversation (to: id) or a new one (to: "new") work. brief must stand alone. The user may approve first.',
+    description: 'Give an idle conversation (to: id) or a new one (to: "new") work. It sees none of this chat, so the brief must stand alone, in detail: goal and why; what is done and how it was checked; what is left, in order; decisions and why; exact paths, branches, commands; errors verbatim; the user\'s preferences. Shellby adds your files, commits and to-dos. The user may approve first.',
     inputSchema: obj({ to: STR, brief: STR, title: STR }, ['to', 'brief']),
   },
 ];

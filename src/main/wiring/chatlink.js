@@ -13,6 +13,7 @@ const { execFile } = require('child_process');
 const path = require('path');
 const { randomUUID } = require('crypto');
 const chatlink = require('../chatlink');
+const freshtab = require('../freshtab');
 const crabmcp = require('../crabmcp');
 const helpers = require('../taskboard/helpers');
 const { noHooks } = require('../changes');
@@ -22,7 +23,10 @@ const samePath = (a, b) => { const f = p => path.resolve(p).toLowerCase(); retur
 const done = text => ({ text });
 const oops = text => ({ text, isError: true });
 
-/** -> { branch, commit, dirty } of a folder, or null when it isn't a repo. */
+/** A `git status --porcelain` line's path: the new name of a rename, quotes left as git wrote them. */
+const statusPath = line => line.slice(3).split(' -> ').pop();
+
+/** -> { cwd, branch, commit, dirty, files } of a folder (files: the uncommitted paths), or null when it isn't a repo. */
 function gitState(cwd) {
   const run = args => new Promise(resolve => {
     execFile('git', ['-c', 'core.fsmonitor=false', ...noHooks(), '-C', cwd, ...args],
@@ -33,11 +37,11 @@ function gitState(cwd) {
     run(['rev-parse', '--short', 'HEAD']),
     run(['symbolic-ref', '--quiet', '--short', 'HEAD']),
     run(['status', '--porcelain']),
-  ]).then(([commit, branch, status]) => (commit ? {
-    commit: commit.trim(),
-    branch: (branch || '').trim(),
-    dirty: (status || '').split('\n').filter(Boolean).length,
-  } : null));
+  ]).then(([commit, branch, status]) => {
+    if (!commit) return null;
+    const files = (status || '').split('\n').filter(Boolean).map(statusPath);
+    return { cwd, commit: commit.trim(), branch: (branch || '').trim(), dirty: files.length, files };
+  });
 }
 
 /** d: what main shares (main.js `shared`). */
@@ -137,7 +141,7 @@ function wireChatLink(d) {
     if (!now) return oops(`"${toTitle}" has closed.`);
     if (now.session.busy || now.inTerminal) return oops(`"${toTitle}" is busy now. Try again when it's idle, or use to: "new".`);
     const sameCopy = samePath(where(now), where(tab));
-    const prompt = chatlink.briefPrompt({ fromTitle, brief: c.brief, approved, note: chatlink.worktreeNote(git, { sameCopy }) });
+    const prompt = chatlink.briefPrompt({ fromTitle, brief: c.brief, approved, note: chatlink.worktreeNote(git, { sameCopy }), context: senderContext(tab, git, { sameCopy }) });
     try {
       d.manager.send(now.id, prompt, { kind: 'user', text: prompt });
     } catch (err) {
@@ -146,12 +150,23 @@ function wireChatLink(d) {
     return done(chatlink.sentReply({ toTitle, isNew: false, dirty: sameCopy ? 0 : git?.dirty || 0 }));
   }
 
+  /**
+   * What Shellby adds under a brief, from the sender's own transcript: its id
+   * (so the receiver can read_chat it), its open to-dos, files and commits, and,
+   * from another copy, the uncommitted files it can't see. Never fails a hand-off.
+   */
+  function senderContext(tab, git, { sameCopy }) {
+    let items = [];
+    try { items = tab.saved ? d.manager.history.load(tab.id) : []; } catch (err) { d.log?.info?.(`hand_off transcript: ${err.message}`); }
+    return chatlink.senderContext({ fromId: tab.id, facts: freshtab.facts(items), git, sameCopy });
+  }
+
   async function startNew(tab, c, git, fromTitle, approved) {
     const project = await d.taskBoard.projectOf(tab);
     const mode = helpers.helperMode(tab.session.mode);
-    const make = note => chatlink.briefPrompt({ fromTitle, brief: c.brief, approved, note });
-    let r = await d.startTaskInCopy(project.root, c.title, () => make(chatlink.worktreeNote(git)), { mode });
-    if (!r.ok && r.notRepo) r = d.startTask(make(''), c.title, { mode, cwd: project.root });
+    const make = (note, sameCopy) => chatlink.briefPrompt({ fromTitle, brief: c.brief, approved, note, context: senderContext(tab, git, { sameCopy }) });
+    let r = await d.startTaskInCopy(project.root, c.title, () => make(chatlink.worktreeNote(git), false), { mode });
+    if (!r.ok && r.notRepo) r = d.startTask(make('', true), c.title, { mode, cwd: project.root });
     if (!r.ok) return oops(`Couldn't start a new conversation: ${r.error || 'it failed to start'}.`);
     return done(chatlink.sentReply({ toTitle: c.title, isNew: true, branch: r.worktree?.branch || '', dirty: git?.dirty || 0 }));
   }

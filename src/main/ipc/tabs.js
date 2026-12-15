@@ -8,6 +8,7 @@ const changes = require('../changes');
 const { effectiveAfter } = require('../step-undo');
 const ctx = require('../context');
 const freshtab = require('../freshtab');
+const { gitState } = require('../wiring/chatlink');
 const editor = require('../editor');
 const quiz = require('../quiz');
 const problems = require('../problems');
@@ -295,7 +296,7 @@ function registerTabsIpc(ipcMain, d) {
   // type, when the context is well filled and the message reads as a new topic.
   // force: you asked for it (the context chip's menu), so the summary comes whatever it reads like.
   // -> { offer, pct, summary: { text, tokens, counts }, saved, topic } (summary only with an offer)
-  ipcMain.handle('tab:handoff-offer', (_e, { tabId, text: typed, force = false }) => {
+  ipcMain.handle('tab:handoff-offer', async (_e, { tabId, text: typed, force = false }) => {
     const tab = d.manager.tabs.get(tabId);
     if (!tab?.saved) return { offer: false, pct: null };
     const pct = tab.session.context?.pct ?? null;
@@ -306,7 +307,11 @@ function registerTabsIpc(ipcMain, d) {
     const items = d.history.load(tabId);
     const topic = freshtab.looksNewTopic(typed, freshtab.recentOf(items));
     if (!force && !freshtab.shouldOffer({ pct, grown, topic })) return { offer: false, pct, topic };
-    const summary = freshtab.summarize(items, { title: tab.title });
+    // Where it worked, uncommitted files named: the new tab may get a copy of its own and not see them.
+    const git = await gitState(tab.worktree?.path || tab.session.cwd).catch(() => null);
+    // Its id only when the new tab has read_chat to look back with (the task board's chat tools).
+    const readable = d.config.get('taskBoard') !== false && !d.config.get('crabOnly');
+    const summary = freshtab.summarize(items, { title: tab.title, git, from: { id: readable ? tab.id : '' } });
     return { offer: true, pct, topic, summary, saved: freshtab.saved(tab.session.context?.tokens, summary.tokens) };
   }, [obj({ tabId: ID, text: text(50000), force: opt(v => typeof v === 'boolean') })]);
   // The new tab, in the old one's folder, with the summary (as you edited it) and your message as its first turn.

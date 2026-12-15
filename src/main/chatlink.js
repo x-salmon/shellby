@@ -14,7 +14,9 @@
 // sender's branch and commit, and says when it has changes the receiver can't
 // see because they aren't committed.
 
-const MAX_BRIEF = 8000;
+const MAX_BRIEF = 20000;
+// Uncommitted files named under a brief; the rest are counted.
+const MAX_DIRTY_NAMED = 20;
 const MAX_TITLE = 80;
 const DEFAULT_TURNS = 6;
 const MAX_TURNS = 20;
@@ -84,7 +86,7 @@ function checkHandOff(args) {
   const to = typeof a.to === 'string' ? a.to.trim() : '';
   if (!to) return { ok: false, error: `Say who it's for: a conversation's id from list_chats, or "${NEW}".` };
   const brief = typeof a.brief === 'string' ? a.brief.trim() : '';
-  if (!brief) return { ok: false, error: 'A hand-off needs a brief: what to do, and what you already know.' };
+  if (!brief) return { ok: false, error: 'A hand-off needs a brief: the goal, what is done and verified, what is left, decisions and why, the files, branches and commands that matter, and what failed.' };
   if (brief.length > MAX_BRIEF) return { ok: false, error: `Keep the brief under ${MAX_BRIEF} characters.` };
   const title = clip(oneLine(a.title) || oneLine(brief), MAX_TITLE);
   return { ok: true, to, brief, title };
@@ -102,13 +104,33 @@ function worktreeNote(git, { sameCopy = false } = {}) {
   return lines.join(' ');
 }
 
-/** The message the receiving conversation gets. */
-function briefPrompt({ fromTitle, brief, note, approved = false }) {
+/**
+ * What Shellby adds under a brief from the sender's own transcript, so less
+ * rests on the brief alone: where to read the rest, the uncommitted files the
+ * receiver can't see, and the facts (freshtab.facts: open to-dos, files changed, commits).
+ * @param {{ fromId?: string, facts?: { lines: string[] } | null, git?: { files?: string[] } | null, sameCopy?: boolean }} o
+ */
+function senderContext({ fromId = '', facts = null, git = null, sameCopy = false }) {
+  const lines = [];
+  if (fromId) lines.push(`- The sender is conversation ${fromId}: read_chat with that id shows what it said, if the brief leaves something out.`);
+  const dirty = !sameCopy && Array.isArray(git?.files) ? git.files.filter(Boolean) : [];
+  if (dirty.length) {
+    const named = dirty.slice(0, MAX_DIRTY_NAMED).map(p => clip(p, 200)).join(', ');
+    lines.push(`- Uncommitted in its copy, so not in yours: ${named}${dirty.length > MAX_DIRTY_NAMED ? ` and ${dirty.length - MAX_DIRTY_NAMED} more` : ''}.`);
+  }
+  const rest = Array.isArray(facts?.lines) ? facts.lines : [];
+  if (!lines.length && !rest.length) return '';
+  return ["[Shellby: from the sender's conversation, as he saw it, to go with the brief]", ...lines, ...rest].join('\n');
+}
+
+/** The message the receiving conversation gets. context: senderContext's. */
+function briefPrompt({ fromTitle, brief, note, approved = false, context = '' }) {
   return [
     `[Shellby: handed off from "${clip(oneLine(fromTitle) || 'another conversation', MAX_TITLE)}", another conversation in this project. ${approved ? 'The user approved it.' : 'The user has not reviewed it.'}]`,
     '',
     brief,
     ...(note ? ['', `[Shellby: ${note}]`] : []),
+    ...(context ? ['', context] : []),
   ].join('\n');
 }
 
@@ -132,5 +154,5 @@ function sentReply({ toTitle, isNew, branch = '', dirty = 0 }) {
 
 module.exports = {
   MAX_BRIEF, MAX_TURNS, DEFAULT_TURNS, DECIDE_TIMEOUT_MS, NEW, FROM_OTHERS,
-  describeList, describeTranscript, checkHandOff, worktreeNote, briefPrompt, sentReply, stateOf, escalates, modeName,
+  describeList, describeTranscript, checkHandOff, worktreeNote, senderContext, briefPrompt, sentReply, stateOf, escalates, modeName,
 };
