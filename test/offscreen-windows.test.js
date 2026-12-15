@@ -119,10 +119,11 @@ test('a window that takes no focus is shown without it', () => {
   assert.equal(crab.isFocused(), false);
 });
 
-test('Shellby sees only the leftmost display, the one Windows gives a window far to its left', () => {
+test('Shellby sees only the display Windows gives a window off screen: the leftmost', t => {
+  t.after(() => onlyHome({ getAllDisplays: () => [{ id: 9, bounds: { x: 0, y: 0, width: 1920, height: 1080 } }] }));
   const primary = { id: 1, bounds: { x: 0, y: 0, width: 3840, height: 2160 } };
-  const left = { id: 2, bounds: { x: -1080, y: -290, width: 1080, height: 1920 } };
-  const right = { id: 3, bounds: { x: 3840, y: 0, width: 2048, height: 1152 } };
+  const left = { id: 2, bounds: { x: -2560, y: 0, width: 2560, height: 1440 } };
+  const right = { id: 3, bounds: { x: 3840, y: 0, width: 1080, height: 1920 } };
   assert.equal(homeDisplay([primary, left, right]), left);
   const s = { getAllDisplays: () => [primary, left, right] };
   assert.equal(onlyHome(s), left);
@@ -130,6 +131,40 @@ test('Shellby sees only the leftmost display, the one Windows gives a window far
   assert.equal(s.getPrimaryDisplay(), left);
   assert.equal(s.getDisplayNearestPoint({ x: 100, y: 100 }), left);
   assert.equal(s.getDisplayMatching({ x: 4000, y: 0, width: 10, height: 10 }), left);
+  assert.deepEqual(toReal({ x: 10, y: 5 }), { x: 10 + FAR_X, y: 5 });
+});
+
+const ONE = () => onlyHome({ getAllDisplays: () => [{ id: 9, bounds: { x: 0, y: 0, width: 1920, height: 1080 } }] });
+
+test('a narrow monitor at the left (a portrait one) sends windows below the main screen instead', t => {
+  t.after(ONE);
+  const primary = { id: 1, bounds: { x: 0, y: 0, width: 2560, height: 1440 }, scaleFactor: 1.5 };
+  const left = { id: 2, bounds: { x: -720, y: -548, width: 720, height: 1281 }, scaleFactor: 1.5 };
+  const right = { id: 3, bounds: { x: 2560, y: 0, width: 2048, height: 1152 }, scaleFactor: 1.25 };
+  const s = { getAllDisplays: () => [primary, left, right], getPrimaryDisplay: () => primary };
+  assert.equal(onlyHome(s), primary, 'the main screen: wide, and no other scale to round sizes by');
+  const real = toReal({ x: 1000, y: 300, width: 460, height: 700 });
+  assert.deepEqual([real.x, real.y > 1440 + 7000], [1000, true], 'straight down, well past its bottom');
+  assert.deepEqual(toSeen(real), { x: 1000, y: 300, width: 460, height: 700 });
+  assert.deepEqual(toReal(real), real, 'already off: unchanged');
+  assert.deepEqual(toSeen({ x: 1000, y: 1400 }), { x: 1000, y: 1400 }, 'an on-screen spot reads as on screen');
+});
+
+test('off the right, when that is the outer monitor that will do', t => {
+  t.after(ONE);
+  const primary = { id: 1, bounds: { x: 0, y: 0, width: 1920, height: 1080 } };
+  const left = { id: 2, bounds: { x: -720, y: -200, width: 720, height: 1500 } }; // narrow, and lowest too
+  const right = { id: 3, bounds: { x: 1920, y: 0, width: 2560, height: 1080 } };
+  assert.equal(onlyHome({ getAllDisplays: () => [primary, left, right], getPrimaryDisplay: () => primary }), right);
+  const real = toReal({ x: 2000, y: 10 });
+  assert.ok(real.x > 1920 + 2560 + 7000, `well past the right edge (${real.x})`);
+  assert.deepEqual(toSeen(real), { x: 2000, y: 10 });
+});
+
+test("left it stays when nothing better fits in Windows' coordinates", () => {
+  const left = { id: 2, bounds: { x: -720, y: 0, width: 720, height: 2560 } };
+  const right = { id: 3, bounds: { x: 7680, y: 0, width: 3840, height: 2160 }, scaleFactor: 2 };
+  assert.equal(homeDisplay([left, right], left), left);
 });
 
 test('require("electron") hands out the subclass and leaves the rest alone', t => {

@@ -67,11 +67,11 @@ function decodeFrames(buf) {
 /** Where Discord might be listening, first choice first. */
 function pipePaths(platform = process.platform, env = process.env) {
   const at = platform === 'win32' ? i => `\\\\?\\pipe\\discord-ipc-${i}`
-    : i => path.join(env.XDG_RUNTIME_DIR || env.TMPDIR || env.TMP || env.TEMP || '/tmp', `discord-ipc-${i}`);
+    : i => path.posix.join(env.XDG_RUNTIME_DIR || env.TMPDIR || env.TMP || env.TEMP || '/tmp', `discord-ipc-${i}`);
   const plain = Array.from({ length: PIPES }, (_, i) => at(i));
   if (platform !== 'linux' || !env.XDG_RUNTIME_DIR) return plain;
   // Discord from Flathub or the Snap Store listens in its sandbox's own folder.
-  const boxed = ['app/com.discordapp.Discord', 'snap.discord'].flatMap(sub => Array.from({ length: PIPES }, (_, i) => path.join(env.XDG_RUNTIME_DIR, sub, `discord-ipc-${i}`)));
+  const boxed = ['app/com.discordapp.Discord', 'snap.discord'].flatMap(sub => Array.from({ length: PIPES }, (_, i) => path.posix.join(env.XDG_RUNTIME_DIR, sub, `discord-ipc-${i}`)));
   return [...plain, ...boxed];
 }
 

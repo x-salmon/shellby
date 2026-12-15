@@ -16,7 +16,7 @@ const { EventEmitter } = require('events');
 const { spawn, execFile } = require('child_process');
 const fs = require('fs');
 const os = require('os');
-const path = require('path');
+const path = require('path').posix; // Linux paths, also when the tests run on Windows
 
 const WHISPER = 'whisper-cli';
 /** @type {[string, (file: string) => string[]][]} */

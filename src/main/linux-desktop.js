@@ -9,7 +9,7 @@
 
 const fs = require('fs');
 const os = require('os');
-const path = require('path');
+const path = require('path').posix; // Linux paths, also when the tests run on Windows
 const { execFile } = require('child_process');
 
 const FILE = 'shellby.desktop';
