@@ -126,7 +126,7 @@ function checkCiRuns(runs, sha, jobs = []) {
   if (!newest) return { state: 'missing', problem: `CI hasn't run on ${short}. Push it to main, and tag it once CI is green.` };
   const where = newest.html_url ? ` (${newest.html_url})` : '';
   if (newest.status !== 'completed') {
-    const red = (jobs || []).filter(j => j?.status === 'completed' && RED.has(j.conclusion));
+    const red = (jobs || []).filter(j => j?.status === 'completed' && RED.has(j.conclusion) && !REPORT_ONLY.test(j.name || ''));
     if (red.length) {
       return { state: 'failed', conclusion: red[0].conclusion, problem: `${red.map(j => j.name).join(', ')} failed on ${short}${where}, so the release would fail the same way. Fix main first; the fix ships as the next version.` };
     }

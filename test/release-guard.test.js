@@ -194,6 +194,13 @@ test('a red Mac UI check holds a release like any other job', () => {
   assert.equal(g.checkCiRuns(runs, 'abc1234', [{ name: 'e2e (3/6)', status: 'completed', conclusion: 'failure' }]).state, 'failed');
 });
 
+test("a red Linux UI check only reports: a run still going isn't stopped by it", () => {
+  const runs = [{ head_sha: 'abc1234', status: 'in_progress', conclusion: null, created_at: '2026-12-14T00:00:00Z' }];
+  const linuxRed = { name: 'e2e on Linux (3/3)', status: 'completed', conclusion: 'failure' };
+  assert.equal(g.checkCiRuns(runs, 'abc1234', [linuxRed, { name: 'e2e (1/6)', status: 'in_progress', conclusion: null }]).state, 'running');
+  assert.equal(g.checkCiRuns(runs, 'abc1234', [linuxRed, { name: 'test', status: 'completed', conclusion: 'success' }]).state, 'green');
+});
+
 test('a release with the Linux build needs both AppImages, both .debs, their update files and checksums', () => {
   const all = g.requiredAssets('1.0.0');
   for (const n of ['latest-linux.yml', 'latest-linux-arm64.yml', 'Shellby-1.0.0-x86_64.AppImage', 'Shellby-1.0.0-arm64.AppImage', 'Shellby-1.0.0-amd64.deb', 'Shellby-1.0.0-arm64.deb', 'SHA256SUMS-linux.txt']) {
