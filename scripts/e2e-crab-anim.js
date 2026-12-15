@@ -154,6 +154,9 @@ const SETUP = `(() => {
     check(await critter.ev("!!document.querySelector('#sprite svg .part-claw')"), 'the crab is drawn');
     check(await critter.ev(SETUP), 'the look can be held still');
 
+    // A transform read at a frozen moment can differ in its sixth decimal from run to run
+    // (0.129316 vs 0.129317): far under a pixel, so numbers are compared to three places.
+    const rounded = v => JSON.parse(JSON.stringify(v ?? null).replace(/-?\d+\.\d+(e-?\d+)?/g, n => String(Number(Number(n).toFixed(3)) || 0)));
     const got = {};
     fs.mkdirSync(OUT, { recursive: true });
     const send = (m, p) => critter.send(m, p);
@@ -195,7 +198,12 @@ const SETUP = `(() => {
         for (const s of MOMENTS) {
           const a = want[look][s] || {}, b = got[look][s] || {};
           // By value: Chromium's order of a keyframe's properties in getKeyframes() isn't part of what he does.
-          for (const p of new Set([...Object.keys(a), ...Object.keys(b)])) if (!isDeepStrictEqual(a[p], b[p])) off.add(p);
+          for (const p of new Set([...Object.keys(a), ...Object.keys(b)])) {
+            if (isDeepStrictEqual(rounded(a[p]), rounded(b[p]))) continue;
+            // The first difference, as it was read: a flake on CI leaves nothing else behind.
+            if (!off.size) console.log(`      ${look} at ${s}s, ${p}:\n        want ${JSON.stringify(a[p])}\n        got  ${JSON.stringify(b[p])}`);
+            off.add(p);
+          }
         }
         check(!off.size, `${look}: moves as recorded${off.size ? ` (not: ${[...off].join(', ')})` : ''}`);
       }
