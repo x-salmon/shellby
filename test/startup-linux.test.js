@@ -16,7 +16,11 @@ function setup(t) {
   return { home, env, user: path.join(home, '.config', 'autostart'), sys: path.join(sys, 'autostart'), put };
 }
 
-test('autostart: yours and everyone\'s, off ones last, and desktops it isn\'t for left out', t => {
+// $XDG_CONFIG_DIRS is a colon list, which cuts a Windows temp path ("C:\...") in two: on CI the
+// leftover "\Users\..." then lands on the checkout's drive (D:). The Linux job runs these.
+const SYS_DIRS = { skip: process.platform === 'win32' && 'XDG_CONFIG_DIRS is colon-separated; covered on Linux' };
+
+test('autostart: yours and everyone\'s, off ones last, and desktops it isn\'t for left out', SYS_DIRS, t => {
   const { home, env, user, sys, put } = setup(t);
   put(sys, 'tracker.desktop', '[Desktop Entry]\nType=Application\nName=Tracker\nExec=tracker daemon\n');
   put(sys, 'kde-only.desktop', '[Desktop Entry]\nType=Application\nName=KDE thing\nExec=k\nOnlyShowIn=KDE;\n');
@@ -27,7 +31,7 @@ test('autostart: yours and everyone\'s, off ones last, and desktops it isn\'t fo
   assert.equal(items[1].command, '/opt/discord/Discord --start-minimized');
 });
 
-test('autostart: one of everyone\'s switches off with a file of yours, and back on by removing only that', t => {
+test('autostart: one of everyone\'s switches off with a file of yours, and back on by removing only that', SYS_DIRS, t => {
   const { home, env, user, sys, put } = setup(t);
   put(sys, 'tracker.desktop', '[Desktop Entry]\nType=Application\nName=Tracker\nExec=tracker daemon\n');
   const sw = { key: 'autostart', name: 'tracker.desktop' };
