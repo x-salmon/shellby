@@ -263,6 +263,7 @@
     // A conversation the last run cut off mid-turn comes to the front, and the toast says which.
     const cut = (b.cutOff || []).filter(c => state.tabs.has(c.id));
     if (cut.length) SB.activate(cut[0].id);
+    else if (state.tabs.has(SB.tidiedFront?.() || '')) SB.activate(/** @type {string} */ (SB.tidiedFront?.())); // reloaded while put away: the one you were in (tidy.js)
     else if (saved) SB.activate(saved.grid[0][0].active);
     else if (state.tabs.size) SB.activate([...state.tabs.keys()].pop());
     else await SB.newTab();

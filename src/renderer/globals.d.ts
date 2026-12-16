@@ -71,6 +71,7 @@ interface Window {
   ShellbyTabSort: any;
   ShellbyTextGrid: any;
   ShellbyTideChart: any;
+  ShellbyTidy: any;
   ShellbyTimeCalendar: any;
   ShellbyTimeDayline: any;
   ShellbyTimeFormat: any;
@@ -700,6 +701,8 @@ interface ShellbyPanelExtras {
   teamUpUsed: any;
   // tide.js
   tide: any;
+  // tidy.js
+  tidiedFront: any;
   // time-day.js
   timeDay: any;
   // time-month.js

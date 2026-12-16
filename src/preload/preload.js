@@ -784,7 +784,7 @@ contextBridge.exposeInMainWorld('shellby', {
   onWorkflows: on('workflows'),
   onWorkflowRun: on('workflows:run-changed'),
   onWorkflowOpen: on('workflows:open-run'), // a notification about a run was clicked
-  onPanelRoomyLost: on('panel:roomy-lost'), // you resized a widened panel yourself
+  onPanelRoomyLost: on('panel:roomy-lost'), onTidyAsk: on('panel:tidy-ask'), tidyPanel: fire('panel:tidy'), // you resized a widened panel yourself; put away and grown, may it be loaded again? yes (panel-tidy.js)
   onNotes: on('notes'),
   onAttach: on('panel:attach'),
   onFocusInput: on('panel:focus-input'),

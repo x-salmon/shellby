@@ -53,6 +53,8 @@ function registerPanelIpc(ipcMain, d) {
     if (!win || win === d.critter) return;
     if (win.isMaximized()) win.unmaximize(); else win.maximize();
   });
+  // Put away and grown, the panel said nothing would be lost: it's loaded again (panel-tidy.js).
+  ipcMain.on('panel:tidy', e => { d.panelTidy?.agreed(e.sender); });
   ipcMain.handle('panel:roomy', (e, on) => d.setPanelRoomy(on === true, d.popoutWindow?.(e.sender) || d.panel), [opt(v => typeof v === 'boolean')]);
   // Room for more panes: grow the panel to { width, height } DIP (wiring/panel.js fitPanel).
   // The window that asked: the panel, or a conversation's own.
