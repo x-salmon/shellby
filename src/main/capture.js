@@ -4,6 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const demo = require('./capture-demo');
 const { capture099 } = require('./capture-099');
+const { capture107 } = require('./capture-107');
 const streaks = require('./progression/streaks');
 const voice = require('./voice');
 const { xpSummary } = require('./progression/xp');
@@ -314,6 +315,7 @@ async function run({ app, critter, panel, showPanel, send, ROOT, setCrewSlots, w
     await captureLife({ critter, panel, send, out, wardrobe, config, broadcastSkin, base });
     await capturePages({ panel, send, out, config, base, makeTimeTracker });
     await capture099({ panel, send, out, base, shot, tabs: DEMO_TABS });
+    await capture107({ panel, send, out, base, shot, tabs: DEMO_TABS });
     await captureWide({ panel, send, out, base, health });
   } catch (e) {
     console.error('capture failed:', e);
@@ -505,7 +507,7 @@ async function capturePages({ panel, send, out, config, base, makeTimeTracker })
 // doesn't carry 4K PNGs; each is the `-wide` twin of the panel-sized shot.
 const WIDE_SIZE = { width: 2560, height: 1440 };
 const WIDE_OUT_WIDTH = 1920;
-const WIDE_VIEWS = ['crew', 'toolbox', 'time', 'projects', 'us', 'pcs', 'health'];
+const WIDE_VIEWS = ['crew', 'toolbox', 'time', 'projects', 'us', 'pcs', 'health', 'sprint'];
 
 async function captureWide({ panel, send, out, base, health }) {
   const { screen } = require('electron');
