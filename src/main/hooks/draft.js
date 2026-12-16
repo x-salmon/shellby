@@ -62,7 +62,7 @@ const FORMAT = [
 
 const RULES = `Rules:
 - "command" is one line, under 1000 characters. Claude Code runs it in Git Bash on Windows, in the project folder. Wrap it in bash -c '…' as the examples do.
-- It gets the details as JSON on stdin: hook_event_name, cwd, and for tools tool_name and tool_input (tool_input.command for Bash, tool_input.file_path for Edit and Write), prompt for UserPromptSubmit. jq is usually not installed, so pull fields out with grep -oE and sed, as the examples do.
+- It gets the details as JSON on stdin: hook_event_name, cwd, and for tools tool_name and tool_input (tool_input.command for Bash, tool_input.file_path for Edit and Write), prompt for UserPromptSubmit, plus attachments when images or documents were sent with it (each with type "image" or "document" and media_type; an image's file_path is a saved copy of it, a document has none). jq is usually not installed, so pull fields out with grep -oE and sed, as the examples do.
 - Exit 0 to carry on. Exit 2 only at a moment that can be stopped, with the reason for Claude printed to stderr (>&2).
 - For sounds, pop-ups and other Windows things, call powershell.exe -NoProfile -Command "…".
 - Never delete files, push, or send anything off this PC unless the person asked for exactly that. Never put a password or key in the command.

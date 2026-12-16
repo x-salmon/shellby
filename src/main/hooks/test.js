@@ -6,6 +6,7 @@
 // samplePayload and verdict are pure (test/hook-test.test.js); runHook spawns.
 // main.js asks in the confirm window before anything here runs.
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const { spawn } = require('child_process');
 const { HOOK_EVENTS } = require('../claude/setup');
@@ -31,6 +32,12 @@ const TOOL_INPUT = {
   Agent: { description: 'Look around', prompt: 'Find where the config is loaded', subagent_type: 'general-purpose' },
   Task: { description: 'Look around', prompt: 'Find where the config is loaded', subagent_type: 'general-purpose' },
 };
+
+// The image a sample prompt sends. Claude Code saves each one sent with a
+// prompt and names the copy in `attachments`, so a hook can open it: runHook
+// writes this one (a 1x1 PNG) before a test run that names it.
+const SAMPLE_IMAGE = path.join(os.tmpdir(), 'shellby-hook-test', 'screenshot.png');
+const TINY_PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==';
 
 const fill = (v, cwd) => JSON.parse(JSON.stringify(v), (_k, x) => (typeof x === 'string' ? x.split('{cwd}').join(cwd) : x));
 
@@ -59,7 +66,9 @@ function samplePayload({ event, matcher = '', command = '' } = {}, cwd = process
       if (event === 'PostToolUseFailure') more.error = 'Command failed with exit code 1';
       break;
     }
-    case 'UserPromptSubmit': more = { prompt: 'Fix the failing test in src/app.js' }; break;
+    // Images and documents sent with the prompt (Claude Code 2.1.348 on). A
+    // document has no file_path; files the prompt only names aren't listed.
+    case 'UserPromptSubmit': more = { prompt: 'Fix the failing test in src/app.js', attachments: [{ type: 'image', media_type: 'image/png', file_path: SAMPLE_IMAGE }] }; break;
     case 'Stop': case 'SubagentStop': more = { stop_hook_active: false }; break;
     case 'SessionStart': more = { source: ['startup', 'resume', 'clear', 'compact'].includes(firstChoice) ? firstChoice : 'startup' }; break;
     case 'SessionEnd': more = { reason: 'other' }; break;
@@ -125,6 +134,16 @@ function findBash(env = process.env, exists = fs.existsSync) {
   return tries.map(p => path.resolve(p)).find(p => exists(p)) || null;
 }
 
+/** Write the sample image if the payload names it and it isn't there. Never throws. */
+function ensureSampleImage(payload) {
+  const named = Array.isArray(payload?.attachments) && payload.attachments.some(a => a?.file_path === SAMPLE_IMAGE);
+  if (!named || fs.existsSync(SAMPLE_IMAGE)) return;
+  try {
+    fs.mkdirSync(path.dirname(SAMPLE_IMAGE), { recursive: true });
+    fs.writeFileSync(SAMPLE_IMAGE, Buffer.from(TINY_PNG, 'base64'));
+  } catch { /* the hook then finds no file, as it would for a deleted one */ }
+}
+
 function killTree(child) {
   require('../proc-tree').killTree(child.pid);
 }
@@ -152,6 +171,7 @@ function runHook({ command, payload, cwd, timeout = 60, bash = findBash() }) {
     // Never Command Prompt instead: it would read the command differently from
     // how Claude Code will, and runs programs from the project folder first.
     if (!bash) { finish({ code: null, error: "Git Bash wasn't found, and Claude Code runs hooks with it. Install Git for Windows, then try again." }); return; }
+    ensureSampleImage(payload);
     let child;
     try {
       child = spawn(bash, ['-c', command], { cwd, env: { ...process.env, CLAUDE_PROJECT_DIR: cwd }, windowsHide: true });
@@ -168,4 +188,4 @@ function runHook({ command, payload, cwd, timeout = 60, bash = findBash() }) {
   });
 }
 
-module.exports = { samplePayload, parsePayload, verdict, findBash, runHook, MAX_PAYLOAD };
+module.exports = { samplePayload, parsePayload, verdict, findBash, runHook, MAX_PAYLOAD, SAMPLE_IMAGE };
