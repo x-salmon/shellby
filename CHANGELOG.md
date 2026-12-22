@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.109.0: Opus 5.6 in the picker, and memory handed back
+
+### Fixed
+- **A damaged `~/.claude.json` no longer stops every conversation.** Claude Code now restores it from its newest good backup and carries on, in chats and in background jobs alike (Claude Code 2.1.348 and later). A terminal you hand a conversation to keeps your own setting.
+- Opus 5.6 and Sonnet 5.6 show up in the model picker again. Claude Code 2.1.354 stores its model names differently, so Shellby stopped finding new releases in it.
+
+### Faster
+- **Shellby hands back memory on a long day.** Every screen you opened and every busy hour used to stay in his panel's memory until you restarted, taking it from about 250 MB to 800 MB or more. Now, once the panel has been put away for ten minutes and has grown, he quietly loads it fresh in the background. Your conversations, the one you were in and the unread marks all come back, and opening it is as quick as ever. He never does it while something would be lost: a message half written, one queued, a turn running or a question waiting.
+
+### Changed
+- Hooks that run when you send a message now see the images and documents sent with it. A test run in Toolbox → Hooks sends a sample screenshot, and a hook Claude drafts for you knows where to find them.
+
 ## 0.108.0: Shellby on Linux, and pages in one click
 
 ### New
