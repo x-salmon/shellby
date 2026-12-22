@@ -85,6 +85,19 @@ test('bare ids of known families are read too, run together as Claude Code 2.1.3
   }
 });
 
+test('a whole new family is found unquoted through its Bedrock id', async () => {
+  const dir = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'shellby-models-')));
+  try {
+    const exe = path.join(dir, 'claude.exe');
+    fs.writeFileSync(exe, 'claude-nova-6-1x us.anthropic.claude-nova-6May2027 claude-bare-9');
+    const ids = await readIds(exe);
+    assert.ok(ids.includes('claude-nova-6'), 'from the Bedrock id');
+    assert.ok(!ids.includes('claude-nova-6-1') && !ids.includes('claude-bare-9'), 'bare ids of unknown families stay out');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('the scan is kept until the CLI file changes', async () => {
   let reads = 0;
   const read = async () => { reads++; return ['claude-opus-6']; };
