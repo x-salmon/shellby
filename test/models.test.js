@@ -4,7 +4,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { BUILT_IN, models, isModel, setFound, fromIds, helperEnv } = require('../src/main/models');
-const { scanModels, readIds } = require('../src/main/claude/models-scan');
+const { scanModels, readIds, SCAN } = require('../src/main/claude/models-scan');
 const { wireModels } = require('../src/main/wiring/models');
 
 afterEach(() => setFound([]));
@@ -65,7 +65,21 @@ test('the CLI file is read for quoted ids, including one split across chunks', a
     const exe = path.join(dir, 'claude.exe');
     const pad = Buffer.alloc(4 * 1024 * 1024 - 8, 0); // the id straddles the first 4 MB chunk
     fs.writeFileSync(exe, Buffer.concat([pad, Buffer.from('x="claude-opus-6"\0"claude-fable-5-3",claude-bare-9')]));
-    assert.deepEqual((await readIds(exe)).sort(), ['claude-fable-5-3', 'claude-opus-6']);
+    assert.deepEqual((await readIds(exe)).sort(), ['claude-fable-5-3', 'claude-opus-6'], 'a bare id of an unknown family is left out');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('bare ids of known families are read too, run together as Claude Code 2.1.354 keeps them', async () => {
+  const dir = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'shellby-models-')));
+  try {
+    const exe = path.join(dir, 'claude.exe');
+    fs.writeFileSync(exe, 'mythosclaude-sonnet-4-5claude-opus-5-6claude-opus-4-8[1m]us.anthropic.claude-sonnet-5-6May claude-opus-5-123');
+    const ids = await readIds(exe);
+    for (const id of ['claude-sonnet-4-5', 'claude-opus-5-6', 'claude-opus-4-8', 'claude-sonnet-5-6']) assert.ok(ids.includes(id), id);
+    assert.ok(!ids.some(id => /5-12/.test(id)), 'a longer number is not cut into an id');
+    assert.deepEqual(fromIds(ids).map(m => m.id).sort(), ['claude-opus-5-6', 'claude-sonnet-5-6']);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
@@ -77,10 +91,13 @@ test('the scan is kept until the CLI file changes', async () => {
   const stat = async () => ({ size: 10, mtimeMs: 5 });
   assert.equal(await scanModels(null, null, { read, stat }), null);
   const first = await scanModels('C:\\claude.exe', null, { read, stat });
-  assert.deepEqual(first, { exe: 'C:\\claude.exe', size: 10, mtimeMs: 5, ids: ['claude-opus-6'] });
+  assert.deepEqual(first, { scan: SCAN, exe: 'C:\\claude.exe', size: 10, mtimeMs: 5, ids: ['claude-opus-6'] });
   assert.equal(await scanModels('C:\\claude.exe', first, { read, stat }), first);
   await scanModels('C:\\claude.exe', first, { read, stat: async () => ({ size: 11, mtimeMs: 5 }) });
   assert.equal(reads, 2);
+  const { scan, ...older } = first; // kept by a Shellby that read less
+  await scanModels('C:\\claude.exe', older, { read, stat });
+  assert.equal(reads, 3, 'a scan from an older reader is done again');
 });
 
 function shared(settings = {}) {
