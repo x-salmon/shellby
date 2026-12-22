@@ -10,6 +10,7 @@ const { sendToBottom } = require('../desktop/desktop-layer');
 const native = require('../desktop/native-windows');
 const { panelPosition } = require('../desktop/placement');
 const { kindOfApp } = require('../surroundings');
+const { makePanelTidy, limitsFor } = require('../panel-tidy');
 
 const PANEL_DEFAULT = { width: 460, height: 700 };
 // "Make room" on a workflow map: the panel grows toward the middle of its screen,
@@ -51,6 +52,11 @@ function shrunkBounds({ from, right, low }, c, wa) {
 
 /** d: what main shares (main.js `shared`). */
 function wirePanel(d) {
+  // Put away and grown big, it's loaded again (panel-tidy.js).
+  const panelTidy = makePanelTidy({ panel: () => d.panel, metrics: () => app.getAppMetrics(), send: (win, channel) => d.send(win, channel), log: d.log, limits: limitsFor(process.env, app.isPackaged),
+    busy: () => [...(d.manager?.tabs?.values() || [])].some(t => t.session?.busy || t.session?.pending?.size > 0),
+  });
+
   // ---- the window
 
   function createPanel() {
@@ -71,9 +77,9 @@ function wirePanel(d) {
     // screen, since this also keeps `document.hidden` false, and the tank, beach
     // and polls rely on that to stop once the panel is put away.
     const throttle = on => { if (!panel.isDestroyed()) panel.webContents.backgroundThrottling = on; };
-    panel.on('show', () => throttle(false));
+    panel.on('show', () => { throttle(false); panelTidy.onShow(); });
     panel.on('restore', () => throttle(false));
-    panel.on('hide', () => throttle(true));
+    panel.on('hide', () => { throttle(true); panelTidy.onHide(); });
     panel.on('minimize', () => throttle(true));
     panel.on('resized', () => {
       if (!resizedByYou(panel)) return;
@@ -210,7 +216,7 @@ function wirePanel(d) {
     else showPanel();
   }
 
-  return { createPanel, fitPanel, gameInFront, reachedForShellby, resizedByYou, setPanelRoomy, showPanel, togglePanel };
+  return { createPanel, fitPanel, gameInFront, panelTidy, reachedForShellby, resizedByYou, setPanelRoomy, showPanel, togglePanel };
 }
 
 module.exports = { wirePanel, grownBounds, shrunkBounds, ROOMY };

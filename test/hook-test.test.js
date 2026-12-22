@@ -2,10 +2,11 @@
 // what Claude Code would make of the answer.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('fs');
 const os = require('os');
 const path = require('path');
 
-const { samplePayload, parsePayload, verdict, findBash, runHook } = require('../src/main/hooks/test');
+const { samplePayload, parsePayload, verdict, findBash, runHook, SAMPLE_IMAGE } = require('../src/main/hooks/test');
 const { HOOK_EVENTS } = require('../src/main/claude/setup');
 
 const bash = findBash();
@@ -27,6 +28,20 @@ test('samplePayload: the shape Claude Code sends, for every moment', () => {
   assert.equal(samplePayload({ event: 'SessionStart', matcher: 'resume' }, '/p').source, 'resume');
   assert.equal(samplePayload({ event: 'Notification', matcher: 'idle_prompt' }, '/p').notification_type, 'idle_prompt');
   assert.equal(samplePayload({ event: 'Stop' }, '/p').stop_hook_active, false);
+});
+
+test('samplePayload: a prompt comes with an image, as one sent with a screenshot does', () => {
+  const p = samplePayload({ event: 'UserPromptSubmit' }, '/p');
+  assert.equal(typeof p.prompt, 'string');
+  assert.deepEqual(p.attachments, [{ type: 'image', media_type: 'image/png', file_path: SAMPLE_IMAGE }]);
+});
+
+test('runHook: the sample image is there for a hook to open', needsBash, async () => {
+  fs.rmSync(SAMPLE_IMAGE, { force: true });
+  const payload = samplePayload({ event: 'UserPromptSubmit' }, os.tmpdir());
+  const r = await runHook({ command: 'true', payload, cwd: os.tmpdir(), timeout: 20, bash });
+  assert.equal(r.code, 0);
+  assert.equal(fs.readFileSync(SAMPLE_IMAGE).subarray(1, 4).toString('latin1'), 'PNG');
 });
 
 test('parsePayload: a JSON object only, with a reason when it is not', () => {

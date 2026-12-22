@@ -75,3 +75,18 @@ test('uncompressed replies: the variable goes in only when asked for', () => {
   // One the PC already set is left alone when the setting is off.
   assert.equal(claudeEnv({ PATH: 'x', [UNCOMPRESSED_ENV]: '1' })[UNCOMPRESSED_ENV], '1');
 });
+
+// A damaged ~/.claude.json would make every `claude -p` Shellby starts exit.
+const { terminalEnv, RESTORE_CONFIG_ENV } = require('../src/main/claude/cli');
+
+test('restore from backup: on for every Claude Code Shellby starts, unless this PC says otherwise', () => {
+  assert.equal(RESTORE_CONFIG_ENV, 'CLAUDE_CODE_RESTORE_CONFIG_FROM_BACKUP');
+  assert.equal(claudeEnv({ PATH: 'x' }, { onlyPlan: false })[RESTORE_CONFIG_ENV], '1');
+  assert.equal(claudeEnv({ PATH: 'x' }, { onlyPlan: true })[RESTORE_CONFIG_ENV], '1');
+  assert.equal(claudeEnv({ PATH: 'x', [RESTORE_CONFIG_ENV]: '0' })[RESTORE_CONFIG_ENV], '0', 'a value the PC set wins');
+});
+
+test('restore from backup: a terminal hand-off gets only what the PC set', () => {
+  assert.equal(terminalEnv({ PATH: 'x' }, { onlyPlan: false })[RESTORE_CONFIG_ENV], undefined);
+  assert.equal(terminalEnv({ PATH: 'x', [RESTORE_CONFIG_ENV]: '1' }, { onlyPlan: false })[RESTORE_CONFIG_ENV], '1');
+});

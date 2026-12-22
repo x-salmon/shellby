@@ -1,0 +1,2 @@
+### Faster
+- **Shellby hands back memory on a long day.** Every screen you opened and every busy hour used to stay in his panel's memory until you restarted, taking it from about 250 MB to 800 MB or more. Now, once the panel has been put away for ten minutes and has grown, he quietly loads it fresh in the background. Your conversations, the one you were in and the unread marks all come back, and opening it is as quick as ever. He never does it while something would be lost: a message half written, one queued, a turn running or a question waiting.

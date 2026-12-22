@@ -20,6 +20,12 @@ const UNCOMPRESSED_ENV = 'CLAUDE_CODE_DISABLE_RESPONSE_COMPRESSION';
 let uncompressed = false;
 function setUncompressedReplies(on) { uncompressed = !!on; }
 
+// A damaged ~/.claude.json makes `claude -p` exit, and every conversation and
+// background job Shellby runs is `claude -p`: with this set, Claude Code
+// restores the file from its newest good backup and carries on. Claude Code
+// 2.1.348 reads it; older versions ignore it. A value already set on this PC wins.
+const RESTORE_CONFIG_ENV = 'CLAUDE_CODE_RESTORE_CONFIG_FROM_BACKUP';
+
 // "Bill to: my API key" (claude/api-key.js). The key is read, sealed, from its
 // file each time Claude Code starts; Shellby never keeps it in memory.
 let useApiKey = false;
@@ -119,6 +125,7 @@ function billingEnv(base = process.env) {
 function claudeEnv(base = process.env, { onlyPlan = planOnly, keyMode = useApiKey, key = keyMode && !onlyPlan ? readApiKey() : '', plainReplies = uncompressed } = {}) {
   const env = { ...base };
   if (plainReplies) env[UNCOMPRESSED_ENV] = '1';
+  if (env[RESTORE_CONFIG_ENV] === undefined) env[RESTORE_CONFIG_ENV] = '1';
   if (onlyPlan || keyMode) for (const k of BILLING_ENV) delete env[k];
   if (keyMode && !onlyPlan && key) {
     env.ANTHROPIC_API_KEY = key;
@@ -134,10 +141,12 @@ function claudeEnv(base = process.env, { onlyPlan = planOnly, keyMode = useApiKe
 // then on: the same scrubbing, but without the marker, so the plugin reports it.
 // The API key never goes to a terminal: it would sit in that shell's environment
 // for anything typed there afterwards. A conversation carried on in one runs on
-// your plan instead.
+// your plan instead. Shellby's restore-from-backup choice stays out too: that
+// shell is the user's, so whatever they set (or didn't) is what they get there.
 function terminalEnv(base = process.env, { onlyPlan = planOnly, keyMode = useApiKey } = {}) {
   const env = claudeEnv(base, { onlyPlan, keyMode, key: '' });
   delete env.SHELLBY_OWNED;
+  if (base[RESTORE_CONFIG_ENV] === undefined) delete env[RESTORE_CONFIG_ENV];
   return env;
 }
 
@@ -355,4 +364,4 @@ async function checkStatus({ configured = null } = {}) {
  */
 const signInStamp = configDir => mtimeOf(credentialsFile(configDir));
 
-module.exports = { keychainTime, findClaude, currentClaude, claudeMoved, verifyClaude, checkStatus, helpFlags, signInLapsed, signInStamp, accountOf, accountChanged, applyLapsed, claudeEnv, terminalEnv, billingScrub, billingEnv, setPlanOnly, setApiKeyBilling, setUncompressedReplies, skipSettings,candidatePaths, run, BILLING_ENV, UNCOMPRESSED_ENV };
+module.exports = { keychainTime, findClaude, currentClaude, claudeMoved, verifyClaude, checkStatus, helpFlags, signInLapsed, signInStamp, accountOf, accountChanged, applyLapsed, claudeEnv, terminalEnv, billingScrub, billingEnv, setPlanOnly, setApiKeyBilling, setUncompressedReplies, skipSettings,candidatePaths, run, BILLING_ENV, UNCOMPRESSED_ENV, RESTORE_CONFIG_ENV };

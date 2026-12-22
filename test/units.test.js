@@ -95,11 +95,13 @@ test('history refuses path-traversal ids', () => {
 const BILLING = { ANTHROPIC_API_KEY: 'sk', ANTHROPIC_AUTH_TOKEN: 't', ANTHROPIC_BASE_URL: 'u', CLAUDE_CODE_USE_BEDROCK: '1' };
 test('claudeEnv leaves API keys and providers alone by default', () => {
   const env = claudeEnv({ PATH: 'x', ...BILLING }, { onlyPlan: false });
-  assert.deepEqual(env, { PATH: 'x', ...BILLING, SHELLBY_OWNED: '1' }); // the marker tells the plugin's hooks to skip our own sessions
+  // The marker tells the plugin's hooks to skip our own sessions; the restore
+  // variable keeps a damaged ~/.claude.json from stopping them.
+  assert.deepEqual(env, { PATH: 'x', ...BILLING, CLAUDE_CODE_RESTORE_CONFIG_FROM_BACKUP: '1', SHELLBY_OWNED: '1' });
 });
 test('claudeEnv strips every variable that would switch to API billing when asked to use the plan', () => {
   const env = claudeEnv({ PATH: 'x', ...BILLING }, { onlyPlan: true });
-  assert.deepEqual(env, { PATH: 'x', SHELLBY_OWNED: '1' });
+  assert.deepEqual(env, { PATH: 'x', CLAUDE_CODE_RESTORE_CONFIG_FROM_BACKUP: '1', SHELLBY_OWNED: '1' });
 });
 test('billingEnv names only the billing variables that are actually set', () => {
   assert.deepEqual(billingEnv({ PATH: 'x', ANTHROPIC_API_KEY: 'sk', CLAUDE_CODE_USE_VERTEX: '' }), ['ANTHROPIC_API_KEY']);
