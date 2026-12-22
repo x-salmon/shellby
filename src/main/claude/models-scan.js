@@ -48,7 +48,7 @@ function readIds(exe) {
  * The ids in `exe`, from `cache` when the file hasn't changed since.
  * @param {string | null} exe
  * @param {{ scan?: number, exe: string, size: number, mtimeMs: number, ids: string[] } | null} cache
- * @returns {Promise<{ scan: number, exe: string, size: number, mtimeMs: number, ids: string[] } | null>} null: no CLI
+ * @returns {Promise<{ scan?: number, exe: string, size: number, mtimeMs: number, ids: string[] } | null>} null: no CLI
  */
 async function scanModels(exe, cache = null, { read = readIds, stat = fs.promises.stat } = {}) {
   if (typeof exe !== 'string' || !exe) return null;

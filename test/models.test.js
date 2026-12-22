@@ -108,7 +108,7 @@ test('the scan is kept until the CLI file changes', async () => {
   assert.equal(await scanModels('C:\\claude.exe', first, { read, stat }), first);
   await scanModels('C:\\claude.exe', first, { read, stat: async () => ({ size: 11, mtimeMs: 5 }) });
   assert.equal(reads, 2);
-  const { scan, ...older } = first; // kept by a Shellby that read less
+  const { scan: _scan, ...older } = first; // kept by a Shellby that read less
   await scanModels('C:\\claude.exe', older, { read, stat });
   assert.equal(reads, 3, 'a scan from an older reader is done again');
 });
