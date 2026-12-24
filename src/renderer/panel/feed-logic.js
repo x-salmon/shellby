@@ -14,6 +14,12 @@
   const movedAside = item => item.left ? `. Your checkout was on ${item.left}, already all in ${item.base}, so it's on ${item.base} now`
     : item.stuck ? `. ${item.stuck}` : '';
 
+  // The mode the phone started it in. Marks from before this was kept don't say.
+  const PHONE_MODE = {
+    ask: ', in Ask first: he asks before he changes anything',
+    smart: ', in Smart', acceptEdits: ', in Auto-edit', plan: ', in Plan only', autonomous: ', in Autonomous',
+  };
+
   function markFor(item, compact) {
     switch (item.kind) {
       case 'wt-in':
@@ -23,7 +29,7 @@
       case 'moved':
         return { icon: '⑂', text: `Moved into its own copy before changing anything: branch ${item.branch} (from ${item.base})${movedAside(item)}` };
       case 'phone':
-        return { icon: '📱', text: 'Started from your phone, in Ask first: he asks before he changes anything' };
+        return { icon: '📱', text: `Started from your phone${PHONE_MODE[item.mode] || ''}` };
       case 'home':
         return { icon: '↩', text: `Brought home: ${commits(item.commits)} merged into ${item.base}` };
       case 'home-wait':

@@ -556,7 +556,9 @@ interface ShellbyPanelExtras {
   folderChanged: any;
   forgetBranch: any;
   hasTries: any;
+  saveMode: any;
   sharesWith: any;
+  syncMode: any;
   // tab-git.js
   bringHome: any;
   compareWith: any;

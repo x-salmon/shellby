@@ -296,7 +296,9 @@
         // The mode Claude Code says this conversation is in (an approved plan's
         // "auto-accept edits", say): the chip follows the conversation you're in.
         case 'mode':
-          if (!replay && this.isActive && document.body.dataset.mode !== item.mode) SB.applyMode(item.mode);
+          if (replay) return;
+          this.mode = item.mode;
+          if (this.isActive && document.body.dataset.mode !== item.mode) SB.applyMode(item.mode);
           return;
         // Claude Code compacting the conversation: the busy line says so, over a
         // bar that runs until it's done (panel.css). The compacted mark stays after.

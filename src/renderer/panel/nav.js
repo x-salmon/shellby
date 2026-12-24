@@ -247,7 +247,7 @@
   function modeEntries() {
     if (!claude()) return [];
     return SB.MODES.map(m => ({
-      group: 'Permission mode', icon: state.settings.mode === m.id ? '●' : '○', title: `Mode: ${m.title}`, sub: m.sub,
+      group: 'Permission mode', icon: document.body.dataset.mode === m.id ? '●' : '○', title: `Mode: ${m.title}`, sub: m.sub,
       keys: 'permission mode shift+tab', run: () => SB.chooseMode(m.id),
     }));
   }

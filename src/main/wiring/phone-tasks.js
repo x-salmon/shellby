@@ -320,7 +320,7 @@ function wirePhoneTasks(d) {
     const tab = d.manager.tabs.get(tabId);
     if (tab) tab.fromPhone = true;
     mine.add(tabId);
-    d.manager.note(tabId, { kind: 'phone' });
+    d.manager.note(tabId, { kind: 'phone', ...(tab?.session?.mode ? { mode: tab.session.mode } : {}) });
     d.history.update(tabId, { fromPhone: true });
   }
 

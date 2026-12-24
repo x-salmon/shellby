@@ -59,6 +59,7 @@
       pr: summary.pr !== undefined ? summary.pr : tab.pr || null, // the pull request Ship it opened // "Look here first" (viewer:risk), by path
       nudge: summary.nudge !== undefined ? summary.nudge : tab.nudge || null,
       inTerminal: summary.inTerminal !== undefined ? summary.inTerminal : tab.inTerminal || null,
+      mode: summary.mode ?? tab.mode ?? null, // the mode chip
       effort: summary.effort ?? tab.effort, effortBy: summary.effortBy !== undefined ? summary.effortBy : tab.effortBy || null, // the effort chip
       // What it left running in the background (main's jobs.js), and whether Claude is planning.
       jobs: Array.isArray(summary.jobs) ? summary.jobs : tab.jobs || [],
@@ -101,6 +102,7 @@
     syncContextUi();
     SB.applyEffort?.(); // its own effort (composer.js)
     SB.applyModel?.();
+    SB.syncMode?.();
     syncBusyUi();
     SB.renderBattleChip?.(); // a bug battle in this conversation (bugdex-battle.js)
     if (tab.unread) api.seenTab(tabId);
@@ -175,6 +177,7 @@
     syncContextUi();
     SB.applyEffort?.();
     SB.applyModel?.();
+    SB.syncMode?.();
     SB.renderTabStrip();
   };
 

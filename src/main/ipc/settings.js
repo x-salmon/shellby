@@ -242,6 +242,8 @@ function registerSettingsIpc(ipcMain, d) {
     if (allowed.planOnly === true) allowed.apiKeyBilling = false;
     const before = d.config.data;
     d.config.set(allowed);
+    // modeTab: the conversation you picked the mode in, which takes it even if it was keeping its own.
+    if ('mode' in allowed && d.isStr(patch.modeTab)) d.manager.liftMode(patch.modeTab);
     applied(allowed, asked, before, { taste: true });
     if (allowed.onboarded && !before.onboarded) d.firstRunStep?.('welcome'); // through the welcome screen: First steps' hello (first-run.js)
     d.sendOtherWindows?.(e.sender, 'settings', d.panelSettings()); // a conversation's own window, or the panel behind it

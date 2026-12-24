@@ -16,6 +16,8 @@ test('markFor words the notes Shellby leaves in a feed, with their glyphs', () =
   assert.equal(F.markFor({ kind: 'home', commits: 1, base: 'main' }, compact).text, 'Brought home: 1 commit merged into main');
   assert.equal(F.markFor({ kind: 'home', commits: 3, base: 'dev' }, compact).text, 'Brought home: 3 commits merged into dev');
   assert.equal(F.markFor({ kind: 'phone' }, compact).icon, '📱');
+  assert.match(F.markFor({ kind: 'phone', mode: 'ask' }, compact).text, /in Ask first/);
+  assert.match(F.markFor({ kind: 'phone', mode: 'autonomous' }, compact).text, /in Autonomous$/);
   assert.equal(F.markFor({ kind: 'fresh' }, compact).icon, '↻');
   assert.match(F.markFor({ kind: 'cleared' }, compact).text, /^Cleared\. .*\/export/);
 });

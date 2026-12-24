@@ -196,6 +196,22 @@ const untilTrue = async (fn, ms = 12000) => { const end = Date.now() + ms; while
     const handed = await panel.ev(`window.shellby.sendTabToPhone(${JSON.stringify(tabId)})`);
     check(handed?.ok === false && /notifications on/.test(handed?.error || ''), `Continue on phone says why with no phone to buzz (${handed?.error})`);
 
+    // ---- 5c. a mode picked at the desk sticks, though the phone started it in Ask first
+    const T = JSON.stringify(tabId);
+    const chip = () => panel.ev('document.body.dataset.mode');
+    await panel.ev(`SB.activate(${T}); SB.chooseMode('plan').then(() => SB.chooseMode('acceptEdits'))`);
+    check(await untilTrue(() => tab()?.mode === 'acceptEdits'), `the phone's conversation takes the mode picked at the desk (${tab()?.mode})`);
+    await panel.ev("SB.send('hello again')");
+    check(await untilTrue(() => tab()?.busy === false && tab()?.outcome === 'ok'), 'its next message runs');
+    await wait(500); // any late word from Claude Code about its mode has landed
+    check(tab()?.mode === 'acceptEdits' && await chip() === 'acceptEdits', `and it's still in that mode after it (${tab()?.mode}, chip ${await chip()})`);
+    // A reply from the phone in Ask first is that conversation's own: the chip says so there, and only there.
+    check((await api('reply', { token, body: { tabId, text: 'hello from the phone', mode: 'ask' } })).json?.ok === true, 'the phone replies in Ask first');
+    check(await untilTrue(async () => await chip() === 'ask'), `the desk's chip shows it (${await chip()})`);
+    check(await untilTrue(() => tab()?.busy === false), 'and it ends');
+    await panel.ev("SB.chooseMode('acceptEdits')");
+    check(await untilTrue(() => tab()?.mode === 'acceptEdits'), 'and the desk can take it back again');
+
     // A screenshot of Settings, to look at by eye.
     await panel.ev("document.querySelectorAll('.celebrate .cel-close').forEach(b => b.click()); true");
     await panel.ev("SB.setView('settings'); SB.jumpToSettingByName('On your phone'); true");

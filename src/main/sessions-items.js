@@ -55,6 +55,7 @@ const items = {
     tab.activeAt = Date.now();
     // A rewind's fork exists once Claude Code reports its id: from then on it's an ordinary resume.
     if (item.kind === 'init' && tab.saved) this.history.update(tab.id, { claudeSessionId: item.sessionId, resumeAt: null });
+    if (item.kind === 'mode') this.changed(); // the mode chip
     if (item.kind === 'init' && item.model) this.changed(); // the model chip shows it before the first reply
     if (item.kind === 'init' && tab.preambleSent) {
       tab.preamble = null;
