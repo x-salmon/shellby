@@ -48,7 +48,7 @@ On a Mac with Xcode's command line tools:
 ```bash
 npm ci
 bash packaging/mac/build-ear.sh       # the dictation helper, both architectures
-npx electron-builder --mac dir        # Shellby.app in dist/, unsigned
+npx electron-builder --mac dir        # Shellby.app in dist/, signed ad hoc
 npm run dist:mac                      # both, then a DMG and zip for each architecture
 ```
 
@@ -58,7 +58,8 @@ npm run dist:mac                      # both, then a DMG and zip for each archit
 ## CI
 
 - **mac** (in CI): the unit tests on macOS, the dictation helper compiled, the app
-  packaged, and `scripts/smoke.js` checking the packaged app starts.
+  packaged for both chips, `codesign` checking its signature is whole, and
+  `scripts/smoke.js` checking the packaged app starts.
 - **e2e-mac**: the whole UI suite on macOS, in three shards. A red shard blocks
   a merge and a release, as on Windows.
 - **Release**: the `mac` job builds and uploads the DMGs, zips and

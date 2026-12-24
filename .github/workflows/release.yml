@@ -22,7 +22,7 @@ jobs:
   # never goes out without its Mac files.
   #
   # Signed and notarized when the Apple secrets are set (docs/SIGNING.md);
-  # otherwise unsigned, with a warning, and macOS asks people to allow it in
+  # otherwise signed ad hoc, with a warning, and macOS asks people to allow it in
   # System Settings the first time.
   mac:
     runs-on: macos-latest
@@ -71,7 +71,7 @@ jobs:
             echo "Signing and notarizing with the Developer ID certificate"
             args=(-c.mac.notarize=true)
           else
-            echo "::warning::No Apple Developer ID configured; the Mac build is unsigned (see docs/SIGNING.md)."
+            echo "::warning::No Apple Developer ID configured; the Mac build is only signed ad hoc (see docs/SIGNING.md)."
             export CSC_IDENTITY_AUTO_DISCOVERY=false
             args=(-c.mac.identity=null)
           fi

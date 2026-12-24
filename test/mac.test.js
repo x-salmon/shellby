@@ -29,6 +29,12 @@ test('the Mac menu has Edit (so Cmd+C works) and quits through Shellby', () => {
   assert.ok(!JSON.stringify(menu).includes('Cmd+W'), 'Cmd+W is the panel\'s: close a conversation');
 });
 
+test('flipping the fuses re-signs the Mac app: Apple silicon calls a broken signature "damaged"', () => {
+  const { build } = require('../package.json');
+  assert.ok(build.electronFuses, 'the fuses are flipped');
+  assert.equal(build.electronFuses.resetAdHocDarwinSignature, true);
+});
+
 test('keys read the Mac way only on a Mac', () => {
   assert.equal(keyText('Ctrl+Shift+D', true), '⌘⇧D');
   assert.equal(keyText('Ctrl+Alt+Enter or Alt+J', true), '⌘⌥Enter or ⌥J');

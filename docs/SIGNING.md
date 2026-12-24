@@ -134,7 +134,10 @@ UAC "Unknown publisher" line.
 A Mac build that isn't signed and notarized opens only after you allow it in
 System Settings › Privacy & Security, and macOS won't install its updates. The
 release's `mac` job signs and notarizes when these repository secrets are set,
-and builds unsigned with a warning otherwise:
+and warns otherwise. Without them the app still gets an ad hoc signature
+(`electronFuses.resetAdHocDarwinSignature` in `package.json`): flipping Electron's
+fuses breaks the one it came with, and Apple silicon calls an app like that
+"damaged", with no Open Anyway. The secrets:
 
 | Secret | What it is |
 |---|---|
