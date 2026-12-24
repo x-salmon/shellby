@@ -1,8 +1,6 @@
-// ci: a blocked step's Try again counts down in the tab you're in, and in one you come back to
-// Regression check: Try again's countdown only started when the blocked turn
-// ended in the conversation on screen, and switching tabs stopped it for good.
-// A turn blocked out of sight now starts counting when you come to it, and a
-// countdown holds (rather than stops) while you're in another tab.
+// ci: a blocked step's Try again waits for you to press it, and never sends by itself
+// Regression check: Try again used to count down ten seconds and press itself,
+// sending "That was blocked: ... Try it again." as if you had typed it.
 // No Claude account needed: results are rendered straight into the feed.
 //   node scripts/e2e-blocked-retry.js
 const { spawn } = require('child_process');
@@ -16,7 +14,9 @@ const PORT = Number(process.env.E2E_CDP_PORT) || 9533;
 const POLL_MS = 100;
 const wait = ms => new Promise(r => setTimeout(r, ms));
 
-// A tool no deny rule of yours names, so nothing blocks the countdown.
+// Longer than the ten seconds the old countdown took.
+const IDLE_MS = 12000;
+// A tool no deny rule of yours names: the case that used to count down.
 const BLOCKED = "{ kind: 'result', ok: true, denials: [{ toolName: 'E2eBlockedTool', toolUseId: 'tu_e2e', summary: 'e2e step' }] }";
 
 (async () => {
@@ -45,33 +45,32 @@ const BLOCKED = "{ kind: 'result', ok: true, denials: [{ toolName: 'E2eBlockedTo
     await panelBooted(ev);
     await ev("shellby.setSettings({ onboarded: true }).then(r => { SB.state.settings = r.settings; SB.setView('chat'); })");
 
-    // The tab on screen: its blocked turn counts down at once.
+    // What the strip sends is counted here and goes no further.
+    await ev('window.__sent = []; SB.send = text => { window.__sent.push(text); }; true');
+
+    // One block in the tab on screen, one in a tab out of sight that you then come to.
     await ev(`(() => { const t = SB.activeTab(); window.__a = t.id; t.render({ kind: 'text', text: 'first' }); t.render(${BLOCKED}); })()`);
     const stripA = "SB.state.tabs.get(window.__a).el.querySelector('.turn-denied')";
-    check(await until(`${stripA}?.classList.contains('counting')`), 'a block in the tab on screen counts down');
-    check(await until(`/\\ds$/.test(${stripA}?.querySelector('.denied-secs')?.textContent || '')`), 'with its seconds on Try again');
+    const stripB = "SB.state.tabs.get(window.__b).el.querySelector('.turn-denied')";
+    check(await until(`!!${stripA}?.querySelector('.denied-try')`), 'a blocked step offers Try again');
+    await wait(IDLE_MS);
+    check(await ev('window.__sent.length') === 0, 'left alone, nothing is sent');
 
-    // Another tab, not on screen, ends with a block: no countdown until you come to it.
     const b = await ev('SB.newTab({ focus: false, reuse: false }).then(t => { window.__b = t.id; return t.id; })');
     check(!!b && b !== await ev('window.__a'), 'a second conversation opened out of sight');
     await ev(`SB.state.tabs.get(window.__b).render(${BLOCKED})`);
-    const stripB = "SB.state.tabs.get(window.__b).el.querySelector('.turn-denied')";
-    await wait(600);
-    check(await ev(`!!${stripB} && !${stripB}.classList.contains('counting')`), 'a block out of sight waits to count');
-
-    // The first tab's countdown holds while you're away, rather than stopping.
     await ev('SB.activate(window.__b)');
-    check(await until(`${stripB}?.classList.contains('counting')`), 'coming to it starts its countdown');
-    check(await until(`${stripA}?.classList.contains('counting') && ${stripA}.classList.contains('held')`), "the tab you left holds its countdown");
+    await wait(IDLE_MS);
+    check(await ev('window.__sent.length') === 0, 'coming to a block that ended out of sight sends nothing either');
 
-    // ...and goes on when you're back, until Cancel puts back the quiet line.
+    // Pressing it is what sends, once; Fine only puts back the quiet line.
+    await ev(`${stripB}.querySelector('.denied-try').click()`);
+    check(await ev("window.__sent.length === 1 && window.__sent[0].includes('E2eBlockedTool')"), 'pressing Try again sends it once');
+    check(await until(`!${stripB}`), 'and the strip goes');
     await ev('SB.activate(window.__a)');
-    check(await until(`${stripA}?.classList.contains('counting') && !${stripA}.classList.contains('held')`), 'and it goes on when you come back');
     await ev(`${stripA}.querySelector('.denied-acts .ghost').click()`);
-    check(await until(`!${stripA} && !!SB.state.tabs.get(window.__a).el.querySelector('.turn-denials')`), 'Cancel puts back the quiet line');
-    await ev('SB.activate(window.__b)');
-    await ev(`${stripB}.querySelector('.denied-acts .ghost').click()`);
-    check(await until(`!${stripB}`), "and the other tab's Cancel does too");
+    check(await until(`!${stripA} && !!SB.state.tabs.get(window.__a).el.querySelector('.turn-denials')`), 'Fine puts back the quiet line');
+    check(await ev('window.__sent.length') === 1, 'without sending anything');
   } catch (e) {
     check(false, e.message);
   } finally {

@@ -1,8 +1,7 @@
 /* Shellby panel — a turn's end. Part of Tab (feed.js): the steps still pending
    are closed, each helper's cost lands on its lane, the footer goes under it
    (feed-foot.js), then what the turn was refused by a rule or a hook, with Try
-   again (counting down to pressing itself when none of your rules blocked it)
-   and Show rule, and the notes under the cost with their one-tap buttons. */
+   again and Show rule, and the notes under the cost with their one-tap buttons. */
 'use strict';
 (function () {
   const { h, api, state } = SB;
@@ -35,6 +34,7 @@
     // What the turn was refused, with Try again (a hook that's since let go,
     // like the move into a copy), Show rule (when one of your deny rules did it:
     // trying again would only be refused again) and Fine (back to the quiet line).
+    // Nothing here sends by itself: a message goes to Claude only when you press Try again.
     deniedStrip(denials) {
       const tab = /** @type {any} */ (this);
       const retry = () => {
@@ -54,9 +54,7 @@
       const check = () => {
         if (tab.deniedCheck === check) tab.deniedCheck = null;
         tab.findBlockingRule(denials).then(found => {
-          if (!strip.isConnected) return;
-          // Nothing of yours blocked it, so it may well go through now: count down to trying again.
-          if (!found) return tab.retryCountdown(strip, tryBtn, fine, retry, F.retryPrompt(denials));
+          if (!strip.isConnected || !found) return;
           // Every one a rule blocked: trying again would just be refused again.
           if (found.all) tryBtn.remove();
           acts.prepend(h('button', { class: 'btn slim-btn', type: 'button', title: found.rule.rule, onclick: () => SB.showRule?.(found.rule) }, 'Show rule'));
@@ -64,52 +62,6 @@
       };
       if (tab.isActive) check(); else tab.deniedCheck = check;
       return strip;
-    }
-
-    // Try again fills with coral and presses itself (RETRY_COUNTDOWN_MS). Hover, focus, a
-    // hidden panel or another tab holds it; Cancel restores the quiet line; busy stops it.
-    // The same block twice running is a hook that means it: no second countdown (a loop).
-    retryCountdown(strip, tryBtn, fine, retry, prompt) {
-      const tab = /** @type {any} */ (this);
-      if (tab.busy || tab.autoRetried === prompt) return;
-      const fill = h('span', { class: 'denied-fill', 'aria-hidden': 'true' });
-      const secs = h('span', { class: 'denied-secs', 'aria-hidden': 'true' });
-      let left = F.RETRY_COUNTDOWN_MS, last = performance.now();
-      const show = () => { secs.textContent = `${F.countdownSecs(left)}s`; };
-      const stop = () => {
-        clearInterval(timer);
-        fill.remove();
-        secs.remove();
-        strip.classList.remove('counting', 'held');
-        fine.textContent = 'Fine';
-        tryBtn.title = 'Ask Claude to try the blocked step again';
-      };
-      const timer = setInterval(() => {
-        const now = performance.now();
-        const step = now - last; last = now;
-        if (!strip.isConnected) return clearInterval(timer);
-        if (tab.busy) return stop();
-        // Words or files in the box hold it too: it isn't yours to send over. Focus
-        // alone doesn't: the box takes it whenever you come to a conversation.
-        const box = /** @type {HTMLTextAreaElement | null} */ (document.getElementById('input'));
-        const composing = !!box?.value.trim() || tab.attachments.length > 0;
-        const held = composing || document.hidden || !tab.isActive || strip.matches(':hover, :focus-within');
-        strip.classList.toggle('held', held);
-        if (held) return;
-        left -= step;
-        show();
-        if (left <= 0) {
-          clearInterval(timer);
-          tab.autoRetried = prompt;
-          retry();
-        }
-      }, 250);
-      tryBtn.prepend(fill); tryBtn.append(secs);
-      tryBtn.title = 'Claude tries the blocked step again by itself when this fills up. Point at it to hold.';
-      fine.textContent = 'Cancel';
-      strip.style.setProperty('--retry-ms', `${F.RETRY_COUNTDOWN_MS}ms`);
-      strip.classList.add('counting');
-      show();
     }
 
     // The first of your deny rules that blocked one of these, and whether rules blocked them all.
