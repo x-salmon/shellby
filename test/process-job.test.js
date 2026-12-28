@@ -8,7 +8,8 @@ const skip = !processJob.available() && 'job objects need Windows and koffi';
 
 const alive = pid => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
 
-async function until(cond, ms = 5000) {
+// Only a failure waits this long: under coverage on a busy PC, a tree took over 5 s to start.
+async function until(cond, ms = 20_000) {
   const end = Date.now() + ms;
   while (!cond()) {
     if (Date.now() > end) return false;
