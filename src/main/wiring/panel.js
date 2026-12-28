@@ -92,8 +92,9 @@ function wirePanel(d) {
   // ---- making room
 
   // Each window's own (the panel, and conversations out in theirs): what it grew from,
-  // { from: its bounds before, set: the bounds it grew to, right, low }, and when.
-  /** @type {WeakMap<object, { grown: any, at: number }>} */
+  // { from: its bounds before, set: the bounds it grew to, right, low }, and when. giveBack: to its
+  // old size once it's out of full screen; waiting: listening for that already.
+  /** @type {WeakMap<object, { grown: any, at: number, giveBack?: boolean, waiting?: boolean }>} */
   const rooms = new WeakMap();
   function roomOf(win) {
     const room = rooms.get(win) || { grown: null, at: 0 };
@@ -114,9 +115,11 @@ function wirePanel(d) {
   function setPanelRoomy(on, panel = d.panel) {
     if (!panel || panel.isDestroyed()) return { ok: false, roomy: false };
     const room = roomOf(panel);
+    room.giveBack = !on;
     if (!on) {
       if (room.grown && panel.isFullScreen()) { // it can't be resized there: after
-        panel.once('leave-full-screen', () => setPanelRoomy(false, panel));
+        if (!room.waiting) panel.once('leave-full-screen', () => { room.waiting = false; if (room.giveBack) setPanelRoomy(false, panel); });
+        room.waiting = true;
         return { ok: true, roomy: false };
       }
       if (room.grown) {

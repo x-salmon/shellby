@@ -94,6 +94,19 @@ test('a map closed in full screen gives its room back once it is out', () => {
   assert.deepEqual(panel.getBounds(), before);
 });
 
+test('making room is switched over and over in full screen: one wait, and the last word counts', () => {
+  const panel = macWindow();
+  const { setPanelRoomy } = wirePanel(/** @type {any} */ ({ panel, send: () => {} }));
+  setPanelRoomy(true);
+  const grown = panel.getBounds();
+  panel.full = true;
+  for (let i = 0; i < 12; i++) setPanelRoomy(false);
+  assert.equal(panel.listenerCount('leave-full-screen'), 1);
+  assert.equal(setPanelRoomy(true).roomy, true);
+  panel.left();
+  assert.deepEqual(panel.getBounds(), grown, 'wanted again: it keeps its room');
+});
+
 test('the Mac menu offers full screen', () => {
   const noop = () => {};
   const menu = menuTemplate({ name: 'Shellby', showPanel: noop, openSettings: noop, newConversation: noop, help: noop, quit: noop });
