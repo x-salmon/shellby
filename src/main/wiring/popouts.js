@@ -12,6 +12,7 @@ const { askingWindow } = require('../asking');
 const { attachContextMenu } = require('../context-menu');
 const { clampToDisplays } = require('../desktop/placement');
 const windowRoutes = require('./window-routes');
+const { frameOptions, zoomWindow } = require('../window-frame');
 
 const PANEL_DEFAULT = { width: 460, height: 700 };
 const MIN = { width: 400, height: 420 };
@@ -87,7 +88,7 @@ function wirePopouts(d) {
     const bounds = clampToDisplays({ ...at, ...size }, d.workAreas(), 0);
     const win = new BrowserWindow({
       ...bounds, minWidth: MIN.width, minHeight: MIN.height,
-      show: false, frame: false, backgroundColor: '#0c1719', title: d.manager.tabs.get(tabId).title || 'Shellby', icon: d.ICON, webPreferences: d.webPreferences,
+      ...frameOptions(d.config.get('panelZoom') || 1), show: false, backgroundColor: '#0c1719', title: d.manager.tabs.get(tabId).title || 'Shellby', icon: d.ICON, webPreferences: d.webPreferences,
     });
     d.secureWindow(win);
     const id = newWindowId(tabId);
@@ -96,7 +97,7 @@ function wirePopouts(d) {
     const unmenu = attachContextMenu(win, ipcMain);
     win.loadFile(path.join(d.RENDERER, 'panel', 'panel.html'), { query: { popout: id } });
     win.webContents.on('did-finish-load', () => {
-      win.webContents.setZoomFactor(d.config.get('panelZoom') || 1); // the panel's zoom (ipc/files.js)
+      zoomWindow(win, d.config.get('panelZoom') || 1); // the panel's zoom (ipc/files.js)
       sendCalm(win);
     });
     win.once('ready-to-show', () => { win.show(); win.focus(); });

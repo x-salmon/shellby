@@ -11,6 +11,7 @@ const native = require('../desktop/native-windows');
 const { panelPosition } = require('../desktop/placement');
 const { kindOfApp } = require('../surroundings');
 const { makePanelTidy, limitsFor } = require('../panel-tidy');
+const { fillsScreen, frameOptions, putAway, stayUp, zoomWindow } = require('../window-frame');
 
 const PANEL_DEFAULT = { width: 460, height: 700 };
 // "Make room" on a workflow map: the panel grows toward the middle of its screen,
@@ -63,14 +64,14 @@ function wirePanel(d) {
     const size = d.config.get('panelSize') || PANEL_DEFAULT;
     const panel = d.panel = new BrowserWindow({
       ...size, minWidth: 400, minHeight: 520,
-      show: false, frame: false, backgroundColor: '#0c1719', title: 'Shellby', icon: d.ICON, webPreferences: d.webPreferences,
+      ...frameOptions(d.config.get('panelZoom') || 1), show: false, backgroundColor: '#0c1719', title: 'Shellby', icon: d.ICON, webPreferences: d.webPreferences,
     });
     d.secureWindow(panel);
     attachContextMenu(panel, ipcMain); // checks the sender itself: only the panel picks from its menu
     panel.loadFile(path.join(d.RENDERER, 'panel', 'panel.html'));
-    panel.webContents.on('did-finish-load', () => panel.webContents.setZoomFactor(d.config.get('panelZoom') || 1)); // Ctrl+= / Ctrl+- (ipc/files.js)
+    panel.webContents.on('did-finish-load', () => zoomWindow(panel, d.config.get('panelZoom') || 1)); // Ctrl+= / Ctrl+- (ipc/files.js)
     panel.on('focus', reachedForShellby); // clicked into it yourself
-    panel.on('close', e => { if (!app.isQuitting) { e.preventDefault(); panel.hide(); } });
+    panel.on('close', e => { if (!app.isQuitting) { e.preventDefault(); putAway(panel); } });
     // The loops are stepped by a 12 fps timer (shared/framecap.js), and Chromium
     // slows a background window's timers to a crawl: behind another window the
     // spinners froze, which reads as a hung task. Unthrottled only while it's on
@@ -105,7 +106,7 @@ function wirePanel(d) {
   function resizedByYou(win) {
     const room = roomOf(win);
     if (Date.now() - room.at < ROOMY.settleMs) return false; // it was us, not you
-    if (win.isMaximized()) return false; // the size to come back to is the one before
+    if (fillsScreen(win)) return false; // the size to come back to is the one before
     if (room.grown) { room.grown = null; d.send(win, 'panel:roomy-lost'); }
     return true;
   }
@@ -114,6 +115,10 @@ function wirePanel(d) {
     if (!panel || panel.isDestroyed()) return { ok: false, roomy: false };
     const room = roomOf(panel);
     if (!on) {
+      if (room.grown && panel.isFullScreen()) { // it can't be resized there: after
+        panel.once('leave-full-screen', () => setPanelRoomy(false, panel));
+        return { ok: true, roomy: false };
+      }
       if (room.grown) {
         const { from, set } = room.grown;
         const c = panel.getBounds();
@@ -128,6 +133,7 @@ function wirePanel(d) {
       return { ok: true, roomy: false };
     }
     if (room.grown) return { ok: true, roomy: true };
+    if (fillsScreen(panel)) return { ok: true, roomy: false }; // all the room there is
     const b = panel.getBounds();
     const grown = grownBounds(b, screen.getDisplayMatching(b).workArea);
     if (!grown) return { ok: true, roomy: false };
@@ -144,7 +150,7 @@ function wirePanel(d) {
   // Make room has nothing to put back: the map hears it's lost its room, as
   // when you resize it yourself.
   function fitPanel(want, panel = d.panel) {
-    if (!panel || panel.isDestroyed() || panel.isMaximized()) return { ok: false, grew: false };
+    if (!panel || panel.isDestroyed() || fillsScreen(panel)) return { ok: false, grew: false };
     const b = panel.getBounds();
     const w = { width: Math.max(b.width, Math.ceil(want.width)), height: Math.max(b.height, Math.ceil(want.height)) };
     const grown = grownBounds(b, screen.getDisplayMatching(b).workArea, w);
@@ -187,6 +193,7 @@ function wirePanel(d) {
       if (tabId) d.send(panel, 'tab:focus', tabId);
       return;
     }
+    stayUp(panel);
     if (!panel.isVisible() && !panel.isMaximized()) placePanel();
     if (panel.isMinimized()) panel.restore();
     panel.show();
@@ -212,7 +219,7 @@ function wirePanel(d) {
 
   function togglePanel() {
     reachedForShellby(); // the crab and the hotkey both land here
-    if (d.panel.isVisible() && d.panel.isFocused()) d.panel.hide();
+    if (d.panel.isVisible() && d.panel.isFocused()) putAway(d.panel);
     else showPanel();
   }
 

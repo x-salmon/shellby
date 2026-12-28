@@ -21,6 +21,7 @@ Windows-only piece was carried over, and what's still left.
 | Spaces | n/a | His windows are on every Space, but not over a fullscreen app's |
 | Shortcuts | Ctrl | Cmd: `shared/mac-ui.js` hands a Cmd press to the panel as its Ctrl one. Settings still store `Ctrl+…`, so your keys sync between the two |
 | Words | "this PC", "Windows" | Read as "this Mac", "macOS", "Open at login" in the panel's own text, never in the conversation |
+| Window buttons | Drawn in the title bar, on the right | The Mac's own, on the left (`window-frame.js`). Green is full screen, in a Space of its own; the panel comes out of it before it's hidden |
 | Menu bar, Dock | Tray only | An app menu (Edit is what makes Cmd+C work), the Dock icon opens the panel, `shellby://` links arrive as `open-url` |
 | Push-to-talk | System.Speech | `packaging/mac/ear`, a small Swift helper using Apple's recognizer, on the Mac only |
 | Now playing | Windows' media session | Music and Spotify, asked only while they're already open |

@@ -18,6 +18,7 @@ const { models } = require('../models');
 const processJob = require('../process-job');
 const snippets = require('../snippets');
 const { killTree } = require('../proc-tree');
+const { putAway } = require('../window-frame');
 
 /**
  * @param {import('../ipc-guard').GuardedIpc} ipcMain  main's, behind ipc-guard.js
@@ -45,13 +46,14 @@ function registerPanelIpc(ipcMain, d) {
 
   // ---- panel lifecycle
   // A conversation's own window isn't put away, so it's minimized.
-  ipcMain.on('panel:hide', e => { const own = d.popoutWindow?.(e.sender); if (own) own.minimize(); else d.panel.hide(); });
+  ipcMain.on('panel:hide', e => { const own = d.popoutWindow?.(e.sender); if (own) putAway(own, () => own.minimize()); else putAway(d.panel); });
   // These two come from the panel or a popped-out conversation (wiring/popouts.js): they act on whichever asked.
-  ipcMain.on('panel:minimize', e => BrowserWindow.fromWebContents(e.sender)?.minimize());
+  ipcMain.on('panel:minimize', e => { const win = BrowserWindow.fromWebContents(e.sender); if (win) putAway(win, () => win.minimize()); });
   ipcMain.on('window:maximize', e => {
     const win = BrowserWindow.fromWebContents(e.sender);
     if (!win || win === d.critter) return;
-    if (win.isMaximized()) win.unmaximize(); else win.maximize();
+    if (win.isFullScreen()) win.setFullScreen(false);
+    else if (win.isMaximized()) win.unmaximize(); else win.maximize();
   });
   // Put away and grown, the panel said nothing would be lost: it's loaded again (panel-tidy.js).
   ipcMain.on('panel:tidy', e => { d.panelTidy?.agreed(e.sender); });
