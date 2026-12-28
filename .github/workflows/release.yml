@@ -63,7 +63,7 @@ jobs:
         run: |
           gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || \
             gh release create "$GITHUB_REF_NAME" --draft --title "Shellby ${GITHUB_REF_NAME#v}" --notes-file .github/release-notes.md
-      - name: Build and upload
+      - name: Build
         shell: bash
         run: |
           args=()
@@ -76,14 +76,19 @@ jobs:
             # Never identity=null: macOS calls that download damaged, with no Open Anyway.
             args=(-c.mac.identity=- -c.mac.hardenedRuntime=false)
           fi
-          npx electron-builder --mac --publish always "${args[@]}"
-      # A broken signature fails this job, and the release job needs it to publish.
+          npx electron-builder --mac --publish never "${args[@]}"
+      # Before the upload: Windows is published even when this job fails, along with
+      # whatever is on the draft by then.
       - name: Check the signatures
         shell: bash
         run: |
           for app in dist/mac-arm64/Shellby.app dist/mac/Shellby.app; do
             codesign --verify --deep --strict --verbose=2 "$app"
           done
+      - name: Upload the Mac files
+        shell: bash
+        run: |
+          gh release upload "$GITHUB_REF_NAME" --clobber "dist/Shellby-${GITHUB_REF_NAME#v}"-* dist/latest-mac.yml
       - name: Upload Mac checksums
         shell: bash
         run: |

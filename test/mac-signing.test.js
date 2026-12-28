@@ -17,3 +17,11 @@ for (const name of ['ci.yml', 'release.yml']) {
     assert.match(yml, /codesign --verify --deep --strict/);
   });
 }
+
+test('the release checks the Mac signatures before any Mac file is on the draft', () => {
+  const yml = fs.readFileSync(path.join(__dirname, '..', '.github', 'workflows', 'release.yml'), 'utf8');
+  assert.match(yml, /electron-builder --mac --publish never/, 'the build itself uploads nothing');
+  const check = yml.indexOf('codesign --verify');
+  const upload = yml.indexOf('dist/latest-mac.yml');
+  assert.ok(check > 0 && upload > check, 'Windows is published even when the Mac job fails, with what is on the draft');
+});
