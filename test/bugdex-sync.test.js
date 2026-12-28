@@ -57,7 +57,7 @@ test('a catch counts toward the Bugdex trophies and the week in review', () => {
   const stats = [];
   const week = [];
   const d = {
-    CAPTURE: false, SNAPSHOT_WAIT_MS: 2000,
+    CAPTURE: false, SNAPSHOT_WAIT_MS: 10000,
     config: { get: k => data[k], set: patch => Object.assign(data, patch) },
     log: { info() {}, warn() {}, error() {} },
     send() {},

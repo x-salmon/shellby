@@ -9,7 +9,7 @@ function fakeMain(config = {}) {
   const errors = [];
   const sent = [];
   const d = {
-    CAPTURE: false, SNAPSHOT_WAIT_MS: 2000,
+    CAPTURE: false, SNAPSHOT_WAIT_MS: 10000,
     config: { get: k => data[k], set: patch => Object.assign(data, patch) },
     log: { info() {}, warn() {}, error: (...a) => errors.push(a) },
     send: (_w, channel, payload) => sent.push({ channel, payload }),
@@ -208,7 +208,7 @@ test('a narrow test run failing is caught by the whole suite passing on fixed co
     assert.deepEqual(caughtIds(data), ['red-snapper']);
     assert.equal(data.bugdex.open.length, 0);
     assert.deepEqual(errors, []);
-  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+  } finally { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); }
 });
 
 test('a whole suite failing is never caught by a narrower run passing', async () => {
@@ -222,7 +222,7 @@ test('a whole suite failing is never caught by a narrower run passing', async ()
     await run(b, dir, 'node --test test/cart.test.js', NODE_GREEN, false);
     assert.deepEqual(caughtIds(data), []);
     assert.equal(data.bugdex.open.length, 1);
-  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+  } finally { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); }
 });
 
 test('a script failing is caught by the same script passing with other arguments', async () => {
@@ -235,7 +235,7 @@ test('a script failing is caught by the same script passing with other arguments
     fs.writeFileSync(path.join(dir, 'src', 'cart.js'), 'module.exports = (a = 0, b = 0) => a + b;\n');
     await run(b, dir, 'node src/cart.js', 'ok\n', false);
     assert.deepEqual(caughtIds(data), ['nullfish']);
-  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+  } finally { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); }
 });
 
 test('scratch code failing is never spotted', async () => {
@@ -247,7 +247,7 @@ test('scratch code failing is never spotted', async () => {
     await run(b, dir, 'python -c "import nope"', "ModuleNotFoundError: No module named 'nope'\n", true);
     assert.equal(data.bugdex?.open?.length || 0, 0);
     assert.deepEqual(Object.keys(data.bugdex?.species || {}), []);
-  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+  } finally { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); }
 });
 
 test('the same code passing lets the bug go instead of leaving it on the loose', async () => {
@@ -260,7 +260,7 @@ test('the same code passing lets the bug go instead of leaving it on the loose',
     await run(b, dir, 'npm test', NODE_GREEN, false);
     assert.deepEqual(caughtIds(data), [], 'a pass on unchanged code is never a catch');
     assert.equal(data.bugdex.open.length, 0);
-  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+  } finally { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); }
 });
 
 test('closing a conversation lets the bugs it spotted go, and only those', async () => {
