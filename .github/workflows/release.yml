@@ -22,8 +22,8 @@ jobs:
   # never goes out without its Mac files.
   #
   # Signed and notarized when the Apple secrets are set (docs/SIGNING.md);
-  # otherwise unsigned, with a warning, and macOS asks people to allow it in
-  # System Settings the first time.
+  # otherwise ad-hoc signed, with a warning, and macOS asks people to allow it
+  # in System Settings the first time.
   mac:
     runs-on: macos-latest
     permissions:
@@ -71,11 +71,19 @@ jobs:
             echo "Signing and notarizing with the Developer ID certificate"
             args=(-c.mac.notarize=true)
           else
-            echo "::warning::No Apple Developer ID configured; the Mac build is unsigned (see docs/SIGNING.md)."
+            echo "::warning::No Apple Developer ID configured; the Mac build is only ad-hoc signed (see docs/SIGNING.md)."
             export CSC_IDENTITY_AUTO_DISCOVERY=false
-            args=(-c.mac.identity=null)
+            # Never identity=null: macOS calls that download damaged, with no Open Anyway.
+            args=(-c.mac.identity=- -c.mac.hardenedRuntime=false)
           fi
           npx electron-builder --mac --publish always "${args[@]}"
+      # A broken signature fails this job, and the release job needs it to publish.
+      - name: Check the signatures
+        shell: bash
+        run: |
+          for app in dist/mac-arm64/Shellby.app dist/mac/Shellby.app; do
+            codesign --verify --deep --strict --verbose=2 "$app"
+          done
       - name: Upload Mac checksums
         shell: bash
         run: |

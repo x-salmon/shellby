@@ -48,10 +48,13 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: bash packaging/mac/build-ear.sh
-      # --dir: the .app alone, no DMG. Unsigned: CI has no Apple identity.
-      - run: npx electron-builder --mac dir --arm64 -c.mac.identity=null
+      # --dir: the .app alone, no DMG. Ad-hoc signed, as a release without an
+      # Apple identity is.
+      - run: npx electron-builder --mac dir --arm64 -c.mac.identity=- -c.mac.hardenedRuntime=false
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      # Starting it here can't catch a bad signature: only a download is held to it.
+      - run: codesign --verify --deep --strict --verbose=2 dist/mac-arm64/Shellby.app
       # The packaged app starts, and his main process gets as far as the log line.
       - name: The packaged app starts
         run: node scripts/smoke.js dist/mac-arm64/Shellby.app
