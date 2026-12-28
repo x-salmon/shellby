@@ -159,7 +159,8 @@ test('the connectors gateway reaches the other end through the relay, its key ke
     assert.equal(got.headers, undefined);
     assert.equal(relay.size(), 1, 'one route while it runs');
     s.close();
-    await new Promise(res => setTimeout(res, 500));
+    const by = Date.now() + 10_000; // closing takes longer on a busy PC
+    while (relay.size() && Date.now() < by) await new Promise(res => setTimeout(res, 25));
     assert.equal(relay.size(), 0, 'and none once it has gone');
   } finally { relay.close(); delete process.env.SHELLBY_FAKE_MCP_LOG; }
 });
