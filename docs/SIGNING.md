@@ -134,7 +134,8 @@ UAC "Unknown publisher" line.
 A Mac build that isn't signed and notarized opens only after you allow it in
 System Settings › Privacy & Security, and macOS won't install its updates. The
 release's `mac` job signs and notarizes when these repository secrets are set,
-and builds unsigned with a warning otherwise:
+and ad-hoc signs with a warning otherwise (never `identity=null`: macOS calls that
+download damaged and offers no Open Anyway):
 
 | Secret | What it is |
 |---|---|

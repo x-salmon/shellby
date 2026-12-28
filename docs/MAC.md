@@ -48,8 +48,10 @@ On a Mac with Xcode's command line tools:
 ```bash
 npm ci
 bash packaging/mac/build-ear.sh       # the dictation helper, both architectures
-npx electron-builder --mac dir        # Shellby.app in dist/, unsigned
-npm run dist:mac                      # both, then a DMG and zip for each architecture
+# Shellby.app in dist/, ad-hoc signed (no Apple certificate needed)
+npx electron-builder --mac dir -c.mac.identity=- -c.mac.hardenedRuntime=false
+# both, then a DMG and zip for each architecture
+npm run dist:mac -- -c.mac.identity=- -c.mac.hardenedRuntime=false
 ```
 
 `npm test` runs on a Mac as it does on Windows. The checks that need a real Mac
