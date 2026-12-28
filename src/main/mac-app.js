@@ -45,7 +45,7 @@ function menuTemplate(act) {
     {
       label: 'Window',
       submenu: [
-        { role: 'minimize' }, { role: 'zoom' }, { type: 'separator' },
+        { role: 'minimize' }, { role: 'zoom' }, { role: 'togglefullscreen' }, { type: 'separator' },
         { label: 'Show Shellby', click: act.showPanel },
         { role: 'front' },
       ],

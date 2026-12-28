@@ -28,6 +28,17 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     ws.onmessage = e => { const m = JSON.parse(e.data); p.get(m.id)?.(m); };
     const ev = expr => new Promise(r => { const i = ++id; p.set(i, m => r(m.result?.result?.value)); ws.send(JSON.stringify({ id: i, method: 'Runtime.evaluate', params: { expression: expr, returnByValue: true } })); });
     await panelBooted(ev);
+    // A Mac's own window buttons end 69 px in (main/window-frame.js), whatever the zoom.
+    // Coming out of full screen the page is resized while outerWidth still says the
+    // screen's, which once read as a zoom of 3 and put him under them.
+    if (process.platform === 'darwin') {
+      await ev("Object.defineProperty(window, 'outerWidth', { value: 1512, configurable: true }); window.dispatchEvent(new Event('resize'))");
+      const left = await ev("document.getElementById('brandBtn').getBoundingClientRect().left * shellby.zoomFactor()");
+      await ev('delete window.outerWidth');
+      const clear = left >= 70;
+      if (!clear) fails++;
+      console.log(`Mac buttons  ${clear ? 'ok' : `COVERED (the logo starts at ${Math.round(left)}px)`}`);
+    }
     await ev("SB.setView('chat')");
     for (const width of [400, 420, 440, 460, 494]) {
       const row = [];

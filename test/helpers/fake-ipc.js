@@ -45,6 +45,7 @@ class FakeBrowserWindow extends EventEmitter {
   isVisible() { return this.visible; }
   isDestroyed() { return this.destroyed; }
   isMaximized() { return !!this.maximized; }
+  isFullScreen() { return !!this.fullScreen; }
   isMinimized() { return !!this.minimized; }
   restore() { this.minimized = false; }
   show() { this.visible = true; }

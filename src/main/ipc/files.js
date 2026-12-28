@@ -7,6 +7,7 @@ const { openSafe } = require('../safe-open');
 const fs = require('fs');
 const path = require('path');
 const links = require('../filelinks');
+const { zoomWindow } = require('../window-frame');
 
 const ZOOM_STEPS = [0.8, 0.9, 1, 1.1, 1.25, 1.4, 1.5];
 // VS Code and friends register a URL scheme when they install.
@@ -52,7 +53,7 @@ function registerFilesIpc(ipcMain, d) {
     const now = e.sender.getZoomFactor();
     const at = ZOOM_STEPS.reduce((best, z, i) => (Math.abs(z - now) < Math.abs(ZOOM_STEPS[best] - now) ? i : best), 0);
     const next = step === 0 ? 1 : ZOOM_STEPS[Math.max(0, Math.min(ZOOM_STEPS.length - 1, at + Math.sign(Number(step) || 0)))];
-    for (const win of d.everyWindow?.() || [d.panel]) win.webContents.setZoomFactor(next);
+    for (const win of d.everyWindow?.() || [d.panel]) zoomWindow(win, next);
     e.sender.setZoomFactor(next);
     d.config.set({ panelZoom: next });
     return next;

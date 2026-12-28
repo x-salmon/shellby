@@ -88,14 +88,15 @@
         <i class="dot-badge" id="updateDot" hidden></i>
         <svg viewBox="0 0 16 16"><path d="M6.56 1.76A6.4 6.4 0 0 1 9.44 1.76L9.8 3.55A4.8 4.8 0 0 1 10.96 4.22L12.68 3.64A6.4 6.4 0 0 1 14.12 6.13L12.75 7.33A4.8 4.8 0 0 1 12.75 8.67L14.12 9.87A6.4 6.4 0 0 1 12.68 12.36L10.96 11.78A4.8 4.8 0 0 1 9.8 12.45L9.44 14.24A6.4 6.4 0 0 1 6.56 14.24L6.2 12.45A4.8 4.8 0 0 1 5.04 11.78L3.32 12.36A6.4 6.4 0 0 1 1.88 9.87L3.25 8.67A4.8 4.8 0 0 1 3.25 7.33L1.88 6.13A6.4 6.4 0 0 1 3.32 3.64L5.04 4.22A4.8 4.8 0 0 1 6.2 3.55Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><circle cx="8" cy="8" r="1.9" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
       </button>
-      <span class="sep"></span>
-      <button type="button" id="minBtn" class="icon-btn" title="Minimize" aria-label="Minimize">
+      <!-- a Mac has its own three, on the left (main/window-frame.js) -->
+      <span class="sep not-mac"></span>
+      <button type="button" id="minBtn" class="icon-btn not-mac" title="Minimize" aria-label="Minimize">
         <svg viewBox="0 0 16 16"><path d="M4 8.5h8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
       </button>
-      <button type="button" id="maxBtn" class="icon-btn" title="Maximize or restore (double-click the title bar)" aria-label="Maximize or restore">
+      <button type="button" id="maxBtn" class="icon-btn not-mac" title="Maximize or restore (double-click the title bar)" aria-label="Maximize or restore">
         <svg viewBox="0 0 16 16"><rect x="3.5" y="3.5" width="9" height="9" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
       </button>
-      <button type="button" id="closeBtn" class="icon-btn close" title="Hide" aria-label="Hide">
+      <button type="button" id="closeBtn" class="icon-btn close not-mac" title="Hide" aria-label="Hide">
         <svg viewBox="0 0 16 16"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
       </button>
     </div>

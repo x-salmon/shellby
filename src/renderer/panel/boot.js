@@ -16,6 +16,13 @@
   $('minBtn').addEventListener('click', () => api.minimize());
   if (SB.solo) { $('closeBtn').title = 'Back into the panel'; $('closeBtn').setAttribute('aria-label', 'Back into the panel'); }
 
+  // The page's zoom, for the room a Mac's window buttons need (panel.css). Zooming resizes the page.
+  if (window.ShellbyMacUi?.isMac) {
+    const zoomed = () => document.body.style.setProperty('--panel-zoom', String(api.zoomFactor() || 1));
+    window.addEventListener('resize', zoomed);
+    zoomed();
+  }
+
   SB.renderCrabs = () => {
     for (const id of ['brandCrab', 'dockCrab']) $(id).replaceChildren(SB.sprite());
     // The welcome crab frames his whole outfit, shell topper too, so the box

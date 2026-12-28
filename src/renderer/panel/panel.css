@@ -62,6 +62,8 @@ code { font-family: var(--font-mono); font-size: var(--fs-12); font-stretch: 90%
   border-bottom: 1px solid var(--line-soft);
   min-width: 0; container-type: inline-size; container-name: titlebar;
 }
+/* Clear of a Mac's own window buttons, which stay their size when the page zooms (boot.js). */
+.mac .titlebar { padding-left: calc(78px / var(--panel-zoom, 1)); }
 .brand { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 0 1 auto; overflow: hidden; }
 .brand-crab { width: 33px; height: 20px; display: grid; place-items: end center; }
 .brand-crab svg { width: 33px; height: auto; }
