@@ -320,7 +320,8 @@ function registerPanelIpc(ipcMain, d) {
     const r = await dialog.showOpenDialog(fromWindow(d.panel), {
       title: 'Where is Claude Code?',
       defaultPath: d.claudePath() || path.join(os.homedir(), '.local', 'bin'),
-      properties: ['openFile'],
+      // ~/.local is hidden on a Mac and Linux: without this there's no picking it.
+      properties: process.platform === 'win32' ? ['openFile'] : ['openFile', 'showHiddenFiles'],
       // .exe only: a .cmd or .bat can't be started without a shell, which Shellby never uses.
       filters: process.platform === 'win32' ? [{ name: 'Claude Code', extensions: ['exe'] }, { name: 'Any file', extensions: ['*'] }] : [],
       buttonLabel: 'Use this',

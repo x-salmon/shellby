@@ -192,3 +192,11 @@ test('giving the room back says the size it went back to, so the page can wait f
   assert.deepEqual(setPanelRoomy(false), { ok: true, roomy: false, size: { width: 460, height: 700 } });
   assert.deepEqual(setPanelRoomy(false), { ok: true, roomy: false }, 'nothing to give back: no size to wait for');
 });
+
+test('finding Claude Code yourself shows hidden folders where ~/.local is one', async t => {
+  let asked;
+  t.mock.method(electron.dialog, 'showOpenDialog', async (_win, options) => { asked = options; return { canceled: true, filePaths: [] }; });
+  const { ipc } = bootstrapHarness({ panel: panelHarness().panel, claudePath: () => null });
+  await ipc.invoke('claude:locate');
+  assert.equal(asked.properties.includes('showHiddenFiles'), process.platform !== 'win32');
+});
