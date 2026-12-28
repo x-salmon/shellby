@@ -60,14 +60,17 @@
     box.append(h('div', { class: 'bl-head' }, h('p', { class: 'row-label', text: 'Next up' }), seg), body);
 
     let seq = 0;
-    const load = async fresh => {
+    const loadThis = async fresh => {
       const mine = ++seq;
       const r = await api.backlogView({ ...target, fresh }).catch(() => null);
       if (mine !== seq) return;
       if (r?.ok) views.set(key, r);
       draw(r);
     };
-    live.set(key, { box, load });
+    live.set(key, { box, load: loadThis });
+    // The page may have been drawn again since, with a card of its own: a menu left
+    // open on this one then refreshes the card you can see.
+    const load = fresh => (live.get(key)?.load || loadThis)(fresh);
     // Made once, so what you're typing and the focus survive a redraw.
     const adder = addBox();
     let formEl = null;

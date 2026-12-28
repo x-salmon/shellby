@@ -127,8 +127,15 @@ async function cdp(url) {
     check(await until(`${rowOf('Fix the flicker on the second monitor')}?.querySelector('.pj-h-acts .btn')?.textContent === 'Do this'`), 'and the row offers Do this again');
 
     // ---- tick one off from its menu
+    // Once the page has settled: a redraw still on its way from the steps above would
+    // refresh the list by itself, and hide a tick-off that doesn't.
+    await ev("window.__drawnAt = performance.now(); new MutationObserver(() => { window.__drawnAt = performance.now(); }).observe(document.getElementById('pjDetailScreen'), { childList: true, subtree: true })");
+    check(await until('performance.now() - window.__drawnAt > 3000', 30000), 'the page settles');
     await ev(`${rowOf('Write the release notes')}.querySelector('.bl-more').click()`);
     check(await until("!document.getElementById('blMenu').hidden"), '⋯ opens the item\'s menu');
+    // The page redrawn under the open menu, as when its project is read again: a new card takes the old one's place.
+    await ev(`document.querySelector('#pjDetailScreen .bl-card').replaceWith(SB.backlog.card({ root: ${JSON.stringify(repo)}, name: ${JSON.stringify(name)} }))`);
+    check(await until(`!!${rowOf('Write the release notes')}`), 'the page redraws while the menu is open');
     await ev("[...document.querySelectorAll('#blMenu .menu-item')].find(b => b.textContent.includes('Tick off')).click()");
     check(await until(`!${rowOf('Write the release notes')}`), `Tick off takes it off the list (${await ev("document.getElementById('toast').textContent")})`);
     check(/## Done\n- \[x\] Write the release notes \(\d{4}-\d\d-\d\d\)\n$/.test(tasksFile()), 'and under ## Done in the file, dated');
