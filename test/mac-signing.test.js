@@ -25,3 +25,9 @@ test('the release checks the Mac signatures before any Mac file is on the draft'
   const upload = yml.indexOf('dist/latest-mac.yml');
   assert.ok(check > 0 && upload > check, 'Windows is published even when the Mac job fails, with what is on the draft');
 });
+
+test('without a certificate, the release drops the empty secrets: electron-builder reads them as a file', () => {
+  const yml = fs.readFileSync(path.join(__dirname, '..', '.github', 'workflows', 'release.yml'), 'utf8');
+  const unset = yml.indexOf('unset CSC_LINK CSC_KEY_PASSWORD');
+  assert.ok(unset > 0 && unset < yml.indexOf('electron-builder --mac --publish never'));
+});

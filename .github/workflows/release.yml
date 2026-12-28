@@ -73,6 +73,9 @@ jobs:
           else
             echo "::warning::No Apple Developer ID configured; the Mac build is only ad-hoc signed (see docs/SIGNING.md)."
             export CSC_IDENTITY_AUTO_DISCOVERY=false
+            # A secret that isn't set arrives as '', which electron-builder reads as a
+            # certificate file (the project folder) and stops on: "not a file".
+            unset CSC_LINK CSC_KEY_PASSWORD
             # Never identity=null: macOS calls that download damaged, with no Open Anyway.
             args=(-c.mac.identity=- -c.mac.hardenedRuntime=false)
           fi
