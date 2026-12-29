@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.110.1: 0.110.0, delivered
+
+### Fixed
+- **A task you tick off leaves Next up straight away.** If the project's page redrew itself while the ⋯ menu was open, the task was ticked but stayed on the list. The same goes for the menu's other choices.
+
 ## 0.110.0: Shellby at home on a Mac
 
 ### New
