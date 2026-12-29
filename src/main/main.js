@@ -26,6 +26,7 @@ const crashReport = require('./crash-report');
 const { guardAllWebContents } = require('./web-guard');
 const { setOpenLog } = require('./safe-open');
 const { makeRevive } = require('./window-revive');
+const { skipCoreDumps } = require('./core-dumps');
 const { registerIpc } = require('./ipc');
 const { wireCrash } = require('./wiring/crash');
 const { wireProfile } = require('./wiring/profile');
@@ -338,6 +339,7 @@ process.on('unhandledRejection', reason => snag('unhandled rejection', reason in
 for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => app.quit());
 // Every page, however it was made: no pop-ups, navigation, redirects or webviews (web-guard.js).
 guardAllWebContents(app);
+skipCoreDumps(app);
 // Pages are served from shellby-page://<id>/ (pages/protocol.js); a scheme's privileges are set before ready.
 require('electron').protocol?.registerSchemesAsPrivileged([pagesProtocol.PRIVILEGES]);
 setOpenLog(log);
