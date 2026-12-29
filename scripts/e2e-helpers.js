@@ -176,6 +176,8 @@ function makeRepo(held) {
     check((await ev(`shellby.startBisect({ root: 'C:\\\\Windows', what: 'x' })`))?.ok === false, 'and a folder the page never listed');
     await ev("(el => { el.value = 'The README lost its run command'; el.dispatchEvent(new Event('input')); })(document.querySelector('#pjDetailScreen .pt-what'))");
     await ev("(el => { el.value = 'v1.0.0'; el.dispatchEvent(new Event('change')); })(document.querySelector('#pjDetailScreen .pt-form select'))");
+    // The new conversation on screen before its prompt arrives, as when the list of tabs lands first.
+    await ev("(ensure => { SB.ensureTab = s => { const isNew = !SB.state.tabs.has(s.id); const t = ensure(s); if (isNew) { SB.ensureTab = ensure; SB.activate(s.id); } return t; }; })(SB.ensureTab)");
     await click('#pjDetailScreen .pt-form button', 'Write the prompt');
     check(await until("SB.state.view === 'chat' && /git bisect/.test(document.getElementById('input').value)", 30000), 'the bisect prompt waits in the box');
     const bisect = await ev("({ text: document.getElementById('input').value, cwd: SB.activeTab().cwd, busy: !!SB.activeTab().busy })");

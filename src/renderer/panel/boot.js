@@ -72,7 +72,12 @@
     const tab = SB.ensureTab({ id: tabId, title: entry?.title || 'Routine', cwd: entry?.cwd, saved: true, routineId: entry?.routineId, busy, inTerminal: entry?.inTerminal || null });
     for (const item of items || []) tab.render(item, { replay: true });
     // A branch from before a message opens with it back in the box (branching.js).
-    if (draft) tab.draft = draft;
+    if (draft) {
+      tab.draft = draft;
+      // On screen already (the list of tabs can land first): the box is what's kept
+      // when it's shown again below, so the words go there too, before any you've typed.
+      if (tab.isActive) $('input').value = [draft, $('input').value].filter(Boolean).join('\n\n');
+    }
     for (const f of attachments) if (typeof f === 'string' && !tab.attachments.includes(f)) tab.attachments.push(f);
     tab.cancelOpenAsks?.();
     if (!background || !state.activeTab) SB.activate(tabId);
