@@ -201,7 +201,7 @@
     // given: pictures to start with (shared from another app), each sent as if picked.
     function photoButton(photos, strip, { given = [] } = {}) {
       const pick = h('input', { type: 'file', accept: 'image/*', class: 'visually-hidden', 'aria-hidden': 'true', tabindex: '-1' });
-      const draw = () => strip.replaceChildren(...photos.map((p, i) => h('span', { class: `photo${p.id ? '' : ' sending'}` },
+      const draw = () => strip.replaceChildren(...photos.filter(p => !p.going).map((p, i) => h('span', { class: `photo${p.id ? '' : ' sending'}` },
         h('img', { src: p.url, alt: `Picture ${i + 1}` }),
         h('button', { type: 'button', class: 'photo-x', 'aria-label': 'Take it out', text: '×', onclick: () => { URL.revokeObjectURL(p.url); photos.splice(photos.indexOf(p), 1); draw(); } }))));
       // The list outlives the screen (pocket-tab.js), so an upload that ends later draws where it's shown now.

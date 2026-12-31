@@ -25,6 +25,7 @@ const APP_MAX_OPEN = 10;
 const APP_STARTS_PER_HOUR = 30;
 // Autonomous only once it's been turned on at the desk, as for routines and held tasks.
 const AUTONOMOUS_OFF = 'Turn on Autonomous in Settings on your PC first.';
+const PHOTOS_GONE = 'The pictures didn’t last on your PC. Send it again and they go with it.';
 const KEY = /^[A-Za-z0-9_-]{8,64}$/;
 
 const ok = extra => ({ ok: true, ...extra });
@@ -153,7 +154,8 @@ function createPocketActions(d, { settings, save, devices, saveDevices, vapidKey
     const answer = start(body);
     if (key) sent.set(key, Promise.resolve(answer).then(r => {
       if (!r?.ok) sent.delete(key); // a no (busy, say) may be a yes later
-      else if (LASTING.includes(kind)) d.config.set({ pocketSent: [...savedSent().filter(e => e.key !== key), { key, answer: r }].slice(-SENT_MAX) });
+      // One still in the desk's queue isn't: closing Shellby empties that, and the phone's copy is all there is.
+      else if (LASTING.includes(kind) && !r.queued) d.config.set({ pocketSent: [...savedSent().filter(e => e.key !== key), { key, answer: r }].slice(-SENT_MAX) });
       return r;
     }));
     while (sent.size > SENT_MAX) sent.delete(sent.keys().next().value);
@@ -189,6 +191,7 @@ function createPocketActions(d, { settings, save, devices, saveDevices, vapidKey
     const title = pt.titleFor(prompt);
     // Pictures the phone sent first (POST /upload), each used once.
     const files = extra.takePhotos(photos);
+    if (Array.isArray(photos) && files.length < photos.length) return no(PHOTOS_GONE);
     // Its place is kept while the copy is made, so two at once can't both slip under the cap.
     starting++;
     let r;

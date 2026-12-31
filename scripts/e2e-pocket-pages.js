@@ -336,10 +336,27 @@ async function openPhone(url) {
       await wait(() => document.querySelector('.scroll.beach'));
       location.hash = tab;
       const kept = await wait(() => document.querySelector('.reply-box .photo:not(.sending)'));
+      // Sent with its answer lost: hidden while it goes, back after, and the same key the second time.
+      const real = window.fetch;
+      const keys = [];
+      let hidden = false;
+      window.fetch = async (url, o) => {
+        if (!String(url).endsWith('/reply')) return real(url, o);
+        keys.push(JSON.parse(o.body).key);
+        hidden = !document.querySelector('.reply-box .photo');
+        return new Response('', { status: 502 });
+      };
+      for (let n = 1; n <= 2; n++) {
+        document.querySelector('.reply .btn.go').click();
+        await wait(() => keys.length === n && document.querySelector('.reply-box .photo') && !document.querySelector('.reply .btn.go').disabled);
+      }
+      window.fetch = real;
+      const once = keys.length === 2 && keys[0] === keys[1];
+      dispatchEvent(new Event('online'));
       document.querySelector('.reply-box .photo-x')?.click();
-      return { sent, kept, gone: !document.querySelector('.reply-box .photo') };
+      return { sent, kept, hidden, once, keys: keys.length, gone: !document.querySelector('.reply-box .photo') };
     })()`);
-    check(picked?.sent && picked?.kept && picked?.gone, `a picture for the reply is still there after leaving, until it's taken out (${JSON.stringify(picked)})`);
+    check(picked?.sent && picked?.kept && picked?.hidden && picked?.once && picked?.gone, `a picture for the reply is still there after leaving, until it's taken out (${JSON.stringify(picked)})`);
     // His words wait while your thumb is on the conversation, and come once it lifts, even if what you touched has gone.
     const held = await phone.ev(`(async () => {
       const wait = ms => new Promise(r => setTimeout(r, ms));

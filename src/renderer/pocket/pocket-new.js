@@ -91,11 +91,11 @@
             const said = text.value.trim();
             if (!said) { text.focus(); toast('Say what you want done first.'); return; }
             if (!picked) { toast('Pick a project first.'); return; }
-            if (photos.some(p => !p.id)) { toast('A picture is still on its way. One moment.'); return; }
             if (when.value && photos.length) { toast('Pictures only go with a task that starts now.'); return; }
             if (when.value && model.value.startsWith(LOCAL)) { toast('A local model doesn’t use your plan, so it starts now. Leave When on Now.'); return; }
             const stale = await freshPhotos(photos);
             if (stale) { toast(stale, { tone: 'warn' }); return; }
+            if (photos.some(p => !p.id)) { toast('A picture is still on its way. One moment.'); return; }
             const body = { project: picked, text: said, key, mode: mode.value, ...modelBody(model.value), photos: photos.map(p => p.id), ...(when.value ? { when: when.value } : {}) };
             const r = await later.send('task', body, { label: L.promptChip(said), timeoutMs: 180000 });
             if (!r.ok) {

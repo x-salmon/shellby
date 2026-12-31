@@ -370,9 +370,9 @@ test('a task names only photos the phone sent, each used once', async () => {
   const w = await paired();
   try {
     const r = await w.d.pocket.onAction(w.device, 'task', { project: PROJECT, text: 'Fix this', photos: ['made-up'] });
-    assert.equal(r.ok, true);
-    const [, , , opts] = w.of('startTaskInCopy')[0];
-    assert.equal(opts.attachments, undefined);
+    // Never quietly without them: the phone sends them again.
+    assert.match(r.error, /didn’t last/);
+    assert.equal(w.of('startTaskInCopy').length, 0);
   } finally { stop(w); }
 });
 
@@ -804,6 +804,10 @@ test('a reply sent again with the same key (the outbox, after the PC woke) goes 
     // Shellby closed before the phone heard back: what's kept answers after a restart.
     const kept = w.d.config.get('pocketSent');
     assert.deepEqual(kept.map(e => e.key), ['reply-outbox1234']);
+    // One waiting in the desk's queue isn't kept: closing Shellby empties that queue.
+    t.session.busy = true;
+    assert.equal((await w.d.pocket.onAction(w.device, 'reply', { ...body, key: 'outbox9999' })).queued, true);
+    assert.equal(w.d.config.get('pocketSent').length, 1);
     const w2 = await paired({ tabs: [tabOf('t1')], config: { pocketSent: kept } });
     try {
       assert.deepEqual(await w2.d.pocket.onAction(w2.device, 'reply', body), a);

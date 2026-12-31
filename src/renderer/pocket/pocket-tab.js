@@ -205,6 +205,7 @@
 
     const saveDraft = (tabId, text) => N.store.set(DRAFTS_KEY, JSON.stringify(L.draftPut(drafts(), tabId, text)));
     const pictures = new Map(); // tabId -> pictures picked for a reply and not sent yet, kept while the app is open
+    const tried = new Map(); // tabId -> { text, pics, key }: a reply with pictures whose answer never came, sent again under the same key
     const onItsWay = new Map(); // tabId -> a reply still being sent: a box opened meanwhile doesn't offer it again
     /** @type {{ tabId: string, input: HTMLTextAreaElement, fit: () => void } | null} */
     let box = null; // the reply box on the screen now
@@ -238,16 +239,26 @@
         run: async () => {
           const typed = input.value;
           const text = typed.trim();
-          if (!text && !photos.length) return;
-          if (photos.some(p => !p.id)) { toast('A picture is still on its way. One moment.'); return; }
-          if (!live() && photos.length) { toast('Pictures go once your PC answers. Send the words now, or wait.', { tone: 'warn' }); return; }
-          const going = [...photos];
+          // Not the ones a reply is taking now: you may have left and come back meanwhile.
+          const going = photos.filter(p => !p.going);
+          if (!text && !going.length) return;
+          if (going.some(p => !p.id)) { toast('A picture is still on its way. One moment.'); return; }
+          if (!live() && going.length) { toast('Pictures go once your PC answers. Send the words now, or wait.', { tone: 'warn' }); return; }
+          const last = tried.get(tabId);
+          const key = last && last.text === text && last.pics.length === going.length && last.pics.every(p => going.includes(p)) ? last.key : L.newKey();
+          for (const p of going) p.going = true;
+          photos.draw();
           onItsWay.set(tabId, typed);
           let r;
           try {
             const stale = await freshPhotos(going);
-            r = stale ? { ok: false, error: stale } : await later.send('reply', { tabId, text, mode: mode.value, photos: going.map(p => p.id) }, { label: `${tabOf(tabId)?.title || 'A conversation'}: ${L.promptChip(text)}` });
-          } finally { onItsWay.delete(tabId); }
+            r = stale ? { ok: false, error: stale } : await later.send('reply', { key, tabId, text, mode: mode.value, photos: going.map(p => p.id) }, { label: `${tabOf(tabId)?.title || 'A conversation'}: ${L.promptChip(text)}` });
+          } finally {
+            onItsWay.delete(tabId);
+            for (const p of going) p.going = false;
+            photos.draw();
+          }
+          if (!r.ok && going.length) tried.set(tabId, { text, pics: going, key }); else tried.delete(tabId);
           // The PC used up the pictures it was named, whatever it said: they go to it again next time.
           if (!r.ok) for (const p of going) p.at = 0;
           // You left and came back while it was going, and it didn't go: into the box you have now.
