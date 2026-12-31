@@ -291,6 +291,19 @@ async function openPhone(url) {
     const askTab = () => firstSeen(/^Print queue: Why do these fail/);
     check(await untilTrue(() => askTab()?.fromPhone && askTab()?.mode === 'plan'), `Ask Claude starts a phone task in Plan (${askTab()?.mode})`);
     check(await untilTrue(() => phone.ev("location.hash.startsWith('#/tab/')")), 'and the phone opens the conversation');
+    // What he's doing now is one unbroken line: a long one is cut short, never widening the foot past the phone.
+    check(await untilTrue(() => phone.ev("!!document.querySelector('.foot .reply .btn.go')")), 'with the reply box under it');
+    const reach = await phone.ev(`(() => {
+      const row = document.createElement('div');
+      row.className = 'foot-row';
+      row.innerHTML = '<div class="working-line"><span class="doing"></span></div><button class="btn">Stop</button>';
+      row.querySelector('.doing').textContent = 'Judge the sounds against the motion and fix what is off. '.repeat(4);
+      document.querySelector('.foot-parts').append(row);
+      const right = Math.max(...[row.querySelector('.btn'), document.querySelector('.foot .reply .btn.go')].map(b => b.getBoundingClientRect().right));
+      row.remove();
+      return { right, width: innerWidth };
+    })()`);
+    check(reach?.right <= reach?.width, `Send and Stop stay on the screen beside a long line (${Math.round(reach?.right)} of ${reach?.width}px)`);
     // Over the API, the page asking again at once: refused (one ask a page every 30 s), and nothing starts.
     const tabsBefore = await ev('SB.state.tabs.size');
     const again = await call('ask', ['Summarise the failed prints', { mode: 'autonomous' }]);

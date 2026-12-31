@@ -397,6 +397,9 @@ body.sheet-open .fab { opacity: 0; pointer-events: none; }
 .changes-files li .mono { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .changes .btn { justify-self: start; min-height: 38px; font-size: 0.875rem; }
 
+/* Each of these stacks is one column no wider than the phone: an auto column grows
+   to its longest unbroken line (what he is doing now) and takes Send off the screen. */
+.foot, .foot-parts, .reply-box, .changes, .changes-files, .crew { grid-template-columns: minmax(0, 1fr); }
 .foot {
   flex: none; display: grid; gap: 10px;
   padding: 10px max(var(--gutter), var(--safe-r)) calc(10px + var(--safe-b)) max(var(--gutter), var(--safe-l));
