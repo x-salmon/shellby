@@ -229,9 +229,7 @@
   }
 
   $('autonomousYes').addEventListener('click', async () => {
-    const r = await api.setSettings({ autonomousAcknowledged: true, mode: 'autonomous' });
-    state.settings = r.settings;
-    SB.applyMode(state.settings.mode);
+    await SB.saveMode('autonomous', { autonomousAcknowledged: true });
     renderSettings();
     SB.toast(state.settings.mode === 'autonomous' ? 'Autonomous mode on. Be careful out there.' : 'Autonomous mode stays off.');
   });
@@ -241,7 +239,7 @@
     const was = SB.modeNow?.();
     state.settings = s;
     if (SB.modeNow?.() !== was) SB.applyCrabOnly(); // Work mode, or just the crab, from another window
-    SB.applyMode(s.mode);
+    SB.syncMode();
     SB.syncJustSaw?.();
     SB.refreshUsage?.(); // a computer checked again may now be on another account
     if (state.view === 'settings') renderSettings();

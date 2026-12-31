@@ -235,7 +235,7 @@
     SB.renderUpdates(); // an update downloaded before this window opened is waiting on the gear
     SB.loadEditors(); // what file links open in (Settings → Editor, the palette)
     $('settingsFolder').textContent = SB.remotePlace(b.cwd) || b.cwd;
-    SB.applyMode(state.settings.mode);
+    SB.syncMode();
     SB.syncJustSaw?.();
     SB.applyEffort?.();
     SB.applyCrabOnly();

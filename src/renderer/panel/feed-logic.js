@@ -14,6 +14,12 @@
   const movedAside = item => item.left ? `. Your checkout was on ${item.left}, already all in ${item.base}, so it's on ${item.base} now`
     : item.stuck ? `. ${item.stuck}` : '';
 
+  // The mode the phone started it in. Marks from before this was kept don't say.
+  const PHONE_MODE = {
+    ask: ', in Ask first: he asks before he changes anything',
+    smart: ', in Smart', acceptEdits: ', in Auto-edit', plan: ', in Plan only', autonomous: ', in Autonomous',
+  };
+
   function markFor(item, compact) {
     switch (item.kind) {
       case 'wt-in':
@@ -23,7 +29,7 @@
       case 'moved':
         return { icon: '⑂', text: `Moved into its own copy before changing anything: branch ${item.branch} (from ${item.base})${movedAside(item)}` };
       case 'phone':
-        return { icon: '📱', text: 'Started from your phone, in Ask first: he asks before he changes anything' };
+        return { icon: '📱', text: `Started from your phone${PHONE_MODE[item.mode] || ''}` };
       case 'home':
         return { icon: '↩', text: `Brought home: ${commits(item.commits)} merged into ${item.base}` };
       case 'home-wait':
@@ -90,11 +96,6 @@
     const parts = denials.slice(0, MAX_DENIALS_SHOWN).map(d => (d.summary ? `${d.toolName} (${d.summary})` : d.toolName));
     return `That was blocked: ${parts.join(', ')}. Try it again.`;
   }
-
-  // Try again presses itself after this long unless you hold it (hover, focus) or say Cancel.
-  const RETRY_COUNTDOWN_MS = 10000;
-  // The seconds on its countdown: 10 down to 1, then 0 when it's time.
-  const countdownSecs = leftMs => (leftMs > 0 ? Math.ceil(leftMs / 1000) : 0);
 
   // ---- which deny rule blocked a denial (Claude Code's permission rule syntax)
 
@@ -596,7 +597,7 @@
 
   const api = {
     contextSegments, insightsReportIn, subtaskPrompt,
-    files, storySteps, markFor, compactingLine, retryLine, hookLine, denialsLine, retryPrompt, RETRY_COUNTDOWN_MS, countdownSecs, blockingRule, trimmedLine, shellName, branchedFrom, branchedOffWhere, compareHead, whoWord, tryLine, combinePrompt, suggestionLabel, modeAfterPlan, planNotesMessage,
+    files, storySteps, markFor, compactingLine, retryLine, hookLine, denialsLine, retryPrompt, blockingRule, trimmedLine, shellName, branchedFrom, branchedOffWhere, compareHead, whoWord, tryLine, combinePrompt, suggestionLabel, modeAfterPlan, planNotesMessage,
     decisionVerdict, questionVerdict, resultLabel, sounding, soundingBar, refusalLike, refusalOf, diffRows, laneMeta, laneCostTitle, laneFirstLine, laneIsolationText, laneIsolationTitle,
     cutOffLine, cutOffToast, CARRY_ON, quizWorthy, quizResult, QUIZ_MIN_LINES,
   };

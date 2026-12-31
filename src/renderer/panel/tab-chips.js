@@ -16,6 +16,23 @@
     $('modeHint').classList.toggle('danger', mode === 'autonomous');
   };
 
+  // The chip says what the conversation you're in runs in: its own mode, which a
+  // reply from the phone can leave different from the one in Settings.
+  SB.syncMode = () => SB.applyMode(SB.activeTab()?.mode || state.settings.mode);
+
+  // Saves a picked mode. The conversation in front of you takes it too, even one
+  // that was keeping its own (modeTab: main's ipc/settings.js). A no in the
+  // confirm window leaves both as they were.
+  SB.saveMode = async (mode, extra = {}) => {
+    const tab = SB.activeTab();
+    const r = await api.setSettings({ ...extra, mode, ...(tab ? { modeTab: tab.id } : {}) });
+    state.settings = r.settings;
+    const took = state.settings.mode === mode;
+    if (tab && took) tab.mode = mode; // main's next summary says the same
+    SB.syncMode();
+    return took;
+  };
+
   SB.chooseMode = async (mode, { quiet = false } = {}) => {
     if (mode === 'autonomous' && !state.settings.autonomousAcknowledged) {
       SB.setView('settings');
@@ -24,9 +41,7 @@
       $('autonomousConfirm').scrollIntoView({ behavior: 'smooth', block: 'center' });
       return;
     }
-    const r = await api.setSettings({ mode });
-    state.settings = r.settings;
-    SB.applyMode(state.settings.mode);
+    await SB.saveMode(mode);
     if (state.view === 'settings') SB.views.settings.render();
     if (!quiet) SB.toast(`Mode: ${SB.MODES.find(x => x.id === state.settings.mode).title} (all open conversations)`);
   };
@@ -42,8 +57,8 @@
   };
 
   $('modeChip').addEventListener('click', () => SB.openMenu($('modeMenu'), $('modeChip'), () => SB.MODES.map(m =>
-    h('button', { class: 'menu-item', role: 'menuitemradio', 'aria-checked': String(state.settings.mode === m.id), onclick: () => { SB.closeMenus(); SB.chooseMode(m.id); } },
-      h('span', { class: 'mi-check', text: state.settings.mode === m.id ? '●' : '' }),
+    h('button', { class: 'menu-item', role: 'menuitemradio', 'aria-checked': String(document.body.dataset.mode === m.id), onclick: () => { SB.closeMenus(); SB.chooseMode(m.id); } },
+      h('span', { class: 'mi-check', text: document.body.dataset.mode === m.id ? '●' : '' }),
       h('span', {}, h('div', { class: 'mi-title', text: m.title }), h('div', { class: 'mi-sub', text: m.sub }))))));
 
   // ------------------------------------------------------------ folder chip

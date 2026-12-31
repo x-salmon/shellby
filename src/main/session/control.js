@@ -204,7 +204,7 @@ const control = {
     // Engineer mode's gate goes first, and a gate that fails holds the step back (engineer.js gateFailed).
     if (this.gate) {
       try { response = this.gate(input || {}); } catch { response = gateFailed(); }
-      // Claude already has the gate's reason; Try again (which presses itself) would only be refused again.
+      // Claude already has the gate's reason; Try again would only be refused again.
       if (response && typeof input?.tool_use_id === 'string') this.denied.add(input.tool_use_id);
     }
     if (!response) {

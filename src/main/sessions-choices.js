@@ -34,6 +34,14 @@ const choices = {
 
   setMode(mode) {
     for (const tab of this.tabs.values()) if (!tab.pinnedMode) tab.session.setMode(mode);
+    this.changed(); // the mode chip
+  },
+
+  // You picked a mode at the desk with this conversation in front of you: it
+  // takes it, whatever mode a reply from the phone (or a note) had kept it in.
+  liftMode(tabId) {
+    const tab = this.tabs.get(tabId);
+    if (tab) this.followMode(tab);
   },
 
   // A note's Ask or Plan (ipc/notes.js) keeps the mode it opened in only to

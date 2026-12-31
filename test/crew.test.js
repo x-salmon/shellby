@@ -383,6 +383,27 @@ test('SessionManager enforces the tab limit and pins routine modes', () => {
   mgr.closeAll();
 });
 
+test('a mode picked at the desk reaches the conversation in front of you, though a phone reply had pinned it', () => {
+  const mgr = new SessionManager({ getExe: () => process.execPath, argsPrefix: [FAKE], history: new History(tmp()), getMode: () => 'autonomous', getModel: () => '' });
+  try {
+    const front = mgr.open({ tabId: 'front', cwd: os.tmpdir() });
+    const other = mgr.open({ tabId: 'other', cwd: os.tmpdir() });
+    for (const tab of [front, other]) { tab.session.setMode('ask'); tab.pinnedMode = true; } // as pocket/talk.js reply does
+    const modeOf = id => mgr.summary.find(t => t.id === id).mode;
+    assert.equal(modeOf('front'), 'ask', 'the chip can say what it really runs in');
+
+    mgr.liftMode('front');
+    mgr.setMode('autonomous');
+
+    assert.equal(modeOf('front'), 'autonomous');
+    assert.equal(modeOf('other'), 'ask', 'one you are not looking at keeps the mode it was given');
+    mgr.setMode('smart');
+    assert.equal(modeOf('front'), 'smart', 'and it follows you from then on');
+  } finally {
+    mgr.closeAll();
+  }
+});
+
 test("a note's Ask starts in Ask first, then follows your mode once its answer is in", async () => {
   let mode = 'autonomous';
   const mgr = new SessionManager({ getExe: () => process.execPath, argsPrefix: [FAKE], history: new History(tmp()), getMode: () => mode, getModel: () => '' });

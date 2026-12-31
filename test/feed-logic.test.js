@@ -16,6 +16,8 @@ test('markFor words the notes Shellby leaves in a feed, with their glyphs', () =
   assert.equal(F.markFor({ kind: 'home', commits: 1, base: 'main' }, compact).text, 'Brought home: 1 commit merged into main');
   assert.equal(F.markFor({ kind: 'home', commits: 3, base: 'dev' }, compact).text, 'Brought home: 3 commits merged into dev');
   assert.equal(F.markFor({ kind: 'phone' }, compact).icon, '📱');
+  assert.match(F.markFor({ kind: 'phone', mode: 'ask' }, compact).text, /in Ask first/);
+  assert.match(F.markFor({ kind: 'phone', mode: 'autonomous' }, compact).text, /in Autonomous$/);
   assert.equal(F.markFor({ kind: 'fresh' }, compact).icon, '↻');
   assert.match(F.markFor({ kind: 'cleared' }, compact).text, /^Cleared\. .*\/export/);
 });
@@ -324,16 +326,6 @@ test('the hook line names the hook, and the denials line each refused tool once,
     'Claude was blocked from: Bash (rm -rf dist), Edit');
   const many = Array.from({ length: 7 }, (_, i) => ({ toolName: `Tool${i}`, toolUseId: `tu_${i}`, summary: '' }));
   assert.equal(F.denialsLine(many), 'Claude was blocked from: Tool0, Tool1, Tool2, Tool3, Tool4 and 2 more');
-});
-
-test('try again counts down whole seconds from ten, and reaches zero only when time is up', () => {
-  assert.equal(F.RETRY_COUNTDOWN_MS, 10000);
-  assert.equal(F.countdownSecs(F.RETRY_COUNTDOWN_MS), 10);
-  assert.equal(F.countdownSecs(9001), 10, 'part of a second still shows as that second');
-  assert.equal(F.countdownSecs(9000), 9);
-  assert.equal(F.countdownSecs(1), 1);
-  assert.equal(F.countdownSecs(0), 0);
-  assert.equal(F.countdownSecs(-250), 0, 'a late tick never goes negative');
 });
 
 test('try again asks Claude to retry what was blocked', () => {

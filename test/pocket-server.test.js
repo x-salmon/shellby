@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const http = require('http');
 const path = require('path');
-const { PocketServer, routeTable, API, MAX_PER_DEVICE } = require('../src/main/pocket/server');
+const { ACTIONS, PocketServer, routeTable, API, MAX_PER_DEVICE } = require('../src/main/pocket/server');
 
 const ROOT = path.join(__dirname, '..');
 const SRC = path.join(ROOT, 'src');
@@ -402,5 +402,23 @@ test('pairing tries from this PC do not use up a phone\'s', async () => {
     assert.equal((await request(port, { method: 'POST', url: `${API}/pair`, body: { code: 'NOPE' } })).status, 429);
     const phone = await request(port, { method: 'POST', url: `${API}/pair`, headers: { Host: DNS, 'Tailscale-User-Login': 'me@example.com' }, body: { code: 'GOODCODE' } });
     assert.equal(phone.json.ok, true);
+  } finally { server.stop(); }
+});
+
+test('every action the phone app sends has a way in through the server', async () => {
+  const dir = path.join(__dirname, '..', 'src', 'renderer', 'pocket');
+  const sent = new Set(fs.readdirSync(dir).filter(f => f.endsWith('.js'))
+    .flatMap(f => [...fs.readFileSync(path.join(dir, f), 'utf8').matchAll(/\bact\('([a-z-]+)'/g)].map(m => m[1])));
+  assert.ok(sent.has('answer') && sent.has('pcs-answer'), 'the search still finds them');
+  assert.deepEqual([...sent].filter(name => !ACTIONS.includes(name)), []);
+});
+
+test('an answer for another of your PCs reaches the actions, whole', async () => {
+  const { server, calls, port } = await boot();
+  try {
+    const body = { pcId: 'p-aaaaaaaaaaaa', tabId: 't9', requestId: 'r9', decision: 'allow' };
+    const r = await request(port, { method: 'POST', url: `${API}/pcs-answer`, headers: { Authorization: `Bearer ${TOKEN}` }, body });
+    assert.equal(r.status, 200);
+    assert.deepEqual(calls.actions, [{ name: 'pcs-answer', body }]);
   } finally { server.stop(); }
 });

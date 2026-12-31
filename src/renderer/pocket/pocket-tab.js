@@ -282,7 +282,15 @@
           else if (!r.kept) buzz(8);
         },
       });
+      // It follows the conversation's own mode until you pick another: a task just
+      // started isn't in the view yet when this is made, and would read as Ask.
       const mode = modePicker(tabOf(tabId)?.mode);
+      let picked = false;
+      mode.addEventListener('change', () => { picked = true; });
+      const followMode = t => {
+        if (mode.value === t.mode) picked = false; // it runs in what you picked: follow it again
+        else if (t.mode && !picked) mode.value = t.mode;
+      };
       const replyRow = h('div', { class: 'reply-box' }, strip, h('div', { class: 'reply-tools' }, mode, photoButton(photos, strip)), h('div', { class: 'reply' }, input, send));
       const stop = actButton({
         label: 'Stop', cls: 'stop', iconName: 'stop', aria: 'Stop this turn',
@@ -498,6 +506,7 @@
           return;
         }
         if (!held()) drawHeader(t);
+        followMode(t);
         drawFoot(t);
         drawShort();
         toBottom();

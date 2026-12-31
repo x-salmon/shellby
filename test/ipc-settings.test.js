@@ -26,7 +26,7 @@ function setup({ config: initial = {}, isolated = false, hotkeyOk = true, skins 
     refreshCritter: rec.fn('refreshCritter'),
     soundMix: () => ({ fx: true, voice: true }),
     send: rec.fn('send'),
-    manager: { setMode: rec.fn('setMode'), setEffort: rec.fn('setEffort') },
+    manager: { setMode: rec.fn('setMode'), liftMode: rec.fn('liftMode'), setEffort: rec.fn('setEffort') },
     drainCrashQueue: rec.fn('drainCrashQueue'),
     sendOutlook: rec.fn('sendOutlook'),
     applyLoginItem: rec.fn('applyLoginItem'),
@@ -70,6 +70,16 @@ test('settings:set keeps only known keys and saves good values', async () => {
   assert.deepEqual(rec.of('setEffort'), [['high']]);
   assert.equal(r.hotkeyError, null);
   assert.equal(r.pushToTalkError, null);
+});
+
+test('settings:set lifts the kept mode of the conversation a mode was picked in, only when the mode is saved', async () => {
+  const { ipc, config, rec } = setup();
+  await ipc.invoke('settings:set', { mode: 'smart', modeTab: 't1' });
+  assert.deepEqual(rec.of('liftMode'), [['t1']]);
+  assert.equal(config.get('modeTab'), undefined, 'not a setting');
+  await ipc.invoke('settings:set', { mode: 'autonomous', modeTab: 't2' }); // never acknowledged
+  await ipc.invoke('settings:set', { mode: 'plan' });
+  assert.deepEqual(rec.of('liftMode'), [['t1']]);
 });
 
 test('settings:set drops values that are not on their list', async () => {

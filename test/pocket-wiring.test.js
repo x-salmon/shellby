@@ -392,7 +392,7 @@ test('a task from the phone runs in Ask first, in its own copy, in a project She
     assert.equal(promptFor(), 'Fix the flaky upload test');
     assert.deepEqual(opts, { mode: 'ask' });
     assert.equal(w.d.manager.tabs.get('new1').fromPocket, true);
-    assert.deepEqual(w.of('note')[0], ['new1', { kind: 'phone' }]);
+    assert.deepEqual(w.of('note')[0], ['new1', { kind: 'phone', mode: 'ask' }]);
     assert.match((await act({ project: PROJECT, text: 'On its own', mode: 'autonomous' })).error, /Turn on Autonomous/);
     w.d.config.set({ autonomousAcknowledged: true });
     await act({ project: PROJECT, text: 'Again, on its own', mode: 'autonomous' });

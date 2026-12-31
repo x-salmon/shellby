@@ -225,7 +225,7 @@ function createPocketActions(d, { settings, save, devices, saveDevices, vapidKey
   function adopt(tabId) {
     const tab = d.manager.tabs.get(tabId);
     if (tab) tab.fromPocket = true;
-    d.manager.note(tabId, { kind: 'phone' });
+    d.manager.note(tabId, { kind: 'phone', ...(tab?.session?.mode ? { mode: tab.session.mode } : {}) });
     d.history.update(tabId, { fromPhone: true });
   }
 

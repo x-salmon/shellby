@@ -412,6 +412,7 @@ class SessionManager extends Base {
       ready: t.ready ? { ...t.ready, paths: [...t.ready.paths] } : null,
       inTerminal: t.inTerminal || null,
       effort: t.session.effort || '', effortBy: t.effortBy || null, // the effort chip
+      mode: t.session.mode || null, // the mode chip: its own, which a reply from the phone can make differ from Settings'
       // Claude's to-do list at a glance (shared/todos.js), what it left running (jobs.js), and whether it's planning.
       todos: todoGlance(t.session.todos),
       jobs: t.session.jobView(),
