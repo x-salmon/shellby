@@ -1,13 +1,13 @@
 {
-    "version": "0.110.1",
+    "version": "0.110.2",
     "description": "Run Claude Code in parallel on Windows, undo anything, and watch it happen.",
     "homepage": "https://getshellby.com/",
     "license": "GPL-3.0-only",
     "notes": "Shellby runs tasks through Claude Code: npm install -g @anthropic-ai/claude-code, then claude auth login. Scoop keeps him up to date (scoop update shellby).",
     "architecture": {
         "64bit": {
-            "url": "https://github.com/x-salmon/shellby/releases/download/v0.110.1/Shellby-Setup-0.110.1.exe#/dl.7z",
-            "hash": "97ffcefff5d6cb6f470b53341e6f08021755e03fc644f81d65909c1ccd656924"
+            "url": "https://github.com/x-salmon/shellby/releases/download/v0.110.2/Shellby-Setup-0.110.2.exe#/dl.7z",
+            "hash": "3331aed5a13b50e99b14f9c4286c4464c2ea7b503bf9e9d498eaf1135d552e53"
         }
     },
     "installer": {
