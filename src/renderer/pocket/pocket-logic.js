@@ -548,11 +548,11 @@
   const OUTBOX_MAX = 20;
   const OUTBOX_KINDS = ['task', 'reply'];
 
-  /** What the outbox kept, cleaned: [{ key, name, body, label, at }], oldest first. */
+  /** What the outbox kept, cleaned: [{ key, name, body, label, at, error? }], oldest first. error: why the PC turned it down. */
   function outboxOf(raw) {
     if (!Array.isArray(raw)) return [];
     return raw.filter(e => e && OUTBOX_KINDS.includes(e.name) && typeof e.key === 'string' && e.key && e.body && typeof e.body === 'object')
-      .map(e => ({ key: e.key, name: e.name, body: e.body, label: String(e.label || '').slice(0, 120), at: Number.isFinite(e.at) ? e.at : 0 }))
+      .map(e => ({ key: e.key, name: e.name, body: e.body, label: String(e.label || '').slice(0, 120), at: Number.isFinite(e.at) ? e.at : 0, ...(typeof e.error === 'string' && e.error ? { error: e.error.slice(0, 300) } : {}) }))
       .slice(-OUTBOX_MAX);
   }
 
@@ -564,6 +564,27 @@
   }
 
   const outboxDrop = (list, key) => outboxOf(list).filter(e => e.key !== key);
+
+  /** The next one to send: the oldest your PC hasn't turned down. */
+  const outboxNext = list => outboxOf(list).find(e => !e.error) || null;
+
+  /** One the PC turned down, kept with why; no error: it goes again. */
+  const outboxMark = (list, key, error = '') => outboxOf(outboxOf(list).map(e => (e.key === key ? { ...e, error } : e)));
+
+  // ---------------------------------------------------------------- replies half typed
+
+  const DRAFTS_MAX = 20;
+
+  /** The replies you've started, by conversation, newest first: [{ id, text }]. */
+  function draftsOf(raw) {
+    if (!Array.isArray(raw)) return [];
+    return raw.filter(d => d && typeof d.id === 'string' && typeof d.text === 'string' && d.text.trim()).map(d => ({ id: d.id, text: d.text })).slice(0, DRAFTS_MAX);
+  }
+  const draftFor = (list, id) => draftsOf(list).find(d => d.id === id)?.text || '';
+  const draftPut = (list, id, text) => draftsOf([{ id, text }, ...draftsOf(list).filter(d => d.id !== id)]);
+
+  /** What's left in the box once `sent` went: words typed while it was on its way stay. */
+  const afterSend = (now, sent) => (now.startsWith(sent) ? now.slice(sent.length).trimStart() : now);
 
   /** A fresh key: sent twice (after a slow answer, or from the outbox), the PC does it once. */
   const newKey = () => Math.random().toString(36).slice(2, 12) + Date.now().toString(36);
@@ -711,7 +732,7 @@
     agentOf, clashPrompt, mixedAgents, HAPTIC, PULL_AT, inQuiet, pullOf,
       sameGroups, swipeable, swipeAnswer, SWIPE_EDGE_PX, SWIPE_START_PX,
     OUTBOX_MAX, SAVED_MAX, SETTLE_MS, STANDING, ago, announcements, awayLine, backoff, byDay, clock, day, dayLabel, doingLine, dropPrompt, duration, endLine, fold, formatCode, headline, holdRedraw, inline,
-    isIos, keepItem, keyBytes, laneRows, lineComment, markdown, modeLabel, newKey, outboxDrop, outboxOf, outboxPut, parsePatch, plural, promptChip, route, savePrompt, savedOf, sections, spokenText, sseParser,
+    isIos, keepItem, afterSend, draftFor, draftPut, draftsOf, outboxMark, outboxNext, keyBytes, laneRows, lineComment, markdown, modeLabel, newKey, outboxDrop, outboxOf, outboxPut, parsePatch, plural, promptChip, route, savePrompt, savedOf, sections, spokenText, sseParser,
     tappedHash, tokens,
     SHORT_VERSION_ASK, SHORT_VERSION_MIN, contextMeter, longReply, stepLabel, stepLine,
   };

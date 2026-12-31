@@ -26,15 +26,16 @@
       try { return L.outboxOf(JSON.parse(N.store.get(OUTBOX_KEY) || '[]')); } catch { return []; }
     }
     function saveOutbox(list) {
-      N.store.set(OUTBOX_KEY, list.length ? JSON.stringify(list) : null);
+      const kept = N.store.set(OUTBOX_KEY, list.length ? JSON.stringify(list) : null);
       for (const fn of listeners) fn();
+      return kept;
     }
 
     /** Kept to send when the PC answers. -> whether it was kept. */
     function keep(name, body, label) {
       const r = L.outboxPut(outbox(), { key: body.key, name, body, label, at: Date.now() });
       if (r.error) { toast(r.error, { tone: 'warn', ms: 4800 }); return false; }
-      saveOutbox(r.list);
+      if (!saveOutbox(r.list)) { toast('Your PC isn’t answering, and this phone has no room to keep it. Leave it in the box and send it again later.', { tone: 'warn', ms: 6000 }); return false; }
       later();
       buzz(8);
       toast('Your PC isn’t answering. It goes the moment it does.', { ms: 4200 });
@@ -62,7 +63,7 @@
     // Another go a little later, while anything waits: the stream may not have noticed the PC go and come back.
     function later() {
       if (retry) clearTimeout(retry);
-      retry = outbox().length ? setTimeout(() => { retry = null; flush().finally(later); }, RETRY_MS) : null;
+      retry = L.outboxNext(outbox()) ? setTimeout(() => { retry = null; flush().finally(later); }, RETRY_MS) : null;
     }
 
     /** Everything kept, oldest first, until one can't reach the PC. */
@@ -72,14 +73,16 @@
       let sent = 0;
       try {
         // Read again each time: one added or let go meanwhile counts.
-        for (let e = outbox()[0]; e; e = outbox()[0]) {
+        for (let e = L.outboxNext(outbox()); e; e = L.outboxNext(outbox())) {
           const r = await N.post(e.name, e.body, { timeoutMs: 180000 });
           // Still away, or asked to slow down: it stays, for the next go.
           if (r.offline || r.retry) break;
           if (r.unpaired) return;
-          saveOutbox(L.outboxDrop(outbox(), e.key));
-          if (r.ok) sent++;
-          else toast(`“${e.label}” didn’t go: ${r.error || 'your PC turned it down.'}`, { tone: 'warn', ms: 6000 });
+          if (r.ok) { saveOutbox(L.outboxDrop(outbox(), e.key)); sent++; continue; }
+          // Turned down: your words stay on the beach's card, with why, until you send them again or let them go.
+          const why = r.error || 'Your PC turned it down.';
+          if (!saveOutbox(L.outboxMark(outbox(), e.key, why))) break;
+          toast(`“${e.label}” didn’t go: ${why}`, { tone: 'warn', ms: 6000 });
         }
       } finally { flushing = false; }
       if (sent) { buzz([6, 30, 6]); toast(sent === 1 ? 'Sent what you wrote while your PC was away.' : `Sent the ${sent} you wrote while your PC was away.`, { tone: 'ok', ms: 4200 }); }
@@ -89,12 +92,14 @@
     function outboxCard() {
       const list = outbox();
       if (!list.length) return null;
-      const row = e => h('div', { class: 'out-row' },
-        h('span', { class: 'out-what' }, h('b', { text: e.name === 'task' ? 'Task' : 'Reply' }), h('span', { text: ` ${e.label}` })),
+      const waiting = list.filter(e => !e.error).length;
+      const row = e => h('div', { class: `out-row${e.error ? ' failed' : ''}` },
+        h('span', { class: 'out-what' }, h('b', { text: e.name === 'task' ? 'Task' : 'Reply' }), h('span', { text: ` ${e.label}` }), e.error ? h('span', { class: 'warn small', text: ` Didn’t go: ${e.error}` }) : null),
+        e.error ? h('button', { type: 'button', class: 'btn ghost slim', text: 'Send again', onclick: () => { saveOutbox(L.outboxMark(outbox(), e.key)); flush().finally(later); } }) : null,
         h('button', { type: 'button', class: 'btn ghost slim', text: 'Don’t send', onclick: () => saveOutbox(L.outboxDrop(outbox(), e.key)) }));
       return h('section', { class: 'card outbox', 'aria-label': 'Waiting to send' },
-        h('div', { class: 'card-t' }, h('span', { class: 'card-title' }, icon('send'), ` ${L.plural(list.length, 'message')} waiting to send`)),
-        h('p', { class: 'muted small', text: live() ? 'Sending now…' : `They go the moment ${S.view?.pc || 'your PC'} answers.` }),
+        h('div', { class: 'card-t' }, h('span', { class: 'card-title' }, icon('send'), ` ${waiting ? `${L.plural(waiting, 'message')} waiting to send` : `${L.plural(list.length, 'message')} didn’t go`}`)),
+        !waiting ? null : h('p', { class: 'muted small', text: live() ? 'Sending now…' : `They go the moment ${S.view?.pc || 'your PC'} answers.` }),
         h('div', { class: 'out-list' }, ...list.map(row)));
     }
 

@@ -10,13 +10,14 @@
       const scrim = h('div', { class: 'scrim', onclick: () => closeSheet() });
       const panel = h('div', { class: `sheet${spec.tall ? ' tall' : ''}`, role: 'dialog', 'aria-modal': 'true', 'aria-label': spec.label || 'Sheet' });
       const grab = h('div', { class: 'grab', 'aria-hidden': 'true' });
-      const close = () => closeSheet();
+      // Only ever itself: one that asked a follow-up in a new sheet mustn't shut that.
+      const close = () => { if (S.sheet?.panel === panel) closeSheet(); };
       const built = spec.build(close);
       panel.append(grab, built.el);
       sheetRoot.replaceChildren(scrim, panel);
       document.body.classList.add('sheet-open');
       requestAnimationFrame(() => { scrim.classList.add('in'); panel.classList.add('in'); });
-      S.sheet = { panel, scrim, update: built.update || null, back: document.activeElement };
+      S.sheet = { panel, scrim, update: built.update || null, back: document.activeElement, onClose: spec.onClose || null };
       // Drag it down to let it go.
       let y0 = null, dy = 0;
       grab.addEventListener('pointerdown', e => { y0 = e.clientY; dy = 0; grab.setPointerCapture(e.pointerId); panel.classList.add('dragging'); });
@@ -31,6 +32,7 @@
       const sh = S.sheet;
       if (!sh) return;
       S.sheet = null;
+      sh.onClose?.();
       document.body.classList.remove('sheet-open');
       sh.panel.classList.remove('in');
       sh.scrim.classList.remove('in');
@@ -41,13 +43,15 @@
 
     function confirmSheet({ title, text, yes, danger = false, then }) {
       return new Promise(resolve => {
-        openSheet({ label: title, build: close => {
+        let going = false;
+        // Let go with the scrim, a drag or Escape is a no: the button that asked is waiting to hear.
+        openSheet({ label: title, onClose: () => { if (!going) resolve(false); }, build: close => {
           const el = h('div', { class: 'confirm' },
             h('h2', { class: 'sheet-title', text: title }),
             text ? h('p', { text }) : null,
             h('div', { class: 'btns' },
-              h('button', { type: 'button', class: 'btn big', text: 'Cancel', onclick: () => { close(); resolve(false); } }),
-              actButton({ label: yes, cls: `${danger ? 'danger' : 'go'} big`, run: async () => { await then(); close(); resolve(true); } })));
+              h('button', { type: 'button', class: 'btn big', text: 'Cancel', onclick: close }),
+              actButton({ label: yes, cls: `${danger ? 'danger' : 'go'} big`, run: async () => { going = true; try { await then(); } finally { close(); resolve(true); } } })));
           return { el };
         } });
       });

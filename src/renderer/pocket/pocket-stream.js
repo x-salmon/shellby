@@ -11,7 +11,8 @@
 
   const store = {
     get(k) { try { return localStorage.getItem(k); } catch { return null; } },
-    set(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch { /* private mode */ } },
+    /** -> whether it was kept (a full or private store keeps nothing). */
+    set(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); return true; } catch { return false; } },
   };
 
   const token = () => store.get(TOKEN_KEY);
@@ -31,6 +32,10 @@
   const setToken = t => { store.set(TOKEN_KEY, t); mirror(t); if (t) keep(); };
   if (store.get(TOKEN_KEY)) { keep(); mirror(store.get(TOKEN_KEY)); }
 
+  // Tailscale answers these for a PC that's on with Shellby closed: nothing of ours heard it.
+  const NOBODY_HOME = [502, 503, 504];
+  const away = () => ({ ok: false, offline: true, error: "Couldn't reach your PC." });
+
   async function call(method, name, body, { timeoutMs = 20000 } = {}) {
     const headers = { Accept: 'application/json' };
     const t = token();
@@ -43,8 +48,9 @@
         cache: 'no-store', credentials: 'omit', signal: AbortSignal.timeout ? AbortSignal.timeout(timeoutMs) : undefined,
       });
     } catch {
-      return { ok: false, offline: true, error: "Couldn't reach your PC." };
+      return away();
     }
+    if (NOBODY_HOME.includes(res.status)) return away();
     let data;
     try { data = await res.json(); } catch { data = null; }
     if (res.status === 401) return { ok: false, unpaired: true, error: 'This phone isn’t paired any more.' };
@@ -66,8 +72,9 @@
     try {
       res = await fetch(`${API}/upload`, { method: 'POST', headers, body: blob, cache: 'no-store', credentials: 'omit', signal: AbortSignal.timeout ? AbortSignal.timeout(timeoutMs) : undefined });
     } catch {
-      return { ok: false, offline: true, error: "Couldn't reach your PC." };
+      return away();
     }
+    if (NOBODY_HOME.includes(res.status)) return away();
     if (res.status === 401) return { ok: false, unpaired: true, error: 'This phone isn’t paired any more.' };
     try { return await res.json(); } catch { return { ok: false, error: `Your PC said ${res.status}.` }; }
   }

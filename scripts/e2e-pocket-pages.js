@@ -310,6 +310,86 @@ async function openPhone(url) {
     check(again.json?.ok === false && /asked just now/.test(again.json?.error || ''), `a page asking again straight away is refused (${again.json?.error})`);
     check((await ev('SB.state.tabs.size')) === tabsBefore, 'and starts nothing');
 
+    // ---- a half-typed reply, and sheets let go without an answer
+    const tabHash = await phone.ev('location.hash');
+    const type = words => phone.ev(`{ const i = document.querySelector('.reply-in'); i.value = ${JSON.stringify(words)}; i.dispatchEvent(new Event('input')); true }`);
+    check(await untilTrue(() => phone.ev("document.querySelector('.reply-box')?.hidden === false")), 'the reply box is ready');
+    await type('half a thought');
+    await phone.ev("location.hash = '#/'; true");
+    await untilTrue(() => phone.ev("!!document.querySelector('.scroll.beach')"));
+    await phone.ev(`location.hash = ${JSON.stringify(tabHash)}; true`);
+    check(await untilTrue(() => phone.ev("document.querySelector('.reply-in')?.value === 'half a thought'")), 'a half-typed reply is still there after leaving the conversation');
+    // His words wait while your thumb is on the conversation, and come once it lifts, even if what you touched has gone.
+    const held = await phone.ev(`(async () => {
+      const wait = ms => new Promise(r => setTimeout(r, ms));
+      const on = document.querySelector('.tab-title');
+      const send = type => on.dispatchEvent(new Event(type, { bubbles: true }));
+      const mark = document.createElement('i');
+      document.querySelector('.feed').append(mark);
+      send('touchstart');
+      dispatchEvent(new Event('online')); // a fresh stream: the whole conversation again
+      await wait(1500);
+      const waited = mark.isConnected;
+      on.remove();
+      send('touchend');
+      for (let i = 0; i < 50 && mark.isConnected; i++) await wait(100);
+      return { waited, drawn: !mark.isConnected };
+    })()`);
+    check(held?.waited && held?.drawn, `the conversation holds still under a thumb, then catches up (${JSON.stringify(held)})`);
+    // Left and opened again while a reply is on its way: the box doesn't offer it a second time.
+    const offered = await phone.ev(`(async () => {
+      const wait = async fn => { for (let i = 0; i < 50 && !fn(); i++) await new Promise(r => setTimeout(r, 100)); };
+      const real = window.fetch;
+      let go;
+      const gate = new Promise(r => { go = r; });
+      window.fetch = async (url, o) => { if (String(url).endsWith('/reply')) { await gate; return new Response('{"ok":true}', { status: 200 }); } return real(url, o); };
+      const i = document.querySelector('.reply-in');
+      i.value = 'only once';
+      i.dispatchEvent(new Event('input'));
+      document.querySelector('.reply .btn.go').click();
+      const tab = location.hash;
+      location.hash = '#/';
+      await wait(() => document.querySelector('.scroll.beach'));
+      location.hash = tab;
+      await wait(() => document.querySelector('.reply-in'));
+      const during = document.querySelector('.reply-in').value;
+      go();
+      await wait(() => !JSON.parse(localStorage.getItem('shellby.pocket.replies') || '[]').length);
+      window.fetch = real;
+      return { during, left: localStorage.getItem('shellby.pocket.replies') };
+    })()`);
+    check(offered?.during === '' && offered?.left === '[]', `a reply on its way isn't offered again (${JSON.stringify(offered)})`);
+    await untilTrue(() => phone.ev("document.querySelector('.reply-box')?.hidden === false"));
+    await type('slow job');
+    await phone.ev("document.querySelector('.reply .btn.go').click(); true");
+    check(await untilTrue(() => phone.ev("!!document.querySelector('.foot .btn.stop')")), 'he starts on a long one');
+    check(await untilTrue(() => phone.ev("document.querySelector('.reply-in').value === '' && !JSON.parse(localStorage.getItem('shellby.pocket.replies') || '[]').length")), 'what went leaves the box');
+    await phone.ev("document.querySelector('.foot .btn.stop').click(); true");
+    check(await untilTrue(() => phone.ev("!!document.querySelector('.sheet .confirm')")), 'Stop asks first');
+    await phone.ev("document.querySelector('.scrim').click(); true");
+    check(await untilTrue(() => phone.ev("document.querySelector('.foot .btn.stop')?.disabled === false"), 3000), 'letting the question go leaves Stop working');
+    await untilTrue(() => phone.ev("!document.querySelector('.sheet')"));
+    await phone.ev("document.querySelector('.foot .btn.stop').click(); true");
+    await untilTrue(() => phone.ev("!!document.querySelector('.sheet .confirm .danger')"));
+    await phone.ev("document.querySelector('.sheet .confirm .danger').click(); true");
+    check(await untilTrue(() => phone.ev("!document.querySelector('.foot .btn.stop')")), 'and pressed again, it stops him');
+    // A yes that turns up a second question (red checks, a clash): the second one stays open.
+    const second = await phone.ev(`(async () => {
+      const { h } = PocketDraw;
+      const root = h('div');
+      document.body.append(root);
+      const S = {};
+      const sheets = PocketSheets({ S, h, reduced: () => true, sheetRoot: root, actButton: ({ label, run }) => h('button', { type: 'button', class: 'yes', text: label, onclick: run }) });
+      sheets.confirmSheet({ title: 'First', yes: 'Yes', then: async () => { sheets.confirmSheet({ title: 'Second', yes: 'Yes', then: async () => {} }); } });
+      root.querySelector('.yes').click();
+      await new Promise(r => setTimeout(r, 100));
+      const title = root.querySelector('.sheet-title')?.textContent || null;
+      sheets.closeSheet(true);
+      root.remove();
+      return title;
+    })()`);
+    check(second === 'Second', `a follow-up question isn't shut by the first one closing (${second})`);
+
     // Built for the desk: its own screen, and Change with Claude as a task.
     await phone.ev("location.hash = '#/page/drive-space'; true");
     check(await untilTrue(() => phone.ev("document.querySelector('.pg-desk .pg-chip')?.textContent === 'Built for the desk' && !!document.querySelector('.pg-desk-name')")), 'a desk-only page gets its own screen');

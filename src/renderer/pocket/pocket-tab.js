@@ -200,6 +200,14 @@
 
     // ---------------------------------------------------------------- one conversation
 
+    const DRAFTS_KEY = 'shellby.pocket.replies';
+    function drafts() { try { return L.draftsOf(JSON.parse(N.store.get(DRAFTS_KEY) || '[]')); } catch { return []; } }
+
+    const saveDraft = (tabId, text) => N.store.set(DRAFTS_KEY, JSON.stringify(L.draftPut(drafts(), tabId, text)));
+    const onItsWay = new Map(); // tabId -> a reply still being sent: a box opened meanwhile doesn't offer it again
+    /** @type {{ tabId: string, input: HTMLTextAreaElement, fit: () => void } | null} */
+    let box = null; // the reply box on the screen now
+
     function tabScreen(tabId) {
       S.feeds.set(tabId, S.feeds.get(tabId) || { items: [], loaded: false });
       const header = h('div', { class: 'tab-head' });
@@ -212,8 +220,13 @@
       const el = h('div', { class: 'screen tab-screen' }, topbar({ back: '#/' }), h('div', { class: 'offline-slot' }), scroll, foot);
 
       // The reply box is made once, so what you've typed stays while he works.
-      const input = h('textarea', { class: 'reply-in', rows: '1', placeholder: 'Reply…', 'aria-label': 'Reply', maxlength: '4000', enterkeyhint: 'send' });
-      input.addEventListener('input', () => { input.style.height = 'auto'; input.style.height = `${Math.min(160, input.scrollHeight)}px`; });
+      const input = h('textarea', { class: 'reply-in', rows: '1', placeholder: 'Reply…', 'aria-label': 'Reply', maxlength: '4000', enterkeyhint: 'enter' });
+      const fit = () => { input.style.height = 'auto'; input.style.height = `${Math.min(160, input.scrollHeight)}px`; };
+      // What you've typed is kept on the phone: leaving the conversation, or iOS reloading the app, loses nothing.
+      input.value = L.afterSend(L.draftFor(drafts(), tabId), onItsWay.get(tabId) || '');
+      box = { tabId, input, fit };
+      if (input.value) requestAnimationFrame(fit);
+      input.addEventListener('input', () => { fit(); saveDraft(tabId, input.value); });
       // Pictures go to the PC as they're picked (photoButton), and the reply names them.
       const photos = [];
       const strip = h('div', { class: 'photo-strip', 'aria-label': 'Pictures' });
@@ -221,14 +234,28 @@
       const send = actButton({
         label: 'Send', cls: 'go icon-only', iconName: 'send', aria: 'Send', offlineOk: true,
         run: async () => {
-          const text = input.value.trim();
+          const typed = input.value;
+          const text = typed.trim();
           if (!text && !photos.length) return;
           if (photos.some(p => !p.id)) { toast('A picture is still on its way. One moment.'); return; }
           if (!live() && photos.length) { toast('Pictures go once your PC answers. Send the words now, or wait.', { tone: 'warn' }); return; }
-          const r = await later.send('reply', { tabId, text, mode: mode.value, photos: photos.map(p => p.id) }, { label: `${tabOf(tabId)?.title || 'A conversation'}: ${L.promptChip(text)}` });
+          onItsWay.set(tabId, typed);
+          let r;
+          try {
+            r = await later.send('reply', { tabId, text, mode: mode.value, photos: photos.map(p => p.id) }, { label: `${tabOf(tabId)?.title || 'A conversation'}: ${L.promptChip(text)}` });
+          } finally { onItsWay.delete(tabId); }
+          // You left and came back while it was going, and it didn't go: into the box you have now.
+          const open = box;
+          if (!r.ok && open && open.tabId === tabId && open.input !== input) {
+            open.input.value = [typed, open.input.value].filter(Boolean).join('\n');
+            open.fit();
+            saveDraft(tabId, open.input.value);
+          }
           if (!r.ok) { if (r.error) toast(r.error, { tone: 'warn', ms: 4800 }); return; }
-          input.value = '';
+          input.value = L.afterSend(input.value, typed);
           input.style.height = '';
+          if (input.value) fit();
+          saveDraft(tabId, L.afterSend(L.draftFor(drafts(), tabId), typed));
           for (const p of photos) URL.revokeObjectURL(p.url);
           photos.length = 0;
           strip.replaceChildren();
@@ -245,7 +272,36 @@
 
       let stick = true;
       let asked = new Set();
-      scroll.addEventListener('scroll', () => { stick = scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight < 80; }, { passive: true });
+      let asksDrawn = '';
+      // Your thumb on the conversation, or it's still coasting from one: a redraw then
+      // stops the scroll dead on an iPhone, so his next words wait until it's still.
+      const feel = { touching: false, movedAt: 0 };
+      let coasting = false; // only a scroll your thumb started counts, not our own to the bottom
+      /** @type {ReturnType<typeof setTimeout> | null} */ let feedWaits = null;
+      scroll.addEventListener('scroll', () => {
+        stick = scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight < 80;
+        if (coasting && L.holdRedraw(feel)) feel.movedAt = Date.now(); else coasting = false;
+      }, { passive: true });
+      const lift = () => { feel.touching = false; feel.movedAt = Date.now(); };
+      scroll.addEventListener('touchstart', e => {
+        feel.touching = true;
+        coasting = true;
+        // On what was touched, not the list: if a redraw takes it away, its touchend never reaches the list.
+        for (const type of ['touchend', 'touchcancel']) e.target?.addEventListener(type, lift, { passive: true, once: true });
+      }, { passive: true });
+      /** Whether a redraw has to wait; the feed and the title are drawn once it's still. */
+      function held() {
+        if (feedWaits) return true;
+        if (!L.holdRedraw(feel)) return false;
+        feedWaits = setTimeout(() => {
+          feedWaits = null;
+          if (!scroll.isConnected) return;
+          const t = tabOf(tabId);
+          if (t && !held()) drawHeader(t);
+          drawFeed();
+        }, L.SETTLE_MS);
+        return true;
+      }
       const toBottom = () => { if (stick) requestAnimationFrame(() => { scroll.scrollTop = scroll.scrollHeight; }); };
 
       function drawHeader(t) {
@@ -315,6 +371,7 @@
       const openLanes = new Set(); // helper lanes tapped open, kept across redraws
 
       function drawFeed() {
+        if (held()) return;
         const feed = S.feeds.get(tabId);
         if (!feed.loaded) { feedEl.replaceChildren(h('div', { class: 'loading small' }, D.crab({ px: 2.5, state: 'working' }), h('p', { text: 'Fetching the conversation…' }))); return; }
         const nodes = transcript(feed.items, { tabId, md, openLanes, onUser: canAct() ? b => openSheet(branchSheet(tabId, b)) : null });
@@ -332,8 +389,10 @@
         // A new question waits at the bottom: it comes into view, however far up you'd scrolled.
         if (prompts.some(p => !asked.has(p.requestId))) stick = true;
         asked = new Set(prompts.map(p => p.requestId));
-        asks.replaceChildren(...prompts.map(p => promptCard(p, { inTab: true })));
         const may = canAct();
+        // Only when one changed: a redraw puts a long command you're reading back to its first line.
+        const now = JSON.stringify([may, prompts.map(p => [p, S.answering.get(p.requestId)])]);
+        if (now !== asksDrawn) { asksDrawn = now; asks.replaceChildren(...prompts.map(p => promptCard(p, { inTab: true }))); }
         if (t.busy) {
           const doing = h('div', { class: `working-line${t.compacting ? ' compacting' : ''}` }, D.crab({ px: 1.5, state: 'working', label: '' }), h('span', { class: 'doing', text: L.doingLine(t) }),
             t.busySince ? h('span', { class: 'mono since', dataset: { since: t.busySince }, text: L.duration((Date.now() - t.busySince) / 1000) }) : null);
@@ -415,10 +474,11 @@
           header.replaceChildren(h('h2', { class: 'tab-title', text: S.view ? 'That conversation has closed' : 'Finding your PC…' }));
           foot.replaceChildren();
           asks.replaceChildren();
+          asksDrawn = '';
           if (S.view) feedEl.replaceChildren(h('p', { class: 'muted pad', text: 'It’s in History on your PC.' }), h('a', { class: 'btn', href: '#/', text: 'Back to the beach' }));
           return;
         }
-        drawHeader(t);
+        if (!held()) drawHeader(t);
         drawFoot(t);
         drawShort();
         toBottom();

@@ -325,6 +325,7 @@
   function unpaired(message) {
     N.setToken(null);
     N.store.set(VIEW_KEY, null);
+    N.store.set('shellby.pocket.replies', null); // half-typed replies (pocket-tab.js)
     stream?.stop();
     S.view = null;
     S.feeds.clear();
@@ -392,7 +393,21 @@
     else Wide.beach();
   }
 
+  // A redraw between a finger going down and coming up swaps the button out from
+  // under it, and the tap is lost: it waits for the finger, but never for long.
+  const TAP_SETTLE_MS = 80; // the click comes just after the finger lifts
+  const TAP_LONGEST_MS = 1500;
+  let fingerAt = 0;
+  /** @type {ReturnType<typeof setTimeout> | null} */
+  let refreshWaits = null;
+  const lifted = () => { fingerAt = 0; if (refreshWaits) { clearTimeout(refreshWaits); refreshWaits = setTimeout(refresh, TAP_SETTLE_MS); } };
+  document.addEventListener('pointerdown', () => { fingerAt = Date.now(); }, { capture: true, passive: true });
+  for (const type of ['pointerup', 'pointercancel']) document.addEventListener(type, lifted, { capture: true, passive: true });
+
   function refresh() {
+    const left = fingerAt ? fingerAt + TAP_LONGEST_MS - Date.now() : 0;
+    if (left > 0) { refreshWaits ??= setTimeout(refresh, left); return; }
+    if (refreshWaits) { clearTimeout(refreshWaits); refreshWaits = null; }
     S.screen?.update?.();
     S.sheet?.update?.();
   }
@@ -496,7 +511,7 @@
   const KEYBOARD_GONE_MS = 120;
   const typing = () => !!document.activeElement?.matches?.('input, textarea, select, [contenteditable="true"]');
   function settlePage() {
-    if (typing() || (!window.scrollY && !document.documentElement.scrollTop)) return;
+    if (typing() || (!window.scrollY && !window.scrollX && !document.documentElement.scrollTop)) return;
     window.scrollTo(0, 0);
   }
   document.addEventListener('focusout', () => setTimeout(settlePage, KEYBOARD_GONE_MS));

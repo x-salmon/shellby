@@ -75,6 +75,11 @@ sw.addEventListener('activate', e => {
   })());
 });
 
+// A page that came from the copy takes the rest of itself from there too, for this
+// long: asking a sleeping PC again for each file left the screen blank for seconds.
+const AWAY_MS = 10000;
+let awayUntil = 0;
+
 // The PC first, so an update to Shellby reaches the phone; the copy here when it's asleep.
 sw.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
@@ -84,12 +89,21 @@ sw.addEventListener('fetch', e => {
   if (e.request.method !== 'GET' || url.pathname.startsWith('/pocket/') || url.pathname.startsWith('/pages/')) return;
   e.respondWith((async () => {
     const cache = await caches.open(CACHE);
+    const page = e.request.mode === 'navigate';
+    if (!page && Date.now() < awayUntil) {
+      const kept = await cache.match(url.pathname);
+      if (kept) return kept;
+    }
     try {
       const fresh = await fetch(e.request, { signal: AbortSignal.timeout ? AbortSignal.timeout(4000) : undefined });
+      // The PC is on and Shellby isn't: Tailscale's own error page, not an answer.
+      if (fresh.status >= 502 && fresh.status <= 504) throw new Error('nobody home');
+      if (page) awayUntil = 0;
       if (fresh.ok && (SHELL.includes(url.pathname) || url.pathname === '/index.html')) cache.put(url.pathname === '/index.html' ? '/' : url.pathname, fresh.clone());
       return fresh;
     } catch {
-      const kept = await cache.match(e.request.mode === 'navigate' ? '/' : url.pathname);
+      if (page) awayUntil = Date.now() + AWAY_MS;
+      const kept = await cache.match(page ? '/' : url.pathname);
       return kept || Response.error();
     }
   })());
