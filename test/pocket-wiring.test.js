@@ -57,7 +57,7 @@ function tabOf(id, over = {}) {
   };
 }
 
-function wired({ tailscale = fakeTailscale(), tabs = [], items = {} } = {}) {
+function wired({ tailscale = fakeTailscale(), tabs = [], items = {}, config = {} } = {}) {
   const rec = [];
   const note = name => (...args) => { rec.push([name, ...args]); };
   const manager = Object.assign(new EventEmitter(), {
@@ -70,7 +70,7 @@ function wired({ tailscale = fakeTailscale(), tabs = [], items = {} } = {}) {
     setReviewed: (...a) => { rec.push(['setReviewed', ...a]); return true; },
   });
   const d = {
-    ROOT, config: fakeConfig(), manager, panel: {}, tailscaleCli: tailscale,
+    ROOT, config: fakeConfig(config), manager, panel: {}, tailscaleCli: tailscale,
     log: { info: m => rec.push(['log', m]), warn() {} },
     history: { load: id => items[id] || [], update: note('history.update'), list: () => [], get: () => null, file: id => path.join(__dirname, 'nowhere', `${id}.jsonl`) },
     send: note('send'), notify: note('notify'), wake() {}, dialogLook: () => ({}), showPanel() {},
@@ -801,6 +801,14 @@ test('a reply sent again with the same key (the outbox, after the PC woke) goes 
     const b = await w.d.pocket.onAction(w.device, 'reply', body);
     assert.deepEqual(a, b);
     assert.deepEqual(w.of('sendToTab'), [['t1', 'from the train']]);
+    // Shellby closed before the phone heard back: what's kept answers after a restart.
+    const kept = w.d.config.get('pocketSent');
+    assert.deepEqual(kept.map(e => e.key), ['reply-outbox1234']);
+    const w2 = await paired({ tabs: [tabOf('t1')], config: { pocketSent: kept } });
+    try {
+      assert.deepEqual(await w2.d.pocket.onAction(w2.device, 'reply', body), a);
+      assert.deepEqual(w2.of('sendToTab'), []);
+    } finally { stop(w2); }
   } finally { stop(w); }
 });
 

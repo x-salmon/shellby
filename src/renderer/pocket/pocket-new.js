@@ -3,7 +3,7 @@
    shared), and Look over my changes. pocket.js hands in what it shares. */
 'use strict';
 (function (root) {
-  root.PocketNew = ({ S, L, N, h, icon, go, toast, act, actButton, voiceButton, photoButton, pasteButton, later }) => {
+  root.PocketNew = ({ S, L, N, h, icon, go, toast, act, actButton, voiceButton, photoButton, freshPhotos, pasteButton, later }) => {
     // ---------------------------------------------------------------- the mode a message runs in
 
     const MODE_NAME = { ask: 'Ask first', smart: 'Smart', acceptEdits: 'Auto-edit', plan: 'Plan only', autonomous: 'Autonomous' };
@@ -94,9 +94,15 @@
             if (photos.some(p => !p.id)) { toast('A picture is still on its way. One moment.'); return; }
             if (when.value && photos.length) { toast('Pictures only go with a task that starts now.'); return; }
             if (when.value && model.value.startsWith(LOCAL)) { toast('A local model doesn’t use your plan, so it starts now. Leave When on Now.'); return; }
+            const stale = await freshPhotos(photos);
+            if (stale) { toast(stale, { tone: 'warn' }); return; }
             const body = { project: picked, text: said, key, mode: mode.value, ...modelBody(model.value), photos: photos.map(p => p.id), ...(when.value ? { when: when.value } : {}) };
             const r = await later.send('task', body, { label: L.promptChip(said), timeoutMs: 180000 });
-            if (!r.ok) { if (r.error) toast(r.error, { tone: 'warn', ms: 4800 }); return; }
+            if (!r.ok) {
+              for (const p of photos) p.at = 0; // the PC used them up: they go to it again next time
+              if (r.error) toast(r.error, { tone: 'warn', ms: 4800 });
+              return;
+            }
             key = L.newKey();
             if (!given) N.store.set('shellby.pocket.draft', null);
             photos.length = 0;

@@ -204,6 +204,9 @@
       const draw = () => strip.replaceChildren(...photos.map((p, i) => h('span', { class: `photo${p.id ? '' : ' sending'}` },
         h('img', { src: p.url, alt: `Picture ${i + 1}` }),
         h('button', { type: 'button', class: 'photo-x', 'aria-label': 'Take it out', text: '×', onclick: () => { URL.revokeObjectURL(p.url); photos.splice(photos.indexOf(p), 1); draw(); } }))));
+      // The list outlives the screen (pocket-tab.js), so an upload that ends later draws where it's shown now.
+      photos.draw = draw;
+      if (photos.length) draw();
       pick.addEventListener('change', () => {
         const file = pick.files?.[0];
         pick.value = '';
@@ -216,9 +219,9 @@
         let blob;
         try { blob = await shrink(file); } catch { blob = null; }
         if (!blob) { toast('That picture couldn’t be read.', { tone: 'warn' }); return; }
-        const p = { id: null, url: URL.createObjectURL(blob) };
+        const p = { id: null, url: URL.createObjectURL(blob), blob, at: Date.now() };
         photos.push(p);
-        draw();
+        photos.draw();
         const r = await N.upload(blob);
         if (r.ok) p.id = r.id;
         else {
@@ -228,13 +231,24 @@
           if (at >= 0) photos.splice(at, 1);
           URL.revokeObjectURL(p.url);
         }
-        draw();
+        photos.draw();
       }
       const b = h('button', { type: 'button', class: 'btn ghost slim', onclick: () => pick.click() }, icon('camera'), h('span', { class: 'btn-label', text: 'Picture' }));
       const wrap = h('span', {}, b, pick);
       // Paste hands its pictures in here, as if they'd been picked.
       /** @type {any} */ (wrap).addPhoto = add;
       return wrap;
+    }
+
+    /** Pictures picked a while ago go to the PC again, which drops unused ones. -> why not, or '' */
+    async function freshPhotos(photos) {
+      for (const p of photos.filter(x => L.photoStale(x, Date.now()))) {
+        const r = await N.upload(p.blob);
+        if (!r.ok) return r.error || 'A picture didn’t send.';
+        p.id = r.id;
+        p.at = Date.now();
+      }
+      return '';
     }
 
     // Paste: what you copied, into the task. iPhone web apps can't be shared into,
@@ -340,6 +354,6 @@
       },
     };
 
-    return { questionSheet, planSheet, usageDetail, shareTurn, voiceButton, photoButton, pasteButton, takeShared, wake };
+    return { questionSheet, planSheet, usageDetail, shareTurn, voiceButton, photoButton, freshPhotos, pasteButton, takeShared, wake };
   };
 })(window);

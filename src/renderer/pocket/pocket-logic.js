@@ -586,6 +586,16 @@
   /** What's left in the box once `sent` went: words typed while it was on its way stay. */
   const afterSend = (now, sent) => (now.startsWith(sent) ? now.slice(sent.length).trimStart() : now);
 
+  // An iPhone can lay a Home Screen app out short by its status bar (47 to 62px), leaving
+  // that much blank under it. The bottom inset is then inside the blank already.
+  const SHORT_MIN = 34; // the home bar's own inset
+  const SHORT_MAX = 70; // more is a keyboard or a split screen
+  const pageShort = ({ screen, page, portrait }) => !!portrait && screen - page >= SHORT_MIN && screen - page <= SHORT_MAX;
+
+  // The PC keeps an unused picture for half an hour (pocket/extras.js): one older than this goes again first.
+  const PHOTO_FRESH_MS = 25 * 60 * 1000;
+  const photoStale = (p, now) => !!p.id && now - p.at > PHOTO_FRESH_MS;
+
   /** A fresh key: sent twice (after a slow answer, or from the outbox), the PC does it once. */
   const newKey = () => Math.random().toString(36).slice(2, 12) + Date.now().toString(36);
 
@@ -732,7 +742,7 @@
     agentOf, clashPrompt, mixedAgents, HAPTIC, PULL_AT, inQuiet, pullOf,
       sameGroups, swipeable, swipeAnswer, SWIPE_EDGE_PX, SWIPE_START_PX,
     OUTBOX_MAX, SAVED_MAX, SETTLE_MS, STANDING, ago, announcements, awayLine, backoff, byDay, clock, day, dayLabel, doingLine, dropPrompt, duration, endLine, fold, formatCode, headline, holdRedraw, inline,
-    isIos, keepItem, afterSend, draftFor, draftPut, draftsOf, outboxMark, outboxNext, keyBytes, laneRows, lineComment, markdown, modeLabel, newKey, outboxDrop, outboxOf, outboxPut, parsePatch, plural, promptChip, route, savePrompt, savedOf, sections, spokenText, sseParser,
+    isIos, keepItem, afterSend, pageShort, photoStale, draftFor, draftPut, draftsOf, outboxMark, outboxNext, keyBytes, laneRows, lineComment, markdown, modeLabel, newKey, outboxDrop, outboxOf, outboxPut, parsePatch, plural, promptChip, route, savePrompt, savedOf, sections, spokenText, sseParser,
     tappedHash, tokens,
     SHORT_VERSION_ASK, SHORT_VERSION_MIN, contextMeter, longReply, stepLabel, stepLine,
   };

@@ -52,6 +52,16 @@ function createPocketActions(d, { settings, save, devices, saveDevices, vapidKey
   /** @type {number[]} */ let starts = [];
   // A task the phone sent again (its answer was slow, so it tried once more) is the same task.
   const sent = new Map(); // key -> the promise of its answer
+  // Kept over a restart too: the phone may not have heard the answer before Shellby closed.
+  const SENT_MAX = 50;
+  const LASTING = ['task', 'reply']; // what the phone's outbox sends again
+  const savedSent = () => { const l = d.config.get('pocketSent'); return Array.isArray(l) ? l.filter(e => typeof e?.key === 'string' && e.answer?.ok === true) : []; };
+  let recalled = false;
+  function recallSent() { // on the first message: the settings aren't loaded yet when this is made
+    if (recalled) return;
+    recalled = true;
+    for (const e of savedSent()) sent.set(e.key, Promise.resolve(e.answer));
+  }
 
   // A prompt on another of your PCs, answered through this one (the hub: wiring/hub.js answerOn),
   // under that PC's own answer rules. Only with Settings → On your phone → your other PCs on.
@@ -138,10 +148,15 @@ function createPocketActions(d, { settings, save, devices, saveDevices, vapidKey
   // A task or a look-over asked again with the same key gets the first one's answer.
   function once(kind, body, start) {
     const key = typeof body?.key === 'string' && KEY.test(body.key) ? `${kind}-${body.key}` : null;
+    recallSent();
     if (key && sent.has(key)) return sent.get(key);
     const answer = start(body);
-    if (key) sent.set(key, Promise.resolve(answer).then(r => { if (!r?.ok) sent.delete(key); return r; })); // a no (busy, say) may be a yes later
-    while (sent.size > 50) sent.delete(sent.keys().next().value);
+    if (key) sent.set(key, Promise.resolve(answer).then(r => {
+      if (!r?.ok) sent.delete(key); // a no (busy, say) may be a yes later
+      else if (LASTING.includes(kind)) d.config.set({ pocketSent: [...savedSent().filter(e => e.key !== key), { key, answer: r }].slice(-SENT_MAX) });
+      return r;
+    }));
+    while (sent.size > SENT_MAX) sent.delete(sent.keys().next().value);
     return answer;
   }
   const task = body => once('task', body, startTask);

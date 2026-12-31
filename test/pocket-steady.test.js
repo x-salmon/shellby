@@ -105,3 +105,17 @@ test('words typed while a reply was on its way stay in the box', () => {
   assert.equal(L.afterSend('do it and then this', 'do it'), 'and then this');
   assert.equal(L.afterSend('something else', 'do it'), 'something else');
 });
+
+test('a page an iPhone laid out short drops the bottom inset; a full one, a keyboard and a sideways phone keep it', () => {
+  assert.equal(L.pageShort({ screen: 926, page: 879, portrait: true }), true);
+  assert.equal(L.pageShort({ screen: 926, page: 926, portrait: true }), false);
+  assert.equal(L.pageShort({ screen: 926, page: 580, portrait: true }), false);
+  assert.equal(L.pageShort({ screen: 926, page: 879, portrait: false }), false);
+});
+
+test('a picture picked too long ago for the PC to still have goes again', () => {
+  const now = 60 * 60 * 1000;
+  assert.equal(L.photoStale({ id: 'a', at: now - 26 * 60 * 1000 }, now), true);
+  assert.equal(L.photoStale({ id: 'a', at: now - 60 * 1000 }, now), false);
+  assert.equal(L.photoStale({ id: null, at: 0 }, now), false);
+});

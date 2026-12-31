@@ -7,3 +7,6 @@
 - **The phone app opens when your PC is on but Shellby isn't.** You saw an error page instead of how things were, and a message sent just then could be lost. With the PC asleep, it opens several seconds sooner too.
 - **Taps and scrolling hold steady on your phone while he works.** An update landing under your finger could swallow the tap, stop a scroll dead, or put a long command you were reading back to its first line.
 - **Long names, big text and a sideways phone all fit.** A long branch name pushed a conversation's buttons off the edge, large text did it to New task, and on its side the phone left almost no room to read.
+- **Pictures wait with your reply on your phone.** Leaving a conversation before pressing Send lost the ones you'd picked.
+- **A message sent twice from your phone is done once, even if Shellby restarted in between.**
+- **Less blank space under the reply box on an iPhone.** iOS can leave a strip under a Home Screen app, and Shellby added its own gap on top.

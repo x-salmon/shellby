@@ -319,6 +319,27 @@ async function openPhone(url) {
     await untilTrue(() => phone.ev("!!document.querySelector('.scroll.beach')"));
     await phone.ev(`location.hash = ${JSON.stringify(tabHash)}; true`);
     check(await untilTrue(() => phone.ev("document.querySelector('.reply-in')?.value === 'half a thought'")), 'a half-typed reply is still there after leaving the conversation');
+    // A picture picked for it stays too.
+    const picked = await phone.ev(`(async () => {
+      const wait = async fn => { for (let i = 0; i < 100 && !fn(); i++) await new Promise(r => setTimeout(r, 100)); return !!fn(); };
+      const c = document.createElement('canvas');
+      c.width = c.height = 40;
+      const blob = await new Promise(r => c.toBlob(r, 'image/png'));
+      const files = new DataTransfer();
+      files.items.add(new File([blob], 'shell.png', { type: 'image/png' }));
+      const input = document.querySelector('.reply-tools input[type=file]');
+      input.files = files.files;
+      input.dispatchEvent(new Event('change'));
+      const sent = await wait(() => document.querySelector('.reply-box .photo:not(.sending)'));
+      const tab = location.hash;
+      location.hash = '#/';
+      await wait(() => document.querySelector('.scroll.beach'));
+      location.hash = tab;
+      const kept = await wait(() => document.querySelector('.reply-box .photo:not(.sending)'));
+      document.querySelector('.reply-box .photo-x')?.click();
+      return { sent, kept, gone: !document.querySelector('.reply-box .photo') };
+    })()`);
+    check(picked?.sent && picked?.kept && picked?.gone, `a picture for the reply is still there after leaving, until it's taken out (${JSON.stringify(picked)})`);
     // His words wait while your thumb is on the conversation, and come once it lifts, even if what you touched has gone.
     const held = await phone.ev(`(async () => {
       const wait = ms => new Promise(r => setTimeout(r, ms));

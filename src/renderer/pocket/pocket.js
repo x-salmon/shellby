@@ -121,11 +121,11 @@
   const { openSheet, closeSheet, confirmSheet } = window.PocketSheets({ S, h, reduced, sheetRoot, actButton });
   // Questions and plans, usage, sharing a moment, and speaking or snapping a task (pocket-bits.js).
   // What another app shared, and keeping the screen on while you watch, too.
-  const { questionSheet, planSheet, usageDetail, shareTurn, voiceButton, photoButton, pasteButton, takeShared, wake } = window.PocketBits({ S, L, D, N, h, icon, toast, buzz, act, actButton });
+  const { questionSheet, planSheet, usageDetail, shareTurn, voiceButton, photoButton, freshPhotos, pasteButton, takeShared, wake } = window.PocketBits({ S, L, D, N, h, icon, toast, buzz, act, actButton });
   // The outbox for while the PC is away, saved prompts and reading aloud (pocket-later.js).
   const Later = window.PocketLater({ S, L, N, h, icon, toast, buzz, live, act, actButton, openSheet });
   // The mode and model pickers, New task and Look over my changes (pocket-new.js).
-  const { modePicker, newTaskSheet, lookOverSheet } = window.PocketNew({ S, L, N, h, icon, go, toast, act, actButton, voiceButton, photoButton, pasteButton, later: Later });
+  const { modePicker, newTaskSheet, lookOverSheet } = window.PocketNew({ S, L, N, h, icon, go, toast, act, actButton, voiceButton, photoButton, freshPhotos, pasteButton, later: Later });
 
   /** A line for what a read-only phone can't press. */
   const lookOnly = () => h('p', { class: 'desk-only' }, icon('eye'), h('span', { text: LOOK_ONLY }));
@@ -166,7 +166,7 @@
   }
 
   // One conversation and what its turns changed live in pocket-tab.js; the checks card on it comes from pocket-find.js.
-  const { tabScreen, diffScreen, transcript } = window.PocketTab({ S, L, D, N, h, icon, live, tabOf, go, toast, buzz, act, actButton, topbar, offlineBanner, promptCard, confirmSheet, celebrate, shortPath, modePicker, shareTurn, openSheet, photoButton, voiceButton, canAct, lookOnly, wake, later: Later, checksCard: (...a) => Find.checksCard(...a) });
+  const { tabScreen, diffScreen, transcript } = window.PocketTab({ S, L, D, N, h, icon, live, tabOf, go, toast, buzz, act, actButton, topbar, offlineBanner, promptCard, confirmSheet, celebrate, shortPath, modePicker, shareTurn, openSheet, photoButton, freshPhotos, voiceButton, canAct, lookOnly, wake, later: Later, checksCard: (...a) => Find.checksCard(...a) });
   // A note's Start it opens New task with the note in it; Look over my changes picks a project.
   const More = window.PocketMore({ S, L, D, N, h, icon, live, go, toast, buzz, act, actButton, topbar, offlineBanner, dock, confirmSheet, canAct, lookOnly, newTask: prefill => openSheet(newTaskSheet(prefill)), lookOver: () => openSheet(lookOverSheet()) });
   // Search, history, a closed conversation, the whole branch, and what happened while you were away.
@@ -514,6 +514,14 @@
     if (typing() || (!window.scrollY && !window.scrollX && !document.documentElement.scrollTop)) return;
     window.scrollTo(0, 0);
   }
+  // The page came up short of the screen: the blank under it is room enough for the home bar.
+  function fitPage() {
+    const portrait = window.matchMedia('(orientation: portrait)').matches;
+    document.documentElement.classList.toggle('short-page', !!ios && standalone() && L.pageShort({ screen: window.screen.height, page: window.innerHeight, portrait }));
+  }
+  fitPage();
+  window.addEventListener('resize', fitPage);
+  window.addEventListener('pageshow', fitPage);
   document.addEventListener('focusout', () => setTimeout(settlePage, KEYBOARD_GONE_MS));
   window.visualViewport?.addEventListener('resize', () => setTimeout(settlePage, KEYBOARD_GONE_MS));
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') settlePage(); });

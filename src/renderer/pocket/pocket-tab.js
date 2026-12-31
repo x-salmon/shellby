@@ -4,7 +4,7 @@
    what it shares with the other screens. */
 'use strict';
 (function (root) {
-  root.PocketTab = ({ S, L, D, N, h, icon, live, tabOf, go, toast, buzz, act, actButton, topbar, offlineBanner, promptCard, confirmSheet, celebrate, shortPath, modePicker, shareTurn, openSheet, photoButton, canAct, lookOnly, wake, later, checksCard }) => {
+  root.PocketTab = ({ S, L, D, N, h, icon, live, tabOf, go, toast, buzz, act, actButton, topbar, offlineBanner, promptCard, confirmSheet, celebrate, shortPath, modePicker, shareTurn, openSheet, photoButton, freshPhotos, canAct, lookOnly, wake, later, checksCard }) => {
     // ---------------------------------------------------------------- a transcript, drawn
 
     const GLYPH = { running: '◌', ok: '✓', error: '✕', stopped: '⊘' };
@@ -204,6 +204,7 @@
     function drafts() { try { return L.draftsOf(JSON.parse(N.store.get(DRAFTS_KEY) || '[]')); } catch { return []; } }
 
     const saveDraft = (tabId, text) => N.store.set(DRAFTS_KEY, JSON.stringify(L.draftPut(drafts(), tabId, text)));
+    const pictures = new Map(); // tabId -> pictures picked for a reply and not sent yet, kept while the app is open
     const onItsWay = new Map(); // tabId -> a reply still being sent: a box opened meanwhile doesn't offer it again
     /** @type {{ tabId: string, input: HTMLTextAreaElement, fit: () => void } | null} */
     let box = null; // the reply box on the screen now
@@ -228,7 +229,8 @@
       if (input.value) requestAnimationFrame(fit);
       input.addEventListener('input', () => { fit(); saveDraft(tabId, input.value); });
       // Pictures go to the PC as they're picked (photoButton), and the reply names them.
-      const photos = [];
+      const photos = pictures.get(tabId) || /** @type {any} */ ([]);
+      pictures.set(tabId, photos);
       const strip = h('div', { class: 'photo-strip', 'aria-label': 'Pictures' });
       // Offline too: it waits on the phone and goes when the PC answers (pocket-later.js).
       const send = actButton({
@@ -239,11 +241,15 @@
           if (!text && !photos.length) return;
           if (photos.some(p => !p.id)) { toast('A picture is still on its way. One moment.'); return; }
           if (!live() && photos.length) { toast('Pictures go once your PC answers. Send the words now, or wait.', { tone: 'warn' }); return; }
+          const going = [...photos];
           onItsWay.set(tabId, typed);
           let r;
           try {
-            r = await later.send('reply', { tabId, text, mode: mode.value, photos: photos.map(p => p.id) }, { label: `${tabOf(tabId)?.title || 'A conversation'}: ${L.promptChip(text)}` });
+            const stale = await freshPhotos(going);
+            r = stale ? { ok: false, error: stale } : await later.send('reply', { tabId, text, mode: mode.value, photos: going.map(p => p.id) }, { label: `${tabOf(tabId)?.title || 'A conversation'}: ${L.promptChip(text)}` });
           } finally { onItsWay.delete(tabId); }
+          // The PC used up the pictures it was named, whatever it said: they go to it again next time.
+          if (!r.ok) for (const p of going) p.at = 0;
           // You left and came back while it was going, and it didn't go: into the box you have now.
           const open = box;
           if (!r.ok && open && open.tabId === tabId && open.input !== input) {
@@ -256,9 +262,11 @@
           input.style.height = '';
           if (input.value) fit();
           saveDraft(tabId, L.afterSend(L.draftFor(drafts(), tabId), typed));
-          for (const p of photos) URL.revokeObjectURL(p.url);
-          photos.length = 0;
-          strip.replaceChildren();
+          for (const p of going) {
+            URL.revokeObjectURL(p.url);
+            if (photos.includes(p)) photos.splice(photos.indexOf(p), 1);
+          }
+          photos.draw();
           if (r.queued) toast('Queued. He reads it at his next step.', { tone: 'ok' });
           else if (!r.kept) buzz(8);
         },

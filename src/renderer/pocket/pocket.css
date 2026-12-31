@@ -21,6 +21,9 @@
   --shadow-lift: 0 18px 40px rgba(0, 0, 0, .5);
 }
 
+/* The page stops short of the screen's end (pocket.js fitPage): the home bar is below it already. */
+html.short-page { --safe-b: 0px; }
+
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 /* Text follows the phone's own text size: every size here is in rem, and on an
    iPhone the root takes Dynamic Type's body size (Settings → Display → Text Size). */
@@ -669,6 +672,9 @@ label.note { text-align: left; }
 .away-row .tool-g.ask { color: var(--amber); }
 .away-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.9063rem; }
 .checks-card { margin-top: 8px; }
+/* Large text: Run again goes under the title rather than over its end. */
+.checks-card .card-t { flex-wrap: wrap; }
+.checks-card .card-title { white-space: normal; }
 .checks-card.pass { border-color: rgba(127, 214, 194, .35); }
 .checks-card.pass .tool-g { color: var(--glass); }
 .checks-card.fail, .checks-card.error, .checks-card.timeout { border-color: rgba(255, 122, 92, .4); }

@@ -50,7 +50,8 @@ function createPocketTalk(d, { modeOf, blocked, takePhotos, queue, onSent, pushV
     // A command starts a turn of its own, so it can't join one that's running.
     if (busy && said.startsWith('/')) return no("He's on a turn. Send the command when he's done, or at the desk.");
     const files = takePhotos(pictures);
-    if (!said && !files.length) return no('Those photos have gone. Add them again.');
+    // Shellby restarted, or they waited too long: never quietly without them.
+    if (files.length < pictures.length) return no('The pictures didn’t last on your PC. Press Send again and they go with it.');
     // Mid-turn: the desk's queue hands it to Claude at his next step, or sends it
     // once the turn ends. The mode stays: a change now would reach the running turn.
     if (busy) {

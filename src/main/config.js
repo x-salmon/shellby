@@ -221,6 +221,7 @@ const DEFAULTS = {
   streamDeckAdded: false, // the plugin has been handed to Stream Deck's installer at least once
   pocket: null,        // { enabled, login, dnsName, servedPort, notify }: Shellby on your phone, over your tailnet (wiring/pocket.js)
   pocketDevices: [],   // the paired phones: names, hashes of their tokens, push subscriptions (pocket/pairing.js)
+  pocketSent: [],      // [{ key, answer }]: the last messages a phone sent, so one sent again after a restart isn't done twice (pocket/actions.js)
   hubPeers: [],        // your other PCs, for the hub: address, name, token sealed by Windows (hub/peers.js)
   hubSeen: {},         // what each of them last said about itself, shown while it's asleep (wiring/hub.js)
   hubName: '',         // what the hub calls this PC; empty: its computer name
