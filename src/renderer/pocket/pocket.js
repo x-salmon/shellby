@@ -546,10 +546,13 @@
     // Already there (the message and the kept copy both came, or it opened at that URL): no redraw.
     if (to && N.token() && location.hash !== to) go(to);
   }
+  let lastTap = 0; // the worker says a tap again until it's heard: each is followed once
   navigator.serviceWorker?.addEventListener('message', e => {
     const to = typeof e.data?.open === 'string' ? L.tappedHash({ url: e.data.open, at: Date.now() }, Date.now()) : null;
     if (!to) return;
-    takeTap(); // the kept copy is spent, so coming back later doesn't go there again
+    takeTap(); // the kept copy is spent, so coming back later doesn't go there again, and the worker knows it was heard
+    if (e.data.at && e.data.at === lastTap) return;
+    lastTap = e.data.at || 0;
     followTap(to);
   });
   document.addEventListener('visibilitychange', () => {

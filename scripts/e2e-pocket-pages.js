@@ -119,7 +119,7 @@ async function openPhone(url) {
   const cdp = await connect(target.webSocketDebuggerUrl);
   // The target can be listed while it's still the blank first document: storage set there is lost.
   if (!await untilTrue(() => cdp.ev(`location.origin === ${JSON.stringify(new URL(url).origin)} && document.readyState === 'complete'`), 20000)) throw new Error('the phone app never loaded');
-  return { ...cdp, kill: () => { try { cdp.close(); } catch { /* gone */ } proc.kill(); try { fs.rmSync(data, { recursive: true, force: true }); } catch { /* held */ } } };
+  return { ...cdp, port, kill: () => { try { cdp.close(); } catch { /* gone */ } proc.kill(); try { fs.rmSync(data, { recursive: true, force: true }); } catch { /* held */ } } };
 }
 
 (async () => {
@@ -319,6 +319,21 @@ async function openPhone(url) {
     await untilTrue(() => phone.ev("!!document.querySelector('.scroll.beach')"));
     await phone.ev(`location.hash = ${JSON.stringify(tabHash)}; true`);
     check(await untilTrue(() => phone.ev("document.querySelector('.reply-in')?.value === 'half a thought'")), 'a half-typed reply is still there after leaving the conversation');
+    // A notification tapped while a conversation is open goes to its own, even if the phone never finishes bringing the app forward.
+    const tapped = await (async () => {
+      const list = await (await fetch(`http://127.0.0.1:${phone.port}/json/list`)).json();
+      const worker = await connect(list.find(t => t.type === 'service_worker').webSocketDebuggerUrl);
+      try {
+        const from = await phone.ev('location.hash');
+        await worker.ev("WindowClient.prototype.focus = () => new Promise(() => {}); openApp('/#/tab/another-one'); true");
+        const went = await untilTrue(() => phone.ev("location.hash === '#/tab/another-one'"), 5000);
+        await phone.ev(`location.hash = ${JSON.stringify(from)}; true`);
+        await wait(4000); // past the last time it would be said again
+        return { from, went, stayed: await phone.ev('location.hash') === from };
+      } finally { worker.close(); }
+    })();
+    check(/^#\/tab\//.test(tapped.from) && tapped.went, `a tapped notification opens its conversation from inside another (${JSON.stringify(tapped)})`);
+    check(tapped.stayed, 'and a tap already followed doesn’t pull you back');
     // A picture picked for it stays too.
     const picked = await phone.ev(`(async () => {
       const wait = async fn => { for (let i = 0; i < 100 && !fn(); i++) await new Promise(r => setTimeout(r, 100)); return !!fn(); };

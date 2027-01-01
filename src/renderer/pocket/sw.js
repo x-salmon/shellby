@@ -166,19 +166,38 @@ sw.addEventListener('notificationclick', e => {
   e.waitUntil(openApp(url));
 });
 
+// When the app is told again about a tap it hasn't taken, in ms after the last time.
+const TELL_AGAIN_MS = [250, 750, 2000];
+const pause = ms => new Promise(r => setTimeout(r, ms));
+
+// The app takes the kept copy when it hears of a tap, so one that's gone was heard.
+async function tapHeard() {
+  try { return !(await (await caches.open(TAPPED)).match(TAPPED_KEY)); } catch { return true; }
+}
+
 async function openApp(url) {
+  const at = Date.now();
   try {
     const kept = await caches.open(TAPPED);
-    await kept.put(TAPPED_KEY, new Response(JSON.stringify({ url, at: Date.now() }), { headers: { 'content-type': 'application/json' } }));
+    await kept.put(TAPPED_KEY, new Response(JSON.stringify({ url, at }), { headers: { 'content-type': 'application/json' } }));
   } catch { /* the message below still goes */ }
   const open = (await sw.clients.matchAll({ type: 'window', includeUncontrolled: true }))
     .filter(c => new URL(c.url).origin === sw.location.origin);
   // The one you were looking at, if there's more than one.
   const app = open.find(c => c.focused) || open.find(c => c.visibilityState === 'visible') || open[0];
   if (app) {
-    try { await app.focus(); } catch { /* not allowed here: the app still finds the tap when it shows */ }
-    app.postMessage({ open: url });
-    return;
+    // Told first, and never waiting on focus(): with the app already in front an
+    // iPhone may not finish it, and the tap went nowhere. Said again until it's
+    // heard, since a phone can drop a message to an app it's just waking.
+    app.postMessage({ open: url, at });
+    Promise.resolve().then(() => app.focus()).catch(() => { /* not allowed here: the app still finds the tap when it shows */ });
+    for (const ms of TELL_AGAIN_MS) {
+      await pause(ms);
+      if (await tapHeard()) return;
+      app.postMessage({ open: url, at });
+    }
+    await pause(TELL_AGAIN_MS[0]);
+    if (await tapHeard()) return;
   }
   try { await sw.clients.openWindow(url); } catch { /* nothing to open */ }
 }
