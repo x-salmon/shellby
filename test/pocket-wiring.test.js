@@ -6,6 +6,8 @@
 const { test, beforeEach, afterEach } = require('node:test');
 const assert = require('node:assert/strict');
 const crypto = require('crypto');
+const fs = require('fs');
+const os = require('os');
 const { EventEmitter } = require('events');
 const path = require('path');
 const { installFakeElectron } = require('./helpers/fake-ipc');

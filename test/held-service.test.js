@@ -188,6 +188,14 @@ test('a queued task here still needs Claude Code on this PC', async t => {
   assert.match(calls.notify.at(-1).body, /isn't set up and signed in/);
 });
 
+test('a phone task edited at the desk is queued again with its pictures, and the list says it has them', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: NOW });
+  const { q } = setup();
+  const r = await q.queueTask({ prompt: 'match this', cwd: 'C:\\code', attachments: ['C:\\shots\\a.png'] });
+  assert.equal(r.ok, true, r.error);
+  assert.deepEqual(q.heldViews()[0].attachments, ['C:\\shots\\a.png']);
+});
+
 test('a queued task takes its pictures with its first message, and not again when it carries on', async t => {
   t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: NOW });
   const task = { id: 'h1', kind: 'task', name: 'Match it', prompt: 'match this', cwd: 'C:\\code', at: NOW - 1, createdAt: NOW - H, attachments: ['C:\\shots\\a.png'] };

@@ -88,6 +88,7 @@ function createHeldQueue(d) {
     if (h.kind === 'workflow') return { ...base, workflowId: h.workflowId, name: h.name };
     return {
       ...base, name: h.name, prompt: h.prompt, cwd: h.cwd, folder: h.cwd ? path.basename(h.cwd) : null, mode: h.mode, model: h.model || '', when: h.when || 'reset', fromPhone: !!h.fromPhone,
+      attachments: h.attachments || [],
       tabId: h.tabId, running: !!h.tabId && queueWaits.has(h.tabId),
       // Started before and still here: it ran dry partway (or Shellby restarted), and carries on.
       resuming: !!h.tabId && !queueWaits.has(h.tabId),
@@ -118,7 +119,7 @@ function createHeldQueue(d) {
 
   /**
    * "Run it when my limit resets": a task from the Routines page's queue.
-   * input: { prompt, cwd?, mode? }. Autonomous is only allowed once you've
+   * input: { prompt, cwd?, mode?, attachments? }, the last when one from the phone was edited. Autonomous is only allowed once you've
    * acknowledged it, and asked about each time: it runs while you sleep.
    */
   async function queueTask(input) {
@@ -142,7 +143,7 @@ function createHeldQueue(d) {
     }
     const model = typeof input.model === 'string' && isModel(input.model) ? input.model : '';
     const when = queueWhen.WHENS.includes(input.when) ? input.when : 'reset';
-    const res = holdForReset({ kind: 'task', prompt, cwd, mode, model, when });
+    const res = holdForReset({ kind: 'task', prompt, cwd, mode, model, when, attachments: input.attachments });
     if (res.ok) d.log.info(when === 'tonight' ? 'Task queued for tonight' : 'Task queued for the reset', `${held.taskName(prompt)} at ${res.atText}`);
     return res;
   }

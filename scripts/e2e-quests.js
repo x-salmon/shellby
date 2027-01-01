@@ -94,6 +94,18 @@ const saved = data => JSON.parse(fs.readFileSync(path.join(data, 'settings.json'
       check(await ev(CARD) === '', 'the chat card goes once the line is done');
     });
 
+    // A task queued from the phone with a picture, reworded at the desk: the picture stays with it.
+    const at = Date.now() + 3 * 60 * 60 * 1000;
+    const phoneTask = { id: 'held-pic', kind: 'task', prompt: 'match this', name: 'match this', cwd: null, mode: 'ask', fromPhone: true, at, createdAt: Date.now(), attachments: [path.join(os.tmpdir(), 'screenshot-held.png')] };
+    await run({ onboarded: true, rooms: { tasks: 0, open: [], all: true }, held: [phoneTask] }, async ({ ev, until }) => {
+      await ev("SB.setView('routines')");
+      check(await until("/1 picture/.test(document.querySelector('#resetQueueList .rq-meta')?.textContent || '')"), 'a queued task says it has a picture');
+      await ev("document.querySelector('#resetQueueList button.rq-title').click()");
+      check(await until("SB.$('resetQueueText').value === 'match this' && !document.querySelector('#resetQueueList li')"), 'editing it takes it out of the queue, into the box');
+      await ev("SB.$('resetQueueText').value = 'match this, in blue'; SB.$('resetQueueStart').value = 'tonight'; SB.$('resetQueueForm').requestSubmit()");
+      check(await until("/match this, in blue/.test(SB.$('resetQueueList').textContent) && /1 picture/.test(SB.$('resetQueueList').textContent)"), 'queued again, it still has its picture');
+    });
+
     // 5. Hiding the card.
     await run({ onboarded: true, rooms: { tasks: 0, open: [], all: true } }, async ({ ev, until, data }) => {
       await ev("SB.setView('chat')");

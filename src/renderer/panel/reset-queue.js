@@ -13,7 +13,10 @@
   /** @type {any} */
   let phone = null;  // channels:get, for the line about where results go
   let adding = false;
+  /** @type {string[]} */
+  let files = []; // the pictures of a task you're editing (sent with it from the phone)
 
+  const pictures = n => `${n} picture${n === 1 ? '' : 's'}`;
   const tasks = () => (state.outlook?.held || []).filter(x => x.kind === 'task');
   const folderNow = () => folder || state.cwd;
 
@@ -33,7 +36,7 @@
   }
 
   function row(t, i) {
-    const meta = [t.folder, MODE_NAME[t.mode] || 'Default mode', t.model ? SB.modelLabel(t.model) : null].filter(Boolean).join(' · ');
+    const meta = [t.folder, MODE_NAME[t.mode] || 'Default mode', t.model ? SB.modelLabel(t.model) : null, t.attachments?.length ? pictures(t.attachments.length) : null].filter(Boolean).join(' · ');
     return h('li', { class: `rq-item${t.running ? ' running' : ''}` },
       h('span', { class: 'rq-num', 'aria-hidden': 'true', text: String(i + 1) }),
       h('div', { class: 'rq-main' },
@@ -68,13 +71,14 @@
     const r = await api.cancelHeld(t.id);
     if (!r.ok) return;
     text.value = r.item.prompt;
+    files = r.item.attachments || [];
     folder = r.item.cwd || null;
     $('resetQueueMode').value = r.item.mode || 'smart';
     $('resetQueueStart').value = r.item.when === 'tonight' ? 'tonight' : 'reset';
     SB.fillModels($('resetQueueModel'), r.item.model || '', 'Usual model');
     renderFolder();
     text.focus();
-    note('Out of the queue while you edit it. Press Queue it to put it back (at the end).');
+    note(`Out of the queue while you edit it${files.length ? `, with its ${pictures(files.length)}` : ''}. Press Queue it to put it back (at the end).`);
   }
 
   // ------------------------------------------------------------ the rest
@@ -139,7 +143,7 @@
     adding = true;
     $('resetQueueAdd').disabled = true;
     try {
-      const r = await api.holdForReset({ kind: 'task', prompt, cwd: folderNow(), mode: $('resetQueueMode').value, model: $('resetQueueModel').value, when: $('resetQueueStart').value });
+      const r = await api.holdForReset({ kind: 'task', prompt, cwd: folderNow(), mode: $('resetQueueMode').value, model: $('resetQueueModel').value, when: $('resetQueueStart').value, ...(files.length ? { attachments: files } : {}) });
       if (r.cancelled) return note('');
       if (!r.ok) {
         // No window running: there's nothing to wait for, so offer the chat box instead.
@@ -152,6 +156,7 @@
         return note(r.error, { err: true, action });
       }
       text.value = '';
+      files = [];
       const n = tasks().length + (r.added ? 1 : 0);
       if ($('resetQueueStart').value === 'tonight') return note(`Queued for tonight. It starts at ${r.atText}, or after the reset if you're at your limit then.`);
       note(n > 1 ? `Queued as #${n}. The queue starts at ${r.atText}.` : `Queued. It starts at ${r.atText}, once your usage resets.`);
@@ -159,6 +164,13 @@
       adding = false;
       $('resetQueueAdd').disabled = false;
     }
+  });
+
+  // The box cleared: what's typed next is another task, without that one's pictures.
+  text.addEventListener('input', () => {
+    if (text.value.trim() || !files.length) return;
+    files = [];
+    note('');
   });
 
   // Ctrl+Enter queues it, like sending.
