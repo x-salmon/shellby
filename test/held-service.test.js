@@ -188,6 +188,28 @@ test('a queued task here still needs Claude Code on this PC', async t => {
   assert.match(calls.notify.at(-1).body, /isn't set up and signed in/);
 });
 
+test('a queued task takes its pictures with its first message, and not again when it carries on', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: NOW });
+  const task = { id: 'h1', kind: 'task', name: 'Match it', prompt: 'match this', cwd: 'C:\\code', at: NOW - 1, createdAt: NOW - H, attachments: ['C:\\shots\\a.png'] };
+  const run = async (held, over = {}) => {
+    const sent = [];
+    // Sending is as far as it gets: the rest waits for the turn to end.
+    const send = (_id, content, item) => { sent.push({ content, item }); throw new Error('stop here'); };
+    const { q } = setup({ data: { held: [held] }, d: {
+      manager: { tabs: new Map(), isBusy: () => false, send }, openTab: () => ({ session: {} }),
+      composePrompt: (text, files) => ({ text, files }), ...over,
+    } });
+    await q.releaseHeld();
+    return sent[0];
+  };
+  const first = await run(task);
+  assert.deepEqual(first.content, { text: 'match this', files: task.attachments });
+  assert.deepEqual(first.item.attachments, task.attachments);
+  const again = await run({ ...task, tabId: 't1', tries: 1 }, { history: { get: () => ({ id: 't1' }), load: () => [] } });
+  assert.match(again.content, /cut off partway/);
+  assert.equal('attachments' in again.item, false);
+});
+
 const REMOTE = 'C:\\anchors\\devbox';
 
 test('a message for a conversation on another account waits for that plan\'s reset', t => {

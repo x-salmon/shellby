@@ -75,7 +75,7 @@ Those say why at the top of the card (*"It changes your hooks."*), and **Allow**
 - `!` commands and settings never come from the phone. A new task can't start with a `/` command, and a reply can run only `/compact`, `/context` or `/goal`; the rest stay at the desk.
 - You can reply to any conversation, in the mode you pick under the reply box. The conversation keeps that mode until you change it at the desk.
 - **Speak** fills the box using your phone's own dictation, **Picture** adds up to four photos, and **Paste** brings in what you copied, text and pictures (the iPhone's way in, since its web apps can't be shared into; the phone asks the first time). They're shrunk to a JPEG on the phone first and kept on the PC like a pasted picture.
-- **When**: Now, **After the reset** (your 5-hour window's) or **Tonight** (1am). A task for later goes in the Queue, as one queued on the Routines page does, and keeps its mode and model. Pictures only go with a task that starts now.
+- **When**: Now, **After the reset** (your 5-hour window's) or **Tonight** (1am). A task for later goes in the Queue, as one queued on the Routines page does, and keeps its mode, model and pictures.
 - **Saved** tasks sit above the box: **Save this** keeps what you've typed as a chip ("Run the tests and fix what fails"), a tap on one fills the box, and **Edit** lets you take them away. They're kept on this phone, twelve at most.
 
 **Queue** is what's waiting for the usage reset or for tonight, with **Take it out** for each one, and for a task that hasn't started yet, arrows to move it earlier or later (they go in order) and, for one the phone queued itself, **Edit** to reword it, under your 5-hour and weekly windows, your pace, and what the spending guard keeps back.

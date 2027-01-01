@@ -179,19 +179,18 @@ function createPocketActions(d, { settings, save, devices, saveDevices, vapidKey
     const now = Date.now();
     const gate = claimStart(now);
     if (!gate.ok) return no(gate.reply);
+    const files = picturesFor(photos);
+    if (!files) return no(PHOTOS_GONE);
     // At the limit, or past what you keep for yourself: it waits for the reset. Not on a local model, which spends none of it.
     const w = d.usageService?.limitWait(target.key);
     if (!onPc && (w || guard.holdBeforeStart(guard.settingsOf(k => d.config.get(k)), d.usageService?.usageReading(target.key), now))) {
-      const held = d.holdForReset({ kind: 'task', prompt, cwd: target.key, mode: runAs, fromPhone: true, ...(on ? { model: on } : {}) });
+      const held = d.holdForReset({ kind: 'task', prompt, cwd: target.key, mode: runAs, fromPhone: true, ...(on ? { model: on } : {}), ...(files.length ? { attachments: files } : {}) });
       if (!held.ok) return no(`Couldn't queue it: ${held.error}`);
       d.sendOutlook?.();
       pushView();
       return ok({ held: true, atText: held.atText });
     }
     const title = pt.titleFor(prompt);
-    // Pictures the phone sent first (POST /upload), each used once.
-    const files = extra.takePhotos(photos);
-    if (Array.isArray(photos) && files.length < photos.length) return no(PHOTOS_GONE);
     // Its place is kept while the copy is made, so two at once can't both slip under the cap.
     starting++;
     let r;
@@ -206,6 +205,12 @@ function createPocketActions(d, { settings, save, devices, saveDevices, vapidKey
     return ok({ tabId: r.tabId });
   }
 
+  // Pictures the phone sent first (POST /upload), each used once: their paths, or null when one is gone.
+  function picturesFor(photos) {
+    const files = extra.takePhotos(photos);
+    return Array.isArray(photos) && files.length < photos.length ? null : files;
+  }
+
   // A place under the phone's limits, taken: { ok } or { ok: false, reply }.
   function claimStart(now = Date.now(), { open = openCount() } = {}) {
     const gate = pt.startGate({ starts, open, now, maxOpen: APP_MAX_OPEN, perHour: APP_STARTS_PER_HOUR });
@@ -214,7 +219,7 @@ function createPocketActions(d, { settings, save, devices, saveDevices, vapidKey
   }
 
   // The queue, tasks for later, checks again and branching (pocket/later.js); Look over my changes (pocket/look-over.js).
-  const later = createPocketLater(d, { adopt: id => adopt(id), pushView: () => pushView(), claimStart: opts => claimStart(Date.now(), opts), once });
+  const later = createPocketLater(d, { adopt: id => adopt(id), pushView: () => pushView(), claimStart: opts => claimStart(Date.now(), opts), once, picturesFor, PHOTOS_GONE });
   const startLookOver = createLookOver(d, { projects: () => projects(), claimStart, adopt: id => adopt(id), pushView: () => pushView() });
   const lookOver = body => once('look', body, startLookOver);
 

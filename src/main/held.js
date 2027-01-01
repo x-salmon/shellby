@@ -10,7 +10,7 @@
 //     what held it when Shellby did: 'limit', or routines/pace.js's reason.
 //   { kind: 'workflow', workflowId, name, inputs }: one run of a workflow, by hand, with
 //     the inputs it was going to run with (the cost estimate's "Run after the reset").
-//   { kind: 'task', prompt, cwd, mode, name, tabId, tries, model?, when? }: heavy work queued
+//   { kind: 'task', prompt, cwd, mode, name, tabId, tries, model?, when?, attachments? }: heavy work queued
 //     for a fresh window ("refactor X overnight"). Tasks go one after another,
 //     each waiting for the last to finish. Once one starts it keeps its tabId:
 //     if the window runs dry partway, or Shellby restarts, it stays queued and
@@ -34,6 +34,7 @@ const ROUTINE_WHYS = ['limit', 'reserve', 'near', 'pace'];
 const ID_RE = /^[\w-]{1,64}$/;
 
 const isStr = s => typeof s === 'string' && s.length > 0;
+const filesOf = raw => (Array.isArray(raw) ? raw : []).filter(isStr).slice(0, MAX_FILES);
 
 /** "Refactor the auth module so…" -> a name short enough for a chip and a phone. */
 function taskName(prompt) {
@@ -45,7 +46,7 @@ function taskName(prompt) {
 /** @typedef {{ id: string, at: number, createdAt: number }} HeldBase */
 /** @typedef {HeldBase & { kind: 'routine', routineId: string, name: string, auto: boolean, why?: string }} HeldRoutine */
 /** @typedef {HeldBase & { kind: 'workflow', workflowId: string, name: string, inputs: Record<string, string> }} HeldWorkflow */
-/** @typedef {HeldBase & { kind: 'task', prompt: string, name: string, cwd: string | null, mode: string | null, tabId: string | null, tries: number, fromPhone?: true, when?: 'tonight', model?: string }} HeldTask */
+/** @typedef {HeldBase & { kind: 'task', prompt: string, name: string, cwd: string | null, mode: string | null, tabId: string | null, tries: number, fromPhone?: true, when?: 'tonight', model?: string, attachments?: string[] }} HeldTask */
 /** @typedef {HeldBase & { kind: 'message', tabId: string, cwd: string | null, title: string | null, text: string, attachments: string[] }} HeldMessage */
 /** @typedef {HeldRoutine | HeldWorkflow | HeldTask | HeldMessage} HeldItem */
 
@@ -83,6 +84,7 @@ function clean(raw, now) {
   if (raw.kind === 'task') {
     const prompt = typeof raw.prompt === 'string' ? raw.prompt.trim().slice(0, MAX_TEXT) : '';
     if (!prompt) return null;
+    const files = filesOf(raw.attachments);
     const tries = Number.isInteger(raw.tries) && raw.tries > 0 ? Math.min(raw.tries, MAX_TRIES) : 0;
     return {
       ...base, kind: 'task', prompt,
@@ -97,11 +99,13 @@ function clean(raw, now) {
       ...(raw.when === 'tonight' ? { when: 'tonight' } : {}),
       // Its own model ('' or none: the one Settings picks).
       ...(isStr(raw.model) && isModel(raw.model) ? { model: raw.model } : {}),
+      // Pictures sent with it from the phone: they go with its first message.
+      ...(files.length ? { attachments: files } : {}),
     };
   }
   if (raw.kind === 'message') {
     const text = typeof raw.text === 'string' ? raw.text.trim().slice(0, MAX_TEXT) : '';
-    const attachments = (Array.isArray(raw.attachments) ? raw.attachments : []).filter(isStr).slice(0, MAX_FILES);
+    const attachments = filesOf(raw.attachments);
     if (!text && !attachments.length) return null;
     if (!isStr(raw.tabId) || !ID_RE.test(raw.tabId)) return null;
     return {

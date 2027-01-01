@@ -28,7 +28,7 @@ const pause = ms => new Promise(r => setTimeout(r, ms));
  *   config, panel, manager, history, claudeStatus: getters
  *   tabWindow(tabId): optional, the window a tab is shown in (the panel, or its own: wiring/popouts.js)
  *   CAPTURE, graceMs (how long after the reset held work goes),
- *   log, send, notify, showPanel, tellChannel, wake, openTab, sendToTab, noteRecap (away-service.js),
+ *   log, send, notify, showPanel, tellChannel, wake, openTab, sendToTab, composePrompt (wiring/timetrack.js), noteRecap (away-service.js),
  *   currentCwd, isFolder, isStr, dialogLook, confirm ({ ask }), randomUUID,
  *   powerSaveBlocker (Electron's), worktreeHome, adoptPhoneTab (wiring/phone-tasks.js),
  *   remoteService: optional getter (remote/service.js)
@@ -252,6 +252,7 @@ function createHeldQueue(d) {
     const tabId = carryOn ? h.tabId : d.randomUUID();
     const title = `${h.fromPhone ? '📱' : '🌙'} ${h.name}`;
     const prompt = carryOn ? QUEUE_CARRY_ON : h.prompt;
+    const files = carryOn ? [] : h.attachments || []; // carrying on, the conversation has them already
     const cwd = h.cwd && d.isFolder(h.cwd) ? h.cwd : d.currentCwd();
     // From the phone: in its own copy, as if it had started straight away
     // (wiring/phone-tasks.js), so your checkout stays untouched while you're out.
@@ -272,7 +273,7 @@ function createHeldQueue(d) {
         }
         if (h.model && !tab.session.proc) tab.session.model = h.model; // before its process starts (--model)
       }
-      turnId = manager.send(tabId, prompt, { kind: 'user', text: prompt, title, queued: { id: h.id, name: h.name } });
+      turnId = manager.send(tabId, files.length ? d.composePrompt(prompt, files) : prompt, { kind: 'user', text: prompt, title, ...(files.length ? { attachments: files } : {}), queued: { id: h.id, name: h.name } });
       if (copy) manager.note(tabId, { kind: 'moved', branch: copy.worktree.branch, base: copy.worktree.base, left: copy.left?.from || null, stuck: copy.stuck });
       if (h.fromPhone && !carryOn) d.adoptPhoneTab(tabId);
       else if (h.fromPhone && manager.tabs.get(tabId)) manager.tabs.get(tabId).fromPhone = true; // carrying on: noted when it started

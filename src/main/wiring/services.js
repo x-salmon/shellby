@@ -79,6 +79,7 @@ function wireServices(d) {
     routinesView: () => routineService.routinesView(),
     runRoutine: (r, opts) => routineService.runRoutine(r, opts),
     makeRoomForRoutine: () => routineService.makeRoomForRoutine(),
+    get composePrompt() { return d.composePrompt; },
   });
   const routineService = createRoutines({
     log, send, showPanel, isFolder, randomUUID, confirm,

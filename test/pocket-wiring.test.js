@@ -427,6 +427,41 @@ test('at the usage limit a phone task waits for the reset', async () => {
   } finally { stop(w); }
 });
 
+// A picture sent first, as POST /upload hands it over: its id.
+function uploadPicture(w) {
+  const real = electron.nativeImage;
+  const img = { isEmpty: () => false, getSize: () => ({ width: 10, height: 10 }), toPNG: () => Buffer.from('png') };
+  electron.nativeImage = { createFromBuffer: () => img };
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'shellby-shots-'));
+  w.d.shotsDir = () => dir;
+  try {
+    const r = w.d.pocket.onUpload(w.device, Buffer.alloc(10));
+    assert.equal(r.ok, true, r.error);
+    return r.id;
+  } finally { electron.nativeImage = real; }
+}
+
+test('a task held at the usage limit, or for later, keeps its pictures', async () => {
+  const w = await paired();
+  try {
+    const act = body => w.d.pocket.onAction(w.device, 'task', { project: PROJECT, text: 'match this', ...body });
+    const later = await act({ when: 'tonight', photos: [uploadPicture(w)] });
+    assert.equal(later.held, true, later.error);
+    w.d.usageService.limitWait = () => ({ resetsAt: Date.now() + 1000 });
+    const limited = await act({ photos: [uploadPicture(w)] });
+    assert.equal(limited.held, true, limited.error);
+    const held = w.of('holdForReset').map(c => c[0]);
+    assert.equal(held.length, 2);
+    for (const h of held) {
+      assert.equal(h.attachments.length, 1);
+      assert.ok(fs.existsSync(h.attachments[0]));
+    }
+    // One that's gone is said so, never queued quietly without it.
+    assert.match((await act({ photos: ['made-up'] })).error, /didn’t last/);
+    assert.equal(w.of('holdForReset').length, 2);
+  } finally { stop(w); }
+});
+
 test('replies go to any conversation, in the mode the phone picked (Ask if none), and queue mid-turn', async () => {
   const modes = [];
   const desk = tabOf('desk', { session: { pending: new Map(), mode: 'bypass', cwd: PROJECT, busy: false, setMode(m) { this.mode = m; modes.push(m); } } });
@@ -772,7 +807,7 @@ test('Look over my changes from the phone reviews a repo in Ask first, and a rea
   } finally { stop(w); }
 });
 
-test('a task for later goes into the queue, after the reset or tonight, and never with pictures', async () => {
+test('a task for later goes into the queue, after the reset or tonight, and never short of a picture', async () => {
   const w = await paired();
   try {
     const r = await w.d.pocket.onAction(w.device, 'task', { project: PROJECT, text: 'refactor overnight', when: 'tonight', mode: 'acceptEdits' });
@@ -782,7 +817,7 @@ test('a task for later goes into the queue, after the reset or tonight, and neve
     assert.equal(held.mode, 'acceptEdits');
     assert.equal(held.fromPhone, true);
     assert.equal(w.of('startTaskInCopy').length, 0);
-    assert.match((await w.d.pocket.onAction(w.device, 'task', { project: PROJECT, text: 'with a photo', when: 'reset', photos: ['p1'] })).error, /Pictures/);
+    assert.match((await w.d.pocket.onAction(w.device, 'task', { project: PROJECT, text: 'with a photo', when: 'reset', photos: ['p1'] })).error, /didn’t last/);
     // Anything else is now.
     await w.d.pocket.onAction(w.device, 'task', { project: PROJECT, text: 'right away', when: 'someday' });
     assert.equal(w.of('startTaskInCopy').length, 1);

@@ -21,18 +21,20 @@ const str = (v, n = 200) => (typeof v === 'string' && v.length > 0 && v.length <
  * @param d  main's shared deps
  * @param o  adopt(tabId): a new conversation is the phone's; pushView: the view changed;
  *   claimStart(opts): a place under the phone's task limits ({ ok } or { ok: false, reply }); opts.open: count as open instead;
- *   once(kind, body, start): the same key asked again gets the first answer
+ *   once(kind, body, start): the same key asked again gets the first answer;
+ *   picturesFor(ids): the pictures a task named, as paths, or null when one is gone; PHOTOS_GONE: what the phone is told then
  */
-function createPocketLater(d, { adopt, pushView, claimStart, once }) {
+function createPocketLater(d, { adopt, pushView, claimStart, once, picturesFor, PHOTOS_GONE }) {
   /** A task the phone queued for later. prompt, cwd, mode and model are checked already. */
   function queueForLater({ prompt, cwd, mode, model, when, photos }) {
-    if (Array.isArray(photos) && photos.length) return no('Pictures only go with a task that starts now.');
     // It runs with nobody there, so Autonomous for later is the desk's to queue (it asks each time).
     if (mode === 'autonomous') return no('An Autonomous task for later is queued at your PC, where it asks first.');
     // Counted in the hour like any phone task, but not as open: nothing runs yet.
     const gate = claimStart({ open: 0 });
     if (!gate.ok) return no(gate.reply);
-    const held = d.holdForReset({ kind: 'task', prompt, cwd, mode, fromPhone: true, when, ...(model ? { model } : {}) });
+    const files = picturesFor(photos);
+    if (!files) return no(PHOTOS_GONE);
+    const held = d.holdForReset({ kind: 'task', prompt, cwd, mode, fromPhone: true, when, ...(model ? { model } : {}), ...(files.length ? { attachments: files } : {}) });
     if (!held.ok) return no(held.error || "Couldn't queue it.");
     d.sendOutlook?.();
     pushView();

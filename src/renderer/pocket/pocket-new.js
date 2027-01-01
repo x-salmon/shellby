@@ -91,7 +91,6 @@
             const said = text.value.trim();
             if (!said) { text.focus(); toast('Say what you want done first.'); return; }
             if (!picked) { toast('Pick a project first.'); return; }
-            if (when.value && photos.length) { toast('Pictures only go with a task that starts now.'); return; }
             if (when.value && model.value.startsWith(LOCAL)) { toast('A local model doesn’t use your plan, so it starts now. Leave When on Now.'); return; }
             const stale = await freshPhotos(photos);
             if (stale) { toast(stale, { tone: 'warn' }); return; }

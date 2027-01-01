@@ -170,6 +170,14 @@ test('summary counts queued tasks too', () => {
   assert.equal(held.summary([msg(), routine(), task()]), 'a held message, a routine and a queued task');
 });
 
+test('a task keeps its pictures through the wait and a restart, and a task without any has no list', () => {
+  const task = over => held.hold([], { kind: 'task', prompt: 'match this', at: RESET, ...over }, NOW).item;
+  const withPics = task({ attachments: ['C:\\shots\\a.png', '', 7] });
+  assert.deepEqual(withPics.attachments, ['C:\\shots\\a.png']);
+  assert.deepEqual(held.normalize(JSON.parse(JSON.stringify([withPics])), NOW)[0].attachments, ['C:\\shots\\a.png']);
+  assert.equal('attachments' in task({}), false);
+});
+
 test('a task from the phone stays marked as one and keeps the mode it picked, else Ask first', () => {
   const task = over => held.hold([], { kind: 'task', prompt: 'fix the build', at: RESET, mode: 'autonomous', ...over }, NOW).item;
   const phone = task({ fromPhone: true });
