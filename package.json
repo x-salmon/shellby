@@ -55,9 +55,9 @@
     "release:ready": "node scripts/release-guard.js ready --wait"
   },
   "dependencies": {
-    "@sentry/electron": "^8.5.0",
+    "@sentry/electron": "^8.6.0",
     "electron-updater": "^6.8.11",
-    "koffi": "^3.5.1",
+    "koffi": "^3.6.0",
     "qrcode-generator": "^2.0.4"
   },
   "devDependencies": {
